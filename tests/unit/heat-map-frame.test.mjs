@@ -118,3 +118,40 @@ test('altitude keeps MapLibre\'s own metre, because heights are drawn in it', ()
     'building heights are not in the ward frame — they are true metres, and the vertical '
     + 'scale must stay MapLibre\'s own or an 87 m tower draws at the wrong height');
 });
+
+/* HYDERABAD (plan 3.2). The browser draws the EXPORTED rows (`public/heat-map/data/{area}.json`, [h, x, z, ...], z = north),
+   so those are what is pinned: each row's ring, through the shipped transform, against the lon/lat ring of the same building in
+   `data/cities/hyderabad/{area}-buildings.json` (rows are 1:1 with the data file; hyderabad-artefacts.test.mjs pins that). The
+   origin is the exported `center`. Rows carry 0.1 m rounding, so the bound is the rounding's, not the frame's. */
+const HYDERABAD = ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit'];
+
+async function measureExported(area, project) {
+  const doc = JSON.parse(await readFile(join(ROOT, `public/heat-map/data/${area}.json`), 'utf8'));
+  const src = JSON.parse(await readFile(join(ROOT, `data/cities/hyderabad/${area}-buildings.json`), 'utf8'));
+  const [lat, lon] = doc.center;
+  const o = mercator(lon, lat);
+  const errs = doc.b.map((row, i) => {
+    const [px, py] = centroid(row.slice(1));
+    const [lo, la] = centroidLL(src.b[i].lonlat);
+    const got = project(o, lat, px, py), want = mercator(lo, la);
+    return toMetres(Math.hypot(got.x - want.x, got.y - want.y), lat);
+  });
+  errs.sort((a, b) => a - b);
+  return { n: errs.length, median: errs[errs.length >> 1], p95: errs[Math.floor(errs.length * 0.95)] };
+}
+
+test('Hyderabad: every exported building lands on its own lon/lat', async () => {
+  for (const area of HYDERABAD) {
+    const r = await measureExported(area, (o, lat, x, y) => wardToMercator(o, wardMercatorScale(lat), x, y));
+    assert.ok(r.n > 3000, `${area}: only ${r.n} rows`);
+    assert.ok(r.median <= 0.05, `${area}: median ${r.median.toFixed(4)} m exceeds 5 cm (n=${r.n})`);
+    assert.ok(r.p95 <= 0.10, `${area}: p95 ${r.p95.toFixed(4)} m exceeds 10 cm (n=${r.n})`);
+  }
+});
+
+test('Hyderabad: the old mirrored transform is more than 100 m wrong on every area', async () => {
+  for (const area of HYDERABAD) {
+    const r = await measureExported(area, legacy);
+    assert.ok(r.median > 100, `${area}: the legacy transform is only ${r.median.toFixed(1)} m off; the test above could pass on a mirror`);
+  }
+});
