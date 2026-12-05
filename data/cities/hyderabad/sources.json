@@ -1,0 +1,114 @@
+{
+ "city": "hyderabad",
+ "retrieved": "2026-12-06",
+ "note": "Raw inputs of the P2a layers (terrain, context, canopy) plus the staged inputs P2b will read. sha256 and sizes are from the research folder MANIFEST.md and P1-STAGING.md (every archive re-verified 7/7 on 2026-12-06); raw data is never committed. Heights, surface and LST sources join in P2b-P2c.",
+ "sources": [
+  {
+   "id": "overture-water",
+   "role": "water polygons and centrelines (context)",
+   "name": "Overture Maps base/water",
+   "release": "2026-11-18.0",
+   "archive": "overture-water-2026-11-18.0.parquet",
+   "bytes": 994791,
+   "sha256": "3add9f1c8bd0c856ba9992f9b5c0d941001b51ece39fc564bdcd52f6beba2ea6",
+   "rows": 1436,
+   "origin": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=base/type=water/* (leaves the bucket about mid-January 2027; read from the archive only)",
+   "licence": "ODbL 1.0 (OpenStreetMap-derived, per-feature sources.license)"
+  },
+  {
+   "id": "overture-roads",
+   "role": "carriageways (context)",
+   "name": "Overture Maps transportation/segment",
+   "release": "2026-11-18.0",
+   "archive": "overture-segments-2026-11-18.0.parquet",
+   "bytes": 63831733,
+   "sha256": "3c7a2535041714079d37eafe5b5f770201184e04df1bf5e5d795573608314204",
+   "rows": 444100,
+   "origin": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=transportation/type=segment/*",
+   "licence": "ODbL 1.0 (OpenStreetMap-derived)"
+  },
+  {
+   "id": "overture-buildings",
+   "role": "footprints (P2b; not read in P2a)",
+   "name": "Overture Maps buildings/building",
+   "release": "2026-11-18.0",
+   "archive": "overture-buildings-2026-11-18.0.parquet",
+   "bytes": 211928468,
+   "sha256": "7c051a96daa928328a11ab16707a1d930ca70d91d95cdd065eb9fd8ecc9936b6",
+   "rows": 1692010,
+   "licence": "ODbL 1.0 (every source record in the extract carries ODbL-1.0)"
+  },
+  {
+   "id": "overture-landuse",
+   "role": "green land use",
+   "name": "Overture Maps base/land_use",
+   "release": null,
+   "note": "NOT archived. The context files carry no green polygons; canopy supplies the trees."
+  },
+  {
+   "id": "glo30",
+   "role": "terrain surface model (a DSM, not bare earth)",
+   "name": "Copernicus DEM GLO-30",
+   "file": "Copernicus_DSM_COG_10_N17_00_E078_00_DEM.tif",
+   "bytes": 39667884,
+   "sha256": "8828d5074e5f76527e2cd4d20a00bbd121e4b5376821ec2e7ee2a5e782c1dee7",
+   "origin": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N17_00_E078_00_DEM/Copernicus_DSM_COG_10_N17_00_E078_00_DEM.tif",
+   "licence": "Copernicus DEM licence: free of charge, attribution required (CDSE COP-DEM page read 2026-12-06; the ESA licence PDF was not read, P4 audits it)",
+   "doi": "10.5270/ESA-c5d3d65",
+   "requiredCredit": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+  },
+  {
+   "id": "chm-v2",
+   "role": "canopy height",
+   "name": "Meta/WRI global canopy height model v2 (dinov3_global_chm_v2_ml3)",
+   "origin": "s3://dataforgood-fb-data/forests/v2/global/dinov3_global_chm_v2_ml3/chm/<zoom-10 quadkey>.tif",
+   "tiles": [
+    "1233013312",
+    "1233013313"
+   ],
+   "access": "anonymous windowed reads (/vsis3/), nothing downloaded; banjara-jubilee reads a VRT over both tiles (seam lon 78.39844)",
+   "licence": "CC BY 4.0",
+   "note": "The two tiles disagree across their shared edge in the source itself: mean height of the 10 columns either side of the seam is 3.06 m (west) and 2.40 m (east) over Banjara's rows."
+  },
+  {
+   "id": "koppen",
+   "role": "climate class (measured at the 15 points of each square, P0-AUDIT d)",
+   "name": "Beck et al. 2023 Koppen-Geiger 1991-2020, 1 km",
+   "file": "1991_2020/koppen_geiger_0p00833333.tif",
+   "sha256": "2130f0071dfb2904947d8ec3a0d807fac71004df76e769262004f1602e4d6a13",
+   "zipSha256": "bb84453d4541f1a0bc5a804ead83f483c19ce70f16a5197f6d3a7b6a63e65562",
+   "origin": "https://ndownloader.figshare.com/files/61012822",
+   "figshareFile": 61012822,
+   "doi": "10.6084/m9.figshare.21789074.v2",
+   "result": "Aw at all 15 points of all three squares",
+   "licence": "CC BY 4.0",
+   "citation": "Beck et al. 2023, Sci. Data 10, 724"
+  },
+  {
+   "id": "open-buildings-2.5d",
+   "role": "building heights (P2b; staged, not read in P2a)",
+   "name": "Open Buildings 2.5D Temporal, 2023, EPSG:32644",
+   "files": [
+    {
+     "file": "tile_8qaURWYP6Fk.tif",
+     "bytes": 1607240277,
+     "sha256": "24031126a8749c90221ff4abb4516c280850b02b00911b7fa6e596f31845a799"
+    },
+    {
+     "file": "tile_0PX-jEEaiBo.tif",
+     "bytes": 848247904,
+     "sha256": "cd47a9f567e06a22a3764819d5e25130f72bc5a070ea3e465a0283a518f31cd6"
+    }
+   ],
+   "licence": "CC BY 4.0"
+  },
+  {
+   "id": "utglobus",
+   "role": "independent height cross-check only (P2b; never blended)",
+   "name": "UT-GLOBUS, Asia/Hyderabad",
+   "file": "Hyderabad.gpkg",
+   "sha256": "eb5c7e38803d3e1fbc3bba707d260dd5362b7487ffb6f5b56c53c6b769b74c2c",
+   "licence": "CC BY 4.0"
+  }
+ ]
+}
