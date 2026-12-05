@@ -2,6 +2,7 @@
 
     python3 scripts/export-city-obos.py --city amsterdam            # write public/heat-map/data/<area>*.json
     python3 scripts/export-city-obos.py --city amsterdam --check    # re-export in memory; fail unless byte-identical
+    python3 scripts/export-city-obos.py --city hyderabad [--check]
 
 Modelled on `export-bangalore-obos.py` and reading the `_city` contracts. The browser fetches
 six artefacts per area: `{id}.json`, `-roads.json`, `-water.json`, `-trees.json`,
@@ -12,6 +13,15 @@ Bengaluru's (`rasterizeWardBuilt` reads the odd entries as the northward metres 
 produces). Terrain is stored row 0 = SOUTH and exported row 0 = NORTH, because `terrain.ts`
 reads row 0 = NORTH: ONE flip, here, and guard G8 (check-city-frame.py) pins it.
 
+HYDERABAD adds, and only Hyderabad (Amsterdam's bytes do not move):
+  - per-building height provenance, the browser contract of `height-provenance.ts`: `heightTiers` becomes the ORDERED key list,
+    `hs` an index into it per row, `hb` the 80 % band [lo, hi] or null (defined on the `ob25d` rung only, valid to 40 m);
+    the counts move to `heightTierCounts`;
+  - the ODbL `LICENCE_BLOCK` (data/licence/odbl-block.json, the file `src/scripts/standards/odbl.ts` reads) on every
+    Overture-derived file: buildings, roads, water;
+  - on the terrain, the GLO-30 modified-data credit and the liability sentence (Copernicus WorldDEM-30 licence, Art. 6 b-e)
+    instead of Amsterdam's AHN4 note.
+
 `--check` is the determinism gate: every document is built in memory, serialised exactly as it
 is written, and compared byte for byte with the file on disk. Nothing here reads the clock.
 """
@@ -21,18 +31,59 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import dataclass
 from typing import Any, Final, cast
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _city                                             # noqa: E402
+import _src_glo30                                        # noqa: E402
 import _src_overture as ovt                              # noqa: E402
 import _trees                                            # noqa: E402
-from _city import Area, CityBuildingsFile, CityCanopyFile, CityContextFile, CityTerrainFile   # noqa: E402
+from _city import (Area, CityBuilding, CityBuildingsFile, CityCanopyFile, CityContextFile, CityId,   # noqa: E402
+                   CityTerrainFile, HSource, Metres)
 from _types import TreeInstanceJSON                      # noqa: E402
 
 #: The browser's `w` values: KEYS INTO `ROAD_WIDTH_M`, not measurements (see export-bangalore-obos.py).
 W_MAJOR: Final = 2
 W_MINOR: Final = 1
+
+#: `height-provenance.ts` H_SOURCES, in its order: the index space of `hs`.
+H_TIERS: Final[tuple[HSource, ...]] = ("published", "floors", "ob25d", "ob25d-unverified", "fill")
+#: The 80 % band exists on the `ob25d` rung only, which ends here (the laser check covered buildings under about 40 m).
+BAND_TOP_M: Final = Metres(40.0)
+
+LICENCE_BLOCK_PATH: Final = os.path.join(_city.ROOT, "data", "licence", "odbl-block.json")
+
+AHN4_NOTE: Final = ("AHN4 DTM 0.5 m (Het Waterschapshuis, CC0) area-averaged onto the solver mesh; metres relative to datumM "
+                    "(the mesh mean), rows north-first; no data under buildings or water is filled from the nearest valid "
+                    "neighbour; not smoothed, so smoothSpanM equals rawSpanM; NOT used by the simulation")
+GLO30_NOTE: Final = ("Copernicus DEM GLO-30, a digital SURFACE model (rooftops and tree canopy are in the heights; not bare earth), "
+                     "area-averaged onto the solver mesh; metres relative to datumM (the mesh mean), rows north-first; nothing "
+                     "removed or corrected; not smoothed, so smoothSpanM equals rawSpanM; indicative; NOT used by the simulation")
+#: Copernicus WorldDEM-30 licence, Art. 6(c), verbatim: required in any notice covering a distribution, modified or not.
+GLO30_LIABILITY: Final = ("The organisations in charge of the Copernicus programme by law or by delegation do not incur any "
+                          "liability for any use of the Copernicus WorldDEM-30.")
+#: Art. 6(d) and (e) in plain words: they bind whoever redistributes this file.
+GLO30_TERMS: Final = ("Licence for the use of the Copernicus WorldDEM-30 (free, full and open). Whoever redistributes these "
+                      "heights must keep the credit and the liability sentence above, and must not suggest that the European "
+                      "Union, ESA or any other body in charge of the Copernicus programme endorses that use.")
+GLO30_LICENCE_URI: Final = ("https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/"
+                            "License-COPDEM-30.pdf")
+
+
+@dataclass(frozen=True, slots=True)
+class Contract:
+    """What a city's browser files carry beyond the shared shape."""
+    #: hs / hb / ordered heightTiers on the buildings file
+    provenance: bool
+    #: the ODbL LICENCE_BLOCK on the Overture-derived files
+    odbl: bool
+
+
+CONTRACTS: Final[dict[CityId, Contract]] = {
+    "amsterdam": Contract(provenance=False, odbl=False),
+    "hyderabad": Contract(provenance=True, odbl=True),
+}
 
 
 def load(area: Area, layer: str) -> Any:
@@ -40,14 +91,38 @@ def load(area: Area, layer: str) -> Any:
         return json.load(fh)
 
 
+def licence_block() -> dict[str, Any]:
+    with open(LICENCE_BLOCK_PATH, encoding="utf-8") as fh:
+        return cast("dict[str, Any]", json.load(fh))
+
+
+def band(b: CityBuilding) -> list[float] | None:
+    """The row's 80 % band, or None. Refuses a band off the `ob25d` rung or above its 40 m top, and an `ob25d` row without one."""
+    hb = b.get("hb")
+    if (hb is not None) != (b["hSource"] == "ob25d"):
+        raise ValueError(f"{b['src_id']}: hSource {b['hSource']!r} with hb {hb!r}: the band belongs to the ob25d rung alone")
+    if hb is None:
+        return None
+    lo, hi = (round(float(v), 1) for v in hb)
+    if not (0.0 <= lo <= hi and float(b["h"]) <= BAND_TOP_M):
+        raise ValueError(f"{b['src_id']}: band {hb} on h = {b['h']} m is outside the contract (0 <= lo <= hi, h <= {BAND_TOP_M} m)")
+    return [lo, hi]
+
+
 def buildings_doc(area: Area, src: CityBuildingsFile) -> dict[str, Any]:
+    contract = CONTRACTS[area.city]
     rows: list[list[float]] = []
+    hs: list[int] = []
+    hb: list[list[float] | None] = []
     for b in src["b"]:
         p = b["p"]
         if len(p) < 6:                       # not a polygon: dropped here, where it can be counted
             continue
         rows.append([round(float(b["h"]), 2), *[round(float(v), 1) for v in p]])
-    return {
+        if contract.provenance:
+            hs.append(H_TIERS.index(b["hSource"]))
+            hb.append(band(b))
+    doc: dict[str, Any] = {
         "name": area.id,
         "type": "",                          # zone labels live on the registry row; carried empty for shape parity
         "center": [area.centre.lat, area.centre.lon],
@@ -56,14 +131,27 @@ def buildings_doc(area: Area, src: CityBuildingsFile) -> dict[str, Any]:
         "source": src["source"],
         "heightsNote": src["heightNote"],
         "heightTiers": src["heightTiers"],
-        "b": rows,
     }
+    if contract.provenance:
+        counts = {t: hs.count(i) for i, t in enumerate(H_TIERS)}
+        if counts != src["heightTiers"]:
+            raise ValueError(f"{area.id}: exported rungs {counts} disagree with the data file's heightTiers {src['heightTiers']}")
+        doc |= {"heightTiers": list(H_TIERS), "heightTierCounts": counts}
+    if contract.odbl:
+        doc["licence"] = licence_block()
+    doc["b"] = rows
+    if contract.provenance:
+        doc |= {"hs": hs, "hb": hb}
+    return doc
 
 
 def roads_doc(area: Area, ctx: CityContextFile) -> dict[str, Any]:
     ways = [{"w": W_MAJOR if r["cls"] in ovt.MAJOR_ROAD_CLASSES else W_MINOR, "p": r["line"]}
             for r in ctx["roads"] if r.get("line")]
-    return {"ward": area.id, "count": len(ways), "source": ctx["source"], "ways": ways}
+    doc: dict[str, Any] = {"ward": area.id, "count": len(ways), "source": ctx["source"]}
+    if CONTRACTS[area.city].odbl:
+        doc["licence"] = licence_block()
+    return doc | {"ways": ways}
 
 
 def water_doc(area: Area, ctx: CityContextFile) -> dict[str, Any]:
@@ -78,8 +166,10 @@ def water_doc(area: Area, ctx: CityContextFile) -> dict[str, Any]:
                 covered += 1                 # under a road or slab: invisible from above, counted not drawn
                 continue
             lines.append({"k": x["cls"], "p": x["line"]})
-    return {"ward": area.id, "count": len(polys), "source": ctx["source"], "fieldM": float(area.size_m),
-            "polys": polys, "lines": lines, "coveredDropped": covered}
+    doc: dict[str, Any] = {"ward": area.id, "count": len(polys), "source": ctx["source"], "fieldM": float(area.size_m)}
+    if CONTRACTS[area.city].odbl:
+        doc["licence"] = licence_block()
+    return doc | {"polys": polys, "lines": lines, "coveredDropped": covered}
 
 
 def trees_doc(area: Area, canopy: CityCanopyFile, retrieved: str) -> dict[str, Any]:
@@ -104,6 +194,18 @@ def _patch_note(src: CityTerrainFile) -> str:
             f"(open construction pits in the 2020 DTM; {patch['cellsChanged']} mesh cells changed)")
 
 
+def terrain_text(area: Area, src: CityTerrainFile) -> dict[str, str]:
+    """The terrain's note, and for GLO-30 the credit, liability sentence and terms its licence requires on any redistribution."""
+    if area.city == "amsterdam":
+        return {"note": AHN4_NOTE + _patch_note(src)}
+    if area.city == "hyderabad":
+        if src.get("attribution") != _src_glo30.ATTRIBUTION:
+            raise ValueError(f"{area.id}: the terrain file does not carry the GLO-30 modified-data credit")
+        return {"note": GLO30_NOTE, "credit": _src_glo30.ATTRIBUTION, "liability": GLO30_LIABILITY,
+                "licence": GLO30_TERMS, "licenceUri": GLO30_LICENCE_URI}
+    raise ValueError(f"{area.id}: no terrain note for city {area.city!r}")
+
+
 def terrain_doc(area: Area, src: CityTerrainFile) -> dict[str, Any]:
     """Row 0 NORTH, metres relative to `meanM`, exaggeration 1.0. Render-only: no simulation layer reads it."""
     n = int(src["n"])
@@ -116,10 +218,7 @@ def terrain_doc(area: Area, src: CityTerrainFile) -> dict[str, Any]:
         "ward": area.id, "source": src["source"], "n": n, "sizeM": float(src["sizeM"]),
         "datumM": datum, "exaggeration": 1.0, "rawSpanM": span, "smoothSpanM": span,
         "confidence": "indicative",
-        "note": ("AHN4 DTM 0.5 m (Het Waterschapshuis, CC0) area-averaged onto the solver mesh; metres relative to datumM "
-                 "(the mesh mean), rows north-first; no data under buildings or water is filled from the nearest valid "
-                 "neighbour; not smoothed, so smoothSpanM equals rawSpanM; NOT used by the simulation"
-                 + _patch_note(src)),
+        **terrain_text(area, src),
         "h": rel,
     }
 
@@ -145,7 +244,7 @@ def serialise(doc: dict[str, Any]) -> str:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--city", required=True, choices=["amsterdam"])
+    ap.add_argument("--city", required=True, choices=sorted(CONTRACTS))
     ap.add_argument("--check", action="store_true", help="re-export in memory and require byte equality with the files on disk")
     args = ap.parse_args(argv)
     bad: list[str] = []
