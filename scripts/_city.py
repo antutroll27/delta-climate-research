@@ -338,6 +338,11 @@ class CityTerrainFile(TypedDict):
     resampleNote: str
     #: Set only where the DTM was patched under buildings put up after the AHN4 flight (`_src_dem.patch_post_ahn4`).
     postAhn4Patch: NotRequired[dict[str, object]]
+    #: Set by `_src_glo30` (Hyderabad): the credit the licence requires, the staged tile and its sha256, and the fetch date.
+    attribution: NotRequired[str]
+    sourceFile: NotRequired[str]
+    sourceSha256: NotRequired[str]
+    retrieved: NotRequired[str]
     #: Row-major, n*n, metres. Row 0 is the SOUTH edge (see the module header).
     h: list[float]
 
