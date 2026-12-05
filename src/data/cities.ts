@@ -163,15 +163,6 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
 ];
 
 /**
- * THE MEASURED SENTINEL-2 FVC FOR HYDERABAD IS NOT IN YET. `veg` below is this named placeholder, NaN, so that it cannot
- * be mistaken for a number: NaN fails every comparison, the artefacts test (tests/unit/hyderabad-registry.test.mjs,
- * "veg is measured") refuses it, and nothing computes with it silently. It is filled at merge from the fvc_mean in
- * surface-meta.json that scripts/export-surface-rasters.py writes for the three areas (the Amsterdam rule: the value
- * equals the measurement to three places, and a test holds the two together). DO NOT TYPE A GUESS HERE.
- */
-export const HYDERABAD_VEG_PENDING: number = Number.NaN;
-
-/**
  * HYDERABAD, fourth city, geometry tier (plan: research/new-cities/hyderabad/PLAN-hyderabad-obos.md section 1.1;
  * P0-AUDIT.md section e and "Changes the build must make" 7-11).
  *
@@ -185,19 +176,23 @@ export const HYDERABAD_VEG_PENDING: number = Number.NaN;
  *
  * `swatch` is a neutral stand-in for the founder's visual review. There is no `since` and no `showcase`: those are set
  * only in the release commit, which is also where `drawable` flips (scope/registry.ts).
+ *
+ * `veg` IS MEASURED: round(fvc_mean, 3) of surface-meta.json, the Sentinel-2 FVC that scripts/export-surface-rasters.py
+ * wrote for each area (fvc_mean 0.3516 / 0.1904 / 0.4204); tests/unit/hyderabad-registry.test.mjs holds the two equal to
+ * three places, the Amsterdam rule.
  */
 const HYDERABAD_WARDS: readonly WardRecord[] = [
   { id: 'banjara-jubilee', name: 'Banjara-<em>Jubilee</em>', zone: 'Hillside Residential',
     body: 'Hyderabad · 2016 GHMC ward 95 (Jubilee Hills)',
-    lat: 17.4300, lon: 78.4100, veg: HYDERABAD_VEG_PENDING, footprintM: 2800,
+    lat: 17.4300, lon: 78.4100, veg: 0.352, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#b08d57,#6fcad6 58%,#093a3e)' },
   { id: 'hitec-madhapur', name: 'HITEC <em>Madhapur</em>', zone: 'IT Corridor',
     body: 'Hyderabad · 2016 GHMC ward 104 (Kondapur)',
-    lat: 17.4435, lon: 78.3772, veg: HYDERABAD_VEG_PENDING, footprintM: 2800,
+    lat: 17.4435, lon: 78.3772, veg: 0.190, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#6fcad6,#b08d57 55%,#093a3e)' },
   { id: 'gachibowli-iiit', name: 'Gachibowli <em>IIIT</em>', zone: 'Campus · IT Fringe',
     body: 'Hyderabad · 2016 GHMC wards 105–106 (Gachibowli, Serilingampally)',
-    lat: 17.4480, lon: 78.3420, veg: HYDERABAD_VEG_PENDING, footprintM: 2800,
+    lat: 17.4480, lon: 78.3420, veg: 0.420, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#9fb98a,#6fcad6 58%,#093a3e)' },
 ];
 
