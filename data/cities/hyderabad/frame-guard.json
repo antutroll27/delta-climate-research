@@ -2,23 +2,81 @@
  "city": "hyderabad",
  "measuredAt": "2026-12-06",
  "inputs": {
-  "banjara-jubilee-canopy.json": "805cafc06be83892daf3c0a4538813268ce58306bf5c2582adcc4d8d8616cb98",
-  "hitec-madhapur-canopy.json": "61dad97c010000e8e36d65f7841c6482305eae89d2d784f50ca8e96a88eb71d4",
-  "gachibowli-iiit-canopy.json": "3cb4590dd2eee75eb2709c953d97fa0ec179cfca78d882e900602cefff1147b4",
+  "banjara-jubilee-buildings.json": "b197c00c176c67deabb3bccfcca099d4ac6673221dd2decb616cb60f15d36813",
+  "banjara-jubilee-canopy.json": "a056303147cafe0dd51544c1d6a9c8d5c53866d2e9645fedc1e512d439ec409c",
+  "hitec-madhapur-buildings.json": "c9c5e940d9f1eb2601c0d9e3792e2c9ff153a83ea23d08a21a847b8e31ea7743",
+  "hitec-madhapur-canopy.json": "3c01767e37fe7e9efbe224a90673dca981210682550e0a76b503bf4533681ae1",
+  "gachibowli-iiit-buildings.json": "10c1e82496782ef3f1773028395180bafd53a11c991331c337e297f85e6a62b6",
+  "gachibowli-iiit-canopy.json": "bbfe360ac0c27bb6f34d3019f8a11b89bad034cba37103d623d76aceb425bc82",
   "icesat2-roofs.json": "74ea8e0c983b8c87d266c8b06dda87ff1b803f2c459e02a27fe1730fcb2e3b21"
  },
  "guards": [
   {
    "id": "G5b",
    "name": "footprints vs Open Buildings presence",
-   "evidence": "-",
-   "statistic": "-",
-   "rule": "-",
-   "status": "pending",
-   "north": null,
-   "mirrored": null,
+   "evidence": "Open Buildings 2.5D band 3 (building_presence), 2 m",
+   "statistic": "mean presence inside the footprints minus outside",
+   "rule": "north-up >= 0.3; flips <= 1/2. Registration only, never accuracy",
+   "status": "pass",
+   "north": 0.41616344451904297,
+   "mirrored": -0.00042228400707244873,
    "detail": {
-    "note": "pending P2b: no buildings layer yet (the guard is implemented and proven on a synthetic world in --self-test)"
+    "perSquare": {
+     "banjara-jubilee": {
+      "value": 0.4487,
+      "controls": {
+       "ns-flip": -0.0004,
+       "ew-flip": 0.0104,
+       "transpose": 0.0039
+      },
+      "passes": true
+     },
+     "hitec-madhapur": {
+      "value": 0.4162,
+      "controls": {
+       "ns-flip": 0.014,
+       "ew-flip": 0.0337,
+       "transpose": 0.0052
+      },
+      "passes": true
+     },
+     "gachibowli-iiit": {
+      "value": 0.4577,
+      "controls": {
+       "ns-flip": 0.0021,
+       "ew-flip": -0.0295,
+       "transpose": -0.0065
+      },
+      "passes": true
+     }
+    },
+    "mutations": {
+     "ns-flip": {
+      "claimed": true,
+      "status": "fail",
+      "value": -0.00042228400707244873
+     },
+     "ew-flip": {
+      "claimed": true,
+      "status": "fail",
+      "value": -0.029463820159435272
+     },
+     "transpose": {
+      "claimed": true,
+      "status": "fail",
+      "value": -0.0064513832330703735
+     },
+     "offset-100m-E": {
+      "claimed": false,
+      "status": "fail",
+      "value": 0.04505456984043121
+     },
+     "offset-100m-N": {
+      "claimed": false,
+      "status": "fail",
+      "value": 0.052010878920555115
+     }
+    }
    }
   },
   {
@@ -28,48 +86,48 @@
    "statistic": "mean CHM height under the tree positions, m",
    "rule": "north-up >= 4 m; the N-S flip, E-W flip and transpose <= 1/1.5 of it; every 100 m shift <= 1/1.1",
    "status": "pass",
-   "north": 6.583644294949282,
-   "mirrored": 1.173944536423841,
+   "north": 6.589719728486972,
+   "mirrored": 1.1545269704580792,
    "detail": {
     "perSquare": {
      "banjara-jubilee": {
-      "trees": 29446,
-      "meanChmAtTreesM": 8.3,
+      "trees": 26219,
+      "meanChmAtTreesM": 8.54,
       "controlsM": {
        "ns-flip": 3.58,
-       "ew-flip": 3.68,
-       "transpose": 3.76,
-       "offset-100m-E": 4.3,
-       "offset-100m-N": 4.09,
+       "ew-flip": 3.7,
+       "transpose": 3.74,
+       "offset-100m-E": 4.33,
+       "offset-100m-N": 4.08,
        "offset-100m-W": 4.21,
-       "offset-100m-S": 4.02
+       "offset-100m-S": 4.05
       },
       "passes": true
      },
      "hitec-madhapur": {
-      "trees": 9664,
-      "meanChmAtTreesM": 8.09,
+      "trees": 8361,
+      "meanChmAtTreesM": 8.05,
       "controlsM": {
-       "ns-flip": 1.17,
-       "ew-flip": 2.04,
-       "transpose": 1.31,
-       "offset-100m-E": 2.32,
-       "offset-100m-N": 2.39,
-       "offset-100m-W": 2.51,
-       "offset-100m-S": 2.49
+       "ns-flip": 1.15,
+       "ew-flip": 2.07,
+       "transpose": 1.32,
+       "offset-100m-E": 2.27,
+       "offset-100m-N": 2.42,
+       "offset-100m-W": 2.5,
+       "offset-100m-S": 2.5
       },
       "passes": true
      },
      "gachibowli-iiit": {
-      "trees": 19027,
-      "meanChmAtTreesM": 6.58,
+      "trees": 18268,
+      "meanChmAtTreesM": 6.59,
       "controlsM": {
        "ns-flip": 1.65,
-       "ew-flip": 2.14,
-       "transpose": 2.84,
-       "offset-100m-E": 3.52,
+       "ew-flip": 2.15,
+       "transpose": 2.85,
+       "offset-100m-E": 3.51,
        "offset-100m-N": 3.45,
-       "offset-100m-W": 3.58,
+       "offset-100m-W": 3.57,
        "offset-100m-S": 3.37
       },
       "passes": true
@@ -79,27 +137,27 @@
      "ns-flip": {
       "claimed": true,
       "status": "fail",
-      "value": 1.173944536423841
+      "value": 1.1545269704580792
      },
      "ew-flip": {
       "claimed": true,
       "status": "fail",
-      "value": 2.037355132450331
+      "value": 2.072120559741658
      },
      "transpose": {
       "claimed": true,
       "status": "fail",
-      "value": 1.3096026490066226
+      "value": 1.322210261930391
      },
      "offset-100m-E": {
       "claimed": true,
       "status": "fail",
-      "value": 2.3247102649006623
+      "value": 2.26659490491568
      },
      "offset-100m-N": {
       "claimed": true,
       "status": "fail",
-      "value": 2.3879346026490067
+      "value": 2.416457361559622
      }
     }
    }

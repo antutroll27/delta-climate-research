@@ -1389,14 +1389,15 @@ def read_ob_presence(area: Area, step: int = 4) -> tuple[F32, Grid]:
     for tile in sorted(glob.glob(os.path.join(_city.raw_dir("hyderabad"), "obheights", "tile_*.tif"))):
         with rasterio.open(tile) as s:
             b = s.bounds
-            l, r, bt, t = max(minx, b.left), min(maxx, b.right), max(miny, b.bottom), min(maxy, b.top)
-            if l >= r or bt >= t:
+            # the tile's overlap, snapped to the output grid's own cells and clipped to it (a rounded size could overrun the floored grid by one)
+            c0, c1 = max(0, round((b.left - minx) / res)), min(w, round((b.right - minx) / res))
+            r0, r1 = max(0, round((maxy - b.top) / res)), min(h, round((maxy - b.bottom) / res))
+            if c0 >= c1 or r0 >= r1:
                 continue
-            sw, sh = round((r - l) / res), round((t - bt) / res)
-            a = s.read(3, window=from_bounds(l, bt, r, t, s.transform), out_shape=(sh, sw)).astype(np.float32)
+            win = from_bounds(minx + c0 * res, maxy - r1 * res, minx + c1 * res, maxy - r0 * res, s.transform)
+            a = s.read(3, window=win, out_shape=(r1 - r0, c1 - c0), boundless=True, fill_value=-1).astype(np.float32)
             a[a < 0] = np.nan
-            r0, c0 = round((maxy - t) / res), round((l - minx) / res)
-            out[r0:r0 + sh, c0:c0 + sw] = a
+            out[r0:r1, c0:c1] = a
     return out, Grid(from_origin(minx, maxy, res, res), (h, w))
 
 
@@ -1457,6 +1458,13 @@ def blind_rows(g: GuardRecord) -> list[str]:
     return sorted(k for k, v in g["detail"].get("mutations", {}).items() if v["claimed"] and v["status"] == "pass")
 
 
+def hyd_failed(guards: Sequence[GuardRecord], all_have_buildings: bool) -> list[str]:
+    """The guards that fail the run: a fail, a blind mutation, and, once every square has a buildings layer, a MEASURED guard still recorded
+    `pending` (a record measured before the layers it vouches for existed vouches for nothing: audit B1)."""
+    return [g["id"] for g in guards if g["status"] == "fail" or blind_rows(g)
+            or (all_have_buildings and g["id"] in HYD_MEASURED and g["status"] == "pending")]
+
+
 def main_hyderabad(args: argparse.Namespace) -> int:
     import datetime
     areas = hyd_areas()
@@ -1489,9 +1497,10 @@ def main_hyderabad(args: argparse.Namespace) -> int:
         for k, v in g["detail"].get("mutations", {}).items():
             if v["claimed"]:
                 print(f"        under {k:<14} {v['status'].upper():<5} value {v['value'] if v['value'] is None else round(v['value'], 3)}")
-    failed = [g["id"] for g in guards if g["status"] == "fail" or blind_rows(g)]
+    failed = hyd_failed(guards, all(has_layer(a, "buildings") for a in areas))
     if failed:
-        print("\nFAIL: " + ", ".join(failed) + ". A mirrored or mis-registered frame, or a guard that no longer bites, looks exactly like this.")
+        print("\nFAIL: " + ", ".join(failed) + ". A mirrored or mis-registered frame, a guard that no longer bites, or a measured guard left pending "
+              "after the buildings exist, looks exactly like this.")
         return 1
     pend = [g["id"] for g in guards if g["status"] == "pending"]
     print("\nok" + (f" ({', '.join(pend)} pending)" if pend else ": north-up matches the independent evidence and every mutation fails"))
@@ -1761,6 +1770,12 @@ def _synthetic_hyderabad() -> None:
             rec7 = with_mutations(lambda m: record("G7", "c", "e", "s", "r", "pass" if judge(G7_RULE, lambda mm: mean_chm_at_trees(area, txy, chm, mm), m or IDENT)[0] else "fail",
                                                    mean_chm_at_trees(area, txy, chm, m or IDENT), None), ALL_NAMES)
             assert rec7["status"] == "pass", rec7["detail"]
+            # a MEASURED guard still `pending` once every square has buildings FAILS the run; before that it is only reported (audit B1)
+            stale5b = pending("G5b", "footprints vs Open Buildings presence", BUILDINGS_WHY)
+            assert hyd_failed([rec5b, rec7], True) == [] and hyd_failed([stale5b, rec7], False) == []
+            assert hyd_failed([stale5b, rec7], True) == ["G5b"], "a pending G5b with every buildings layer present must fail"
+            assert hyd_failed([pending("G7", "c", "no CHM"), rec5b], True) == ["G7"]
+            assert hyd_failed([pending("G3", "w", "not applicable")], True) == [], "a CI guard that is not applicable is not a measured guard"
         finally:
             DATA_DIR = None
     print("  hyderabad guards: pass the synthetic world and FAIL every claimed mutation (N-S flip, E-W flip, transpose, 100 m offsets); a mirrored buildings layer fails G2-G5")
