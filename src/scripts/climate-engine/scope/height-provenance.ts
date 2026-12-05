@@ -12,14 +12,14 @@
  * THE FIVE SOURCES are the rungs of the heights ladder, first applicable wins:
  *   published         a filed or published height with a cited source
  *   floors            a sourced floor count times a storey height for the use (3.3 residential, ~4.0 office, ~4.5 hospital or hotel)
- *   ob25d-corrected   Open Buildings 2.5D MEDIAN over the footprint, under 40 m, with an 80 % band
+ *   ob25d             Open Buildings 2.5D MEDIAN over the footprint, under 40 m, with an 80 % band
  *   ob25d-unverified  the same median at 40 m and above: above the range the laser check covered, and the dataset tops out near 98 m
  *   fill              no positive pixel: 2.5 m, the existing fill convention, carried openly
  * The wording says only what each rung is. It never gives a per-building precision (HEIGHTS-STATEMENT forbidden claim 4) and
  * never says "checked" of a single building.
  */
 
-export const H_SOURCES = ['published', 'floors', 'ob25d-corrected', 'ob25d-unverified', 'fill'] as const;
+export const H_SOURCES = ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'] as const;
 export type HSource = (typeof H_SOURCES)[number];
 
 export interface SourceWording {
@@ -32,7 +32,7 @@ export interface SourceWording {
 export const SOURCE_WORDING: Readonly<Record<HSource, SourceWording>> = Object.freeze({
   published: { label: 'Published height', detail: 'a filed or published figure, not laser-checked' },
   floors: { label: 'From floor count', detail: 'floors times a storey height for its use, not laser-checked' },
-  'ob25d-corrected': { label: 'Satellite estimate', detail: 'Open Buildings 2.5D, median over the footprint' },
+  'ob25d': { label: 'Satellite estimate', detail: 'Open Buildings 2.5D, median over the footprint' },
   'ob25d-unverified': { label: 'Unverified height', detail: 'from satellite data above the range we checked (about 40 m); it cannot show heights above about 98 m' },
   fill: { label: 'No height data', detail: '2.5 m fill value, not a measurement' },
 });
@@ -84,13 +84,13 @@ const metres = (v: number): string => v.toFixed(1);
 
 /**
  * The building card's Height cell for a building, as innerHTML: the number, then one small line. A band appears only on a
- * satellite estimate that has one ("likely 9-27 m (80 % band)"). Null for an index the arrays do not cover.
+ * satellite estimate that has one ("likely 9–27 m (80 % range, checked for buildings under 40 m)"). Null for an index the arrays do not cover.
  */
 export function heightCardHtml(p: HeightProvenance, idx: number, h: number): string | null {
   const src = sourceOf(p, idx);
   if (src === null) return null;
   const w = SOURCE_WORDING[src];
   const b = p.hb[idx] ?? null;
-  const band = src === 'ob25d-corrected' && b !== null ? ` · likely ${Math.round(b[0])}-${Math.round(b[1])} m (80 % band)` : '';
+  const band = src === 'ob25d' && b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m (80 % range, checked for buildings under 40 m)` : '';
   return `${metres(h)} m<small>${w.label} · ${w.detail}${band}</small>`;
 }

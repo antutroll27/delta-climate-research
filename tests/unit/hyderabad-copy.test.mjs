@@ -77,20 +77,20 @@ test('the methods card carries the 2016-wards sentence, for Hyderabad areas only
 
 /* ── provenance arrays and the card ───────────────────────────────────────────────────────────────────────────────────── */
 const FILE = {
-  heightTiers: ['published', 'floors', 'ob25d-corrected', 'ob25d-unverified', 'fill'],
+  heightTiers: ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'],
   hs: [0, 1, 2, 3, 4],
   hb: [null, null, [9.2, 26.8], null, null],
 };
 
 test('the five sources are exactly the ladder\'s rungs, each with its own honest wording', () => {
-  assert.deepEqual([...H_SOURCES], ['published', 'floors', 'ob25d-corrected', 'ob25d-unverified', 'fill']);
+  assert.deepEqual([...H_SOURCES], ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill']);
   assert.deepEqual(Object.keys(SOURCE_WORDING).sort(), [...H_SOURCES].sort());
   assert.match(SOURCE_WORDING['ob25d-unverified'].detail, /satellite data above the range we checked/);
   assert.match(SOURCE_WORDING['ob25d-unverified'].detail, /about 98 m/);
   assert.match(SOURCE_WORDING.fill.detail, /not a measurement/);
   assert.match(SOURCE_WORDING.published.detail, /not laser-checked/);
   assert.match(SOURCE_WORDING.floors.detail, /not laser-checked/);
-  assert.match(SOURCE_WORDING['ob25d-corrected'].detail, /median over the footprint/);
+  assert.match(SOURCE_WORDING['ob25d'].detail, /median over the footprint/);
   assert.equal(new Set(Object.values(SOURCE_WORDING).map((w) => w.label)).size, 5, 'five labels, so a reader can tell the rungs apart');
 });
 
@@ -99,7 +99,7 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => sourceOf(p, i)), FILE.heightTiers);
   assert.equal(heightCardHtml(p, 0, 153.0), '153.0 m<small>Published height · a filed or published figure, not laser-checked</small>');
   assert.match(heightCardHtml(p, 1, 22.4), /^22\.4 m<small>From floor count · /);
-  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9-27 m (80 % band)</small>');
+  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m (80 % range, checked for buildings under 40 m)</small>');
   assert.match(heightCardHtml(p, 3, 97.5), /^97\.5 m<small>Unverified height · from satellite data above the range we checked/);
   assert.ok(!/80 %/.test(heightCardHtml(p, 3, 97.5)), 'an unverified height shows no band');
   assert.match(heightCardHtml(p, 4, 2.5), /^2\.5 m<small>No height data · 2\.5 m fill value, not a measurement/);
@@ -116,7 +116,7 @@ test('absent arrays mean today\'s behaviour: null, for every other city\'s file;
   bad({ hb: [null, null, [30, 10], null, null] }, /neither null nor \[lo, hi\]/);
   bad({ hb: [null, null, [-1, 10], null, null] }, /neither null nor/);
   bad({ heightTiers: ['published', 'laser'] }, /heightTiers must be/);
-  bad({ heightTiers: ['published', 'published', 'floors', 'fill', 'ob25d-corrected'] }, /repeats a key/);
+  bad({ heightTiers: ['published', 'published', 'floors', 'fill', 'ob25d'] }, /repeats a key/);
   bad({ heightTiers: undefined }, /heightTiers must be/);
   assert.throws(() => parseHeightProvenance({ hs: [0] }, 1), /heightTiers/);
 });
