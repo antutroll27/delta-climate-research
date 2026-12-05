@@ -335,6 +335,8 @@ test('the area\'s own noun: Kolkata and Bengaluru keep "the ward", Amsterdam nam
   assert.deepEqual(placeWords('kolkata', 'Ballygunge'), { centre: 'the ward', over: 'the ward' });
   assert.deepEqual(placeWords('bengaluru', 'Indiranagar'), { centre: 'the ward', over: 'the ward' });
   assert.deepEqual(placeWords('amsterdam', 'Canal Ring'), { centre: 'the Canal Ring centre', over: 'the Canal Ring' });
+  // Hyderabad's areas are 2.8 km squares cut across by wards, no ward: they take the Canal Ring's path
+  assert.deepEqual(placeWords('hyderabad', 'HITEC Madhapur'), { centre: 'the HITEC Madhapur centre', over: 'the HITEC Madhapur' });
 });
 
 test('a reading just below zero prints 0, never -0', () => {
