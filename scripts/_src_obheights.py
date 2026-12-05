@@ -24,7 +24,7 @@ CROSS-CHECK. `hCheck` is UT-GLOBUS's height of the polygon covering at least 50 
 into `h`; `flag` is |h - hCheck| > `_city.DISAGREE_M`. The Open Buildings max > 1.5 x median check is INTERNAL QA: per-area counts in the file's
 `qa`, never per building, never displayed.
 
-WORDING. `height_note` is assembled from HEIGHTS-STATEMENT.md sentences and the recounted share only.
+WORDING. `height_note` is assembled from HEIGHTS-STATEMENT.md sentences only (Amendment 1's scope sentence for the file's own area).
 """
 from __future__ import annotations
 
@@ -86,20 +86,25 @@ SHA256: Final[dict[str, str]] = {
     "height-rule.json": "20a8585285d782f16825b8aa15bba19b8285112b2922a797b5f6d691f05c10c9",
     "ob_stats.csv": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"}
 
-#: HEIGHTS-STATEMENT.md sentences (2026-12-05), verbatim, in its order; the recount is the only number computed here (RESULT.md, n = 8).
-_STATEMENT: Final = (
+#: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendment 1 of 2026-12-06), verbatim. The first area is named "Jubilee Hills" in
+#: sentence text (founder D5); its id stays `banjara-jubilee`. Amendment 1's scope sentence is one sentence per area.
+_PRIMARY: Final = (
     "Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 buildings (116 in "
-    "Banjara-Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the median difference is about 3 m, "
+    "Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the median difference is about 3 m, "
     "three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset cannot show heights above about 98 m, so "
-    "towers taller than that use published heights.",
-    "The laser check is conclusive for Banjara-Jubilee Hills (60 buildings; 51 with ground measured without bridging over gaps) and consistent "
-    "but not statistically powered for HITEC City-Madhapur once long bridged ground gaps are excluded (26 buildings); the Gachibowli-IIIT area "
-    "had too few laser crossings (11) to be assessed.",
+    "towers taller than that use published heights.")
+_SCOPE: Final[dict[str, str]] = {
+    "banjara-jubilee": "The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging "
+                       "over gaps).",
+    "hitec-madhapur": "For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded "
+                      "(23 buildings under 40 m).",
+    "gachibowli-iiit": "The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed."}
+_TOWERS: Final = (
     "For towers, Open Buildings 2.5D under-reads and tops out near 98 m (the 153 m Lodha towers read about 98 m); in the model, towers above "
-    "about 60-90 m take published heights where we have them.",
+    "about 60-90 m take published heights where we have them.")
+_LANDMARKS: Final = (
     "Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey height, then the Open "
     "Buildings median. They are not individually laser-verified.")
-_RECOUNT: Final = ("4 of 8 published heights differ from the Open Buildings median by more than 30 %, all towers, where the dataset is censored.")
 _UTGLOBUS_STATEMENT: Final = (
     "UT-GLOBUS heights are less reliable than Open Buildings 2.5D: 34 of the 130 laser-checked buildings had no match, and the values are much "
     "more scattered in HITEC City (mean absolute error 15 m against 5.6 m).")
@@ -114,9 +119,9 @@ CROSS_CHECK: Final = (f"UT-GLOBUS height of the polygon covering at least {UTGLO
                       f"from h by more than {float(_city.DISAGREE_M):g} m. {_UTGLOBUS_STATEMENT}")
 
 
-def height_note() -> str:
-    """The user-visible note: HEIGHTS-STATEMENT sentences plus the recount, nothing else."""
-    return " ".join((*_STATEMENT, _RECOUNT))
+def height_note(area_id: str) -> str:
+    """The user-visible note for one area: HEIGHTS-STATEMENT sentences only (primary, this area's scope, towers, landmarks)."""
+    return " ".join((_PRIMARY, _SCOPE[area_id], _TOWERS, _LANDMARKS))
 
 
 # ── inputs ─────────────────────────────────────────────────────────────────
@@ -551,7 +556,7 @@ def build_area(area: Area, raw: str, retrieved: str, rule: HeightRule, anchors: 
     doc = CityBuildingsFile(
         city=area.city, area=area.id, name=area.name, centre=[area.centre.lat, area.centre.lon], sizeM=float(area.size_m),
         release="Overture Maps 2026-11-18.0", retrieved=retrieved, count=len(rows), source=SOURCE, heightSource=HEIGHT_SOURCE,
-        heightNote=height_note(), fillFraction=round(n_fill / max(1, len(rows)), 4), heightTiers=tiers, pointCloudMix={},
+        heightNote=height_note(area.id), fillFraction=round(n_fill / max(1, len(rows)), 4), heightTiers=tiers, pointCloudMix={},
         crossCheck=CROSS_CHECK, sourceSha256=shas,
         qa={"obMaxOverMedianGt1.5": n_qa, "obMedianAccepted": sum(o.accepted for o in obs.values()), "footprints": len(feet)}, b=rows)
     rep = AreaReport(len(feet), len(rows), tiers, doc["fillFraction"], sum(r["flag"] for r in rows), n_qa, sum(o.accepted for o in obs.values()),
@@ -672,13 +677,16 @@ def self_test() -> None:
     assert match_utglobus(foot, UtGlobus([], [])) == [None] * 4
 
     # the note carries HEIGHTS-STATEMENT's sentences and no forbidden wording
-    note = height_note()
-    for banned in ("validated", "calibrated", "over-read", "accurate to"):
-        assert banned not in (note + CROSS_CHECK).lower(), banned
+    assert sorted(_SCOPE) == sorted(a.id for a in _city.AREAS.values() if a.city == "hyderabad"), sorted(_SCOPE)
+    for aid, own in _SCOPE.items():
+        note = height_note(aid)
+        for banned in ("validated", "calibrated", "over-read", "accurate to", "censored", "4 of 8", "banjara"):
+            assert banned not in (note + CROSS_CHECK).lower(), (aid, banned)
+        assert own in note and not any(o in note for k, o in _SCOPE.items() if k != aid), aid
+        assert note.startswith("Building heights from Google Open Buildings 2.5D (2023)") and _TOWERS in note, aid
     # licence decision E1 (6 Dec 2026): the Open Buildings heights are elected under ODbL, never granted as CC BY 4.0 inside this database
     ob_clause = SOURCE.split("Heights: ")[1].split("UT-GLOBUS")[0]
     assert "used here under ODbL 1.0" in ob_clause and "footprint (CC BY 4.0)" not in ob_clause, ob_clause
-    assert "4 of 8 published heights" in note and note.startswith("Building heights from Google Open Buildings 2.5D (2023)")
 
     staged = os.path.join(_city.raw_dir("hyderabad"), "obheights", "tile_8qaURWYP6Fk.tif")
     note_staged = "tiles not staged: parity against ob_stats.csv skipped"
