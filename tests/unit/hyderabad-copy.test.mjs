@@ -85,7 +85,7 @@ const FILE = {
 test('the five sources are exactly the ladder\'s rungs, each with its own honest wording', () => {
   assert.deepEqual([...H_SOURCES], ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill']);
   assert.deepEqual(Object.keys(SOURCE_WORDING).sort(), [...H_SOURCES].sort());
-  assert.match(SOURCE_WORDING['ob25d-unverified'].detail, /satellite data above the range we checked/);
+  assert.match(SOURCE_WORDING['ob25d-unverified'].detail, /satellite data above the range of the laser comparison \(about 40 m\)/);
   assert.match(SOURCE_WORDING['ob25d-unverified'].detail, /about 98 m/);
   assert.match(SOURCE_WORDING.fill.detail, /not a measurement/);
   assert.match(SOURCE_WORDING.published.detail, /not laser-checked/);
@@ -94,13 +94,36 @@ test('the five sources are exactly the ladder\'s rungs, each with its own honest
   assert.equal(new Set(Object.values(SOURCE_WORDING).map((w) => w.label)).size, 5, 'five labels, so a reader can tell the rungs apart');
 });
 
+/* Every string height-provenance.ts can put on a card: each rung's line, with and without a band, in every area. The band is one
+   POOLED laser comparison and two areas are Planned (HEIGHTS-STATEMENT forbidden claim 5), so neither the band nor a rung line may
+   say checked, validated or calibrated; the only form allowed is the negation "not laser-checked". */
+function emittedProvenanceStrings() {
+  const out = Object.values(SOURCE_WORDING).flatMap((w) => [w.label, w.detail]);
+  const tiers = [...H_SOURCES];
+  for (const hb of [null, [0, 0], [9.2, 26.8], [33.4, 47.1]]) {
+    const p = parseHeightProvenance({ heightTiers: tiers, hs: tiers.map((_, i) => i), hb: tiers.map(() => hb) }, tiers.length);
+    for (let i = 0; i < tiers.length; i++) for (const h of [2.5, 18, 39.9, 97.5, 153]) out.push(heightCardHtml(p, i, h));
+  }
+  return out;
+}
+
+test('the band and the rung lines never say checked, validated or calibrated (forbidden claim 5), only "not laser-checked"', () => {
+  const all = emittedProvenanceStrings();
+  assert.ok(all.some((x) => /likely \d+–\d+ m \(80 % range from a pooled laser comparison, buildings under 40 m\)/.test(x)), 'the band is emitted');
+  for (const x of all) {
+    const rest = x.replace(/not laser-checked/g, '');
+    assert.ok(!/checked|validated|calibrated|verified for|accurate/i.test(rest), x);
+    assert.ok(!/over-?reads?|decimet|CTBUH|each building (was|is) checked|every building/i.test(x), x);
+  }
+});
+
 test('the card: the number, one small line, a band only on a satellite estimate that has one', () => {
   const p = parseHeightProvenance(FILE, 5);
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => sourceOf(p, i)), FILE.heightTiers);
   assert.equal(heightCardHtml(p, 0, 153.0), '153.0 m<small>Published height · a filed or published figure, not laser-checked</small>');
   assert.match(heightCardHtml(p, 1, 22.4), /^22\.4 m<small>From floor count · /);
-  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m (80 % range, checked for buildings under 40 m)</small>');
-  assert.match(heightCardHtml(p, 3, 97.5), /^97\.5 m<small>Unverified height · from satellite data above the range we checked/);
+  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m (80 % range from a pooled laser comparison, buildings under 40 m)</small>');
+  assert.match(heightCardHtml(p, 3, 97.5), /^97\.5 m<small>Unverified height · from satellite data above the range of the laser comparison/);
   assert.ok(!/80 %/.test(heightCardHtml(p, 3, 97.5)), 'an unverified height shows no band');
   assert.match(heightCardHtml(p, 4, 2.5), /^2\.5 m<small>No height data · 2\.5 m fill value, not a measurement/);
   assert.equal(heightCardHtml(p, 9, 5), null, 'an index the arrays do not cover prints nothing of its own');
