@@ -23,8 +23,8 @@
  * province lines (inside India's official territory) cannot be told from Indian state lines by tag; a `within` filter
  * drops all of them inside the windows. That costs the Indian lines within ~80 km of the LoC/LAC and in Arunachal.
  *
- * PLACE LABELS: no country/state/province label inside the parts of India held by Pakistan or China, and no Chinese
- * settlement label in Aksai Chin (`placeLabelFilter`).
+ * TEXT: no country/state/province label inside the parts of India held by Pakistan or China, no
+ * text at all in Aksai Chin, no sovereignty-bearing name in the held parts (`textLayerFilter`).
  *
  * THREE.JS-FREE and erasable-syntax only: scripts/build-map-style.mjs imports this file under Node's type stripping.
  */
@@ -183,21 +183,52 @@ export function subnationalFilter(filter: unknown): unknown[] {
 const AKSAI_CHIN = {"type":"Polygon","coordinates":[[[77.74,35.43],[77.73,35.56],[78.05,35.62],[78.63,35.92],[79.1,35.91],[79.31,36.05],[79.77,35.87],[80.05,35.9],[80.37,35.64],[80.41,35.45],[80.12,34.64],[79.92,34.59],[79.76,34.36],[79.62,34.34],[79.63,34.19],[79.45,33.96],[78.98,33.93],[79.1,33.64],[78.98,33.55],[79.0,33.28],[78.72,33.46],[78.63,33.99],[78.66,34.12],[78.9,34.28],[78.23,34.58],[77.93,35.37],[77.74,35.43]]]} as const;
 
 /**
- * PLACE LABELS. OpenMapTiles carries OSM `place=state` points for the Pakistani-administered "Azad Kashmir" and
- * "Gilgit-Baltistan"; Slate/Dusk/Petrol draw `place_state` up to z12, so at the zoom floor they would print a Pakistani
- * province name across India's official territory. Two rules, as filter clauses (labels are points, so `within` is exact
- * here, unlike for lines that a tile clips):
- *  1. no country, state or province label inside HELD_ELSEWHERE (on the layers that can draw one);
- *  2. no place label at all inside Aksai Chin, whose ~90 settlement labels are Chinese-script names of Chinese
- *     administrative villages (e.g. 昆玉村). In PoK and Gilgit-Baltistan city, town and village names stay: Survey of
- *     India maps name Gilgit, Skardu and Muzaffarabad.
+ * Aksai Chin dilated 80 km (simplified 10 km, 0.1 deg; 17 vertices), for LINE text (river, lake and road names). `within`
+ * passes a tile-clipped line piece only when the whole piece is inside, so, as for HIMALAYAN_WINDOWS, the polygon must
+ * hold every z9+ tile that touches Aksai Chin. Cost: line text (not point labels) in eastern Ladakh within 80 km of the
+ * LAC (Pangong, Chushul, Nubra) is not drawn; Leh and Kargil are outside it.
+ */
+const AKSAI_CHIN_WIDE = {"type":"Polygon","coordinates":[[[77.5,34.3],[76.9,35.3],[77.0,35.8],[77.3,36.1],[78.4,36.5],[79.3,36.7],[80.3,36.5],[81.1,35.8],[81.2,35.3],[80.8,34.4],[79.8,33.4],[79.6,32.9],[79.2,32.6],[78.6,32.7],[78.1,33.0],[77.9,34.0],[77.5,34.3]]]} as const;
+
+/**
+ * TEXT. OpenMapTiles carries OSM `place=state` points for the Pakistani-administered "Azad Kashmir" and "Gilgit-Baltistan"
+ * (Slate/Dusk/Petrol draw `place_state` up to z12), and Aksai Chin is labelled entirely in Chinese: ~90 settlement names
+ * (e.g. 昆玉村), lake and river names (阿克赛钦河 "Aksai Chin River", 红山湖) and road names (天神公路), measured on the planet
+ * tiles 2026-12-06. Every text layer of the vector source therefore carries these rules, as filter clauses:
+ *  1. NO TEXT AT ALL inside Aksai Chin: points within AKSAI_CHIN, lines within AKSAI_CHIN_WIDE, whatever the layer.
+ *  2. No sovereignty-bearing name inside the held parts: a name containing Azad (Kashmir), AJK, Gilgit-Baltistan, Pakistan,
+ *     Xinjiang or Tibet, in Latin, Urdu or Chinese script (not 'china', which would hide the PoK town Chinari) (e.g. the village "Rangla Azad Jammu Kashmir"), points
+ *     within HELD_ELSEWHERE, lines within HIMALAYAN_WINDOWS. Ordinary local names stay: Survey of India maps name Gilgit,
+ *     Skardu and Muzaffarabad, their rivers and their peaks. The cost of the substring test is a few PoK names such as
+ *     Azad Pattan.
+ *  3. On the layers that can draw one, no country, state or province label inside HELD_ELSEWHERE.
+ * A polygon-geometry text feature (OpenMapTiles has none in these source-layers) passes neither `within`; a layer whose
+ * filter is legacy syntax cannot be extended and is hidden (fail closed).
  */
 const SOVEREIGN_CLAUSE = ['!', ['all', ['match', ['get', 'class'], ['country', 'state', 'province'], true, false], ['within', HELD_ELSEWHERE]]] as const;
-const AKSAI_CHIN_CLAUSE = ['!', ['within', AKSAI_CHIN]] as const;
+const IS_POINT = ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false] as const;
+const IS_LINE = ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false] as const;
+const SOVEREIGN_TERMS = ['azad', 'ajk', 'gilgit-baltistan', 'gilgit baltistan', 'pakistan', 'xinjiang', 'tibet', 'xizang',
+  'آزاد', 'پاکستان', 'گلگت بلتستان', '中国', '新疆', '西藏'] as const;
+const NAMES = ['downcase', ['concat', ...['name', 'name:latin', 'name:nonlatin', 'name_en', 'name:en', 'name_int']
+  .flatMap((k) => [['coalesce', ['get', k], ''], '|'])]] as const;
+/**
+ * Tiles below z9 reach the screen only as the far horizon of a pitched view at the z9 floor, and their line pieces are
+ * longer than AKSAI_CHIN_WIDE is wide (measured: two positron river labels at z6-z8 whose pieces run on into Xinjiang).
+ * Below tile zoom 9, no line text inside this box (one z5 tile of margin round Aksai Chin).
+ */
+const AKSAI_CHIN_FAR = { type: 'Polygon', coordinates: [[[66, 24], [92, 24], [92, 46], [66, 46], [66, 24]]] } as const;
+const TEXT_CLAUSE = ['!', ['any',
+  ['all', IS_POINT, ['within', AKSAI_CHIN]],
+  ['all', IS_LINE, ['within', AKSAI_CHIN_WIDE]],
+  ['all', ['<', ['zoom'], 9], IS_LINE, ['within', AKSAI_CHIN_FAR]],
+  ['all', ['let', 'names', NAMES, ['any', ...SOVEREIGN_TERMS.map((t) => ['in', t, ['var', 'names']])]],
+    ['any', ['all', IS_POINT, ['within', HELD_ELSEWHERE]], ['all', IS_LINE, ['within', HIMALAYAN_WINDOWS]]]],
+]] as const;
 
-/** Every label layer of the `place` source-layer. */
-export function isPlaceLabelLayer(layer: LayerLike): boolean {
-  return layer.type === 'symbol' && layer['source-layer'] === 'place';
+/** Every text layer of a vector source (place, water, waterway, road and aerodrome names, POIs, peaks, shields). */
+export function isTextLayer(layer: LayerLike): boolean {
+  return layer.type === 'symbol' && typeof layer['source-layer'] === 'string';
 }
 
 const SOVEREIGN_PROBES: readonly Props[] = ['country', 'state', 'province'].map((c) => ({ class: c }));
@@ -208,10 +239,10 @@ function canLabelSovereign(filter: unknown): boolean {
   return SOVEREIGN_PROBES.some((p) => ev(filter, p, true) !== false);
 }
 
-/** The filter a place-label layer must carry. Idempotent, like `subnationalFilter`. */
-export function placeLabelFilter(filter: unknown): unknown[] {
-  if (Array.isArray(filter) && JSON.stringify(filter.slice(-1)[0]) === JSON.stringify(AKSAI_CHIN_CLAUSE)) return filter as unknown[];
-  const clauses = canLabelSovereign(filter) ? [SOVEREIGN_CLAUSE, AKSAI_CHIN_CLAUSE] : [AKSAI_CHIN_CLAUSE];
+/** The filter a text layer must carry: TEXT_CLAUSE, and on a `place` layer that can draw one, SOVEREIGN_CLAUSE. Idempotent. */
+export function textLayerFilter(filter: unknown, sourceLayer?: string): unknown[] {
+  if (Array.isArray(filter) && JSON.stringify(filter.slice(-1)[0]) === JSON.stringify(TEXT_CLAUSE)) return filter as unknown[];
+  const clauses = sourceLayer === 'place' && canLabelSovereign(filter) ? [SOVEREIGN_CLAUSE, TEXT_CLAUSE] : [TEXT_CLAUSE];
   return filter === undefined ? ['all', ...clauses] : ['all', filter, ...clauses];
 }
 
@@ -231,10 +262,10 @@ export function scrubBoundaries(style: StyleSpecification): StyleSpecification {
       if (role === 'subnational') {
         return { ...layer, filter: subnationalFilter((layer as { filter?: unknown }).filter) } as LayerSpecification;
       }
-      if (isPlaceLabelLayer(layer as LayerLike)) {
+      if (isTextLayer(layer as LayerLike)) {
         const filter = (layer as { filter?: unknown }).filter;
         if (filter !== undefined && !isExpressionFilter(filter)) return hidden(layer);
-        return { ...layer, filter: placeLabelFilter(filter) } as LayerSpecification;
+        return { ...layer, filter: textLayerFilter(filter, (layer as LayerLike)['source-layer']) } as LayerSpecification;
       }
       return layer;
     }),
@@ -261,13 +292,13 @@ export function applyBoundaryPolicy(map: MlMap): void {
     } else if (role === 'subnational') {
       const next = subnationalFilter((layer as { filter?: unknown }).filter);
       if (next !== (layer as { filter?: unknown }).filter) map.setFilter(layer.id, next as never);
-    } else if (isPlaceLabelLayer(layer as LayerLike)) {
+    } else if (isTextLayer(layer as LayerLike)) {
       const filter = (layer as { filter?: unknown }).filter;
       if (filter !== undefined && !isExpressionFilter(filter)) {
         if (map.getLayoutProperty(layer.id, 'visibility') !== 'none') map.setLayoutProperty(layer.id, 'visibility', 'none');
         continue;
       }
-      const next = placeLabelFilter(filter);
+      const next = textLayerFilter(filter, (layer as LayerLike)['source-layer']);
       if (next !== filter) map.setFilter(layer.id, next as never);
     }
   }

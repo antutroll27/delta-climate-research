@@ -361,6 +361,9 @@ mkdirSync(dirname(OUT), { recursive: true });
 for (const [name, tokens] of Object.entries(VARIANTS)) {
   const style = build(upstream, name, tokens);
   const path = join(dirname(OUT), `obos-${name}.json`);
-  writeFileSync(path, `${JSON.stringify(style, null, 2)}\n`);
+  /* Number pairs on one line: the boundary policy embeds lon/lat polygons in ~15 filters (basemap-boundaries.ts), which
+     pretty-printed one number per line came to ~0.5 MB. */
+  const text = JSON.stringify(style, null, 2).replace(/\[\s+(-?\d+(?:\.\d+)?),\s+(-?\d+(?:\.\d+)?)\s+\]/g, '[$1,$2]');
+  writeFileSync(path, `${text}\n`);
   console.log(`  ${style.name.padEnd(12)} ${style.layers.length} layers  ->  ${path.replace(ROOT, '.')}`);
 }

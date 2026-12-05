@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 
 import {
-  MAP_MIN_ZOOM, NATIONAL_LINES_LAYER, applyBoundaryPolicy, boundaryRole, isPlaceLabelLayer, nationalLinesLayer, placeLabelFilter, scrubBoundaries,
+  MAP_MIN_ZOOM, NATIONAL_LINES_LAYER, applyBoundaryPolicy, boundaryRole, isTextLayer, nationalLinesLayer, scrubBoundaries, textLayerFilter,
   subnationalFilter,
 } from '../../src/scripts/climate-engine/basemap-boundaries.ts';
 
@@ -203,15 +203,18 @@ test('label guard: no country, state or province label inside India held by Paki
   }
 });
 
-test('place-label rule: sovereign clause only where a layer can draw one, Aksai Chin clause everywhere, idempotent, live', () => {
-  const city = placeLabelFilter(['==', ['get', 'class'], 'city']);
-  assert.ok(!JSON.stringify(city).includes('"province"') && JSON.stringify(city).includes('"within"'), 'a city-only layer: Aksai Chin clause only');
-  const country = placeLabelFilter(['all', ['==', ['get', 'class'], 'country'], ['>=', ['get', 'rank'], 3]]);
-  assert.ok(JSON.stringify(country).includes('"province"'), 'a country layer also gets the sovereign clause');
-  assert.ok(JSON.stringify(placeLabelFilter(undefined)).includes('"province"'), 'no filter: every class');
-  assert.equal(isPlaceLabelLayer({ id: 'd', type: 'symbol', 'source-layer': 'water_name' }), false);
-  const once = placeLabelFilter(['==', ['get', 'class'], 'state']);
-  assert.deepEqual(placeLabelFilter(once), once, 'idempotent');
+test('text rule: every vector text layer carries it, the sovereign clause only where a place layer can draw one; idempotent, live', () => {
+  const city = textLayerFilter(['==', ['get', 'class'], 'city'], 'place');
+  assert.ok(!JSON.stringify(city).includes('"province"') && JSON.stringify(city).includes('"within"'), 'a city-only layer: text clause only');
+  assert.ok(JSON.stringify(textLayerFilter(['all', ['==', ['get', 'class'], 'country'], ['>=', ['get', 'rank'], 3]], 'place')).includes('"province"'));
+  assert.ok(JSON.stringify(textLayerFilter(undefined, 'place')).includes('"province"'), 'no filter: every class');
+  assert.ok(!JSON.stringify(textLayerFilter(undefined, 'water_name')).includes('"province"'), 'water names: text clause only');
+  for (const sl of ['water_name', 'waterway', 'transportation_name', 'poi', 'mountain_peak', 'aerodrome_label']) {
+    assert.equal(isTextLayer({ id: sl, type: 'symbol', 'source-layer': sl }), true, sl);
+  }
+  assert.equal(isTextLayer({ id: 'ours', type: 'symbol', source: 'geojson-thing' }), false, 'our own GeoJSON symbol layers are not touched');
+  const once = textLayerFilter(['==', ['get', 'class'], 'state'], 'place');
+  assert.deepEqual(textLayerFilter(once, 'place'), once, 'idempotent');
   const style = read('data/basemap/openfreemap-dark.json'); const filters = new Map();
   const map = {
     getStyle: () => ({ layers: style.layers.map((l) => ({ ...l, ...(filters.has(l.id) ? { filter: filters.get(l.id) } : {}) })) }),
@@ -219,9 +222,51 @@ test('place-label rule: sovereign clause only where a layer can draw one, Aksai 
   };
   applyBoundaryPolicy(map);
   assert.ok(filters.has('place_state') && JSON.stringify(filters.get('place_state')).includes('"province"'), 'place_state scrubbed on style.load');
+  assert.ok(filters.has('water_name') && filters.has('highway_name_other'), 'water and road names scrubbed on style.load');
   const n = filters.size; applyBoundaryPolicy(map);
   assert.equal(filters.size, n);
-  assert.deepEqual(filters.get('place_state'), placeLabelFilter(filters.get('place_state')), 'idempotent on a live map');
+  assert.deepEqual(filters.get('place_state'), textLayerFilter(filters.get('place_state'), 'place'), 'idempotent on a live map');
+});
+
+/** Every vector text layer of a style that would draw this feature (point or line) at camera zoom >= 9, tile zooms 5-12. */
+function textLayersDrawing(style, coords, properties) {
+  const out = new Set();
+  style.layers.forEach((layer, i) => {
+    if (layer.type !== 'symbol' || typeof layer['source-layer'] !== 'string' || layer.layout?.visibility === 'none') return;
+    if ((layer.maxzoom ?? 99) <= MAP_MIN_ZOOM) return;
+    const f = layer.filter === undefined ? null : featureFilter(layer.filter, `layers[${i}].filter`);
+    for (let z = 5; z <= 12; z++) {
+      const pts = coords.map(([lon, lat]) => pointAt(lon, lat, z, properties));
+      if (pts.some((p) => JSON.stringify(p.canonical) !== JSON.stringify(pts[0].canonical))) continue;   // one tile only
+      const feature = { type: coords.length > 1 ? 2 : 1, properties, geometry: [pts.map((p) => p.feature.geometry[0][0])] };
+      if (f === null || f.filter({ zoom: z }, feature, pts[0].canonical)) out.add(`${layer['source-layer']}:${layer.id}`);
+    }
+  });
+  return [...out];
+}
+
+test('Aksai Chin: no text at all (water, waterway, road names); PoK/GB: no sovereignty-bearing names, local names stay', () => {
+  const styles = [
+    ...STYLE_FILES.map((f) => [f, read(f)]),
+    ['dark upstream through the runtime policy', scrubBoundaries(read('data/basemap/openfreemap-dark.json'))],
+    ['positron through the runtime policy', scrubBoundaries(read('data/basemap/openfreemap-positron.json'))],
+  ];
+  const aksaiLine = [[79.20, 35.20], [79.26, 35.24], [79.30, 35.26]];     // "Aksai Chin River" in Chinese, a short reach
+  for (const [name, style] of styles) {
+    for (const [sl, props] of [['water_name', { class: 'lake', name: '阿克赛钦湖', 'name:latin': 'Aksai Chin Lake' }],
+      ['waterway', { class: 'river', name: '阿克赛钦河' }], ['transportation_name', { class: 'secondary', name: '天神公路' }]]) {
+      const drawn = textLayersDrawing(style, aksaiLine, props).filter((d) => d.startsWith(sl + ':'));
+      assert.deepEqual(drawn, [], `${name}: a ${sl} line label in Aksai Chin`);
+      assert.deepEqual(textLayersDrawing(style, [[79.25, 35.25]], props).filter((d) => d.startsWith(sl + ':')), [], `${name}: a ${sl} point label in Aksai Chin`);
+    }
+    // a sovereignty-bearing village name in PoK is withheld; an ordinary one is kept; the same name in India proper is kept
+    assert.deepEqual(textLayersDrawing(style, [[73.9, 34.3]], { class: 'village', name: 'Rangla Azad Jammu Kashmir', rank: 10 }), [], `${name}: "Azad Jammu Kashmir" village in PoK`);
+    assert.deepEqual(textLayersDrawing(style, [[73.9, 34.3]], { class: 'village', name: 'Ratta', name_en: 'Ratta, Azad Kashmir', rank: 10 }), [], `${name}: name_en "... Azad Kashmir"`);
+    assert.ok(textLayersDrawing(style, [[73.9, 34.3]], { class: 'village', name: 'Leepa', rank: 10 }).length > 0, `${name}: an ordinary PoK village name is kept`);
+    assert.ok(textLayersDrawing(style, [[77.2, 28.6]], { class: 'village', name: 'Azadpur', rank: 10 }).length > 0, `${name}: Azadpur in Delhi is kept`);
+    // Ladakh's own text west of the wide window is kept
+    assert.ok(textLayersDrawing(style, [[77.58, 34.16]], { class: 'town', name: 'Leh', rank: 10 }).length > 0, `${name}: Leh is kept`);
+  }
 });
 
 test('Aksai Chin: no settlement label at all (Chinese-script village names); PoK/GB town and village names stay', () => {
