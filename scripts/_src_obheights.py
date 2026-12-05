@@ -263,6 +263,45 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
     return out
 
 
+Use = Literal["office/IT"]
+#: landmark-heights v2 storey height by use, with no ground allowance (its office rows: floors x 4 m).
+STOREY_M: Final[dict[Use, Metres]] = {"office/IT": Metres(4.0)}
+
+
+@dataclass(frozen=True, slots=True)
+class UseOverride:
+    """A floors anchor re-typed from a primary source (`data/cities/hyderabad/anchor-overrides.json`); the research csvs stay untouched."""
+    overture_id: str
+    use: Use
+    floors: int
+    was_m: Metres
+    source_url: str
+    quote: str
+
+
+def read_overrides(path: str) -> list[UseOverride]:
+    with open(path, encoding="utf-8") as fh:
+        rows = cast(list[dict[str, Any]], json.load(fh)["overrides"])
+    out: list[UseOverride] = []
+    for r in rows:
+        if r["field"] != "use_class" or r["value"] not in get_args(Use):
+            raise SystemExit(f"anchor override {r['overtureId']}: unsupported {r['field']}={r['value']}")
+        out.append(UseOverride(r["overtureId"], cast(Use, r["value"]), int(r["floors"]), Metres(float(r["wasM"])), r["sourceUrl"], r["quote"]))
+    return out
+
+
+def apply_overrides(anchors: dict[str, Anchor], overrides: Sequence[UseOverride]) -> dict[str, Anchor]:
+    """Each override's footprint must hold a floors anchor of exactly `was_m` (else refuse: the table moved under it); it becomes floors x
+    the use's storey height, cited to the override's own source."""
+    out = dict(anchors)
+    for o in overrides:
+        a = out.get(o.overture_id)
+        if a is None or a.rung != "floors" or a.height_m != o.was_m:
+            raise SystemExit(f"anchor override {o.overture_id}: expected a floors anchor of {o.was_m} m, found {a}")
+        out[o.overture_id] = Anchor("floors", Metres(o.floors * STOREY_M[o.use]), {"id": f"anchor-overrides:{o.overture_id}", "url": o.source_url})
+    return out
+
+
 # ── Open Buildings 2.5D ────────────────────────────────────────────────────
 
 @dataclass(frozen=True, slots=True)
@@ -668,6 +707,18 @@ def self_test() -> None:
         assert got["id-c3"].ref["url"] == "http://primary-j" and primary_url("") == "" and primary_url("https://skyscrapercenter.com/city/x") is None
         assert got["id-g"].rung == "published" and got["id-g"].height_m == 70.0 and got["id-g"].ref["id"] == "towers-audited:id-g", "published beats floors"
         assert got["id-d"].rung == "floors" and got["id-a"].ref == {"id": "landmark-heights-v2:id-a", "url": "http://a"}
+        # a use override re-types a floors anchor of the stated height; any other anchor state refuses
+        ov = UseOverride("id-d", "office/IT", 20, Metres(24.0), "http://dev", "q")
+        moved = apply_overrides(got, [ov])
+        assert moved["id-d"] == Anchor("floors", Metres(80.0), {"id": "anchor-overrides:id-d", "url": "http://dev"}) and got["id-d"].height_m == 24.0
+        for bad in (UseOverride("id-a", "office/IT", 20, Metres(50.0), "u", "q"), UseOverride("id-d", "office/IT", 20, Metres(70.0), "u", "q"),
+                    UseOverride("id-zz", "office/IT", 20, Metres(24.0), "u", "q")):
+            try:
+                apply_overrides(got, [bad])
+            except SystemExit:
+                pass
+            else:
+                raise AssertionError(f"{bad} must refuse")
 
     # UT-GLOBUS match: the polygon with the largest share >= 50 %, height clipped to [0, 150]; None when no polygon covers half
     foot = [shapely.box(0, 0, 10, 10), shapely.box(100, 0, 110, 10), shapely.box(200, 0, 210, 10), shapely.box(300, 0, 310, 10)]

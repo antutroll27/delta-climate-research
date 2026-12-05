@@ -65,6 +65,7 @@ def fetch_buildings_hyderabad(area: Area) -> None:
     raw = _city.raw_dir(area.city)
     rule = obh.load_rule(os.path.join(_city.data_dir(area.city), "height-rule.json"))
     anchors = obh.read_anchors(os.path.join(raw, "heights", "landmark-heights-all-nocomment.csv"), os.path.join(raw, "heights", "towers-audited.csv"))
+    anchors = obh.apply_overrides(anchors, obh.read_overrides(os.path.join(_city.data_dir(area.city), "anchor-overrides.json")))
     doc, rep = obh.build_area(area, raw, TODAY, rule, anchors)
     problems = validate_buildings_file(area, doc)
     assert not problems, problems
