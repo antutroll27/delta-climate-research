@@ -48,9 +48,14 @@ export interface WardRecord {
    * unsourced archetype values it has always had, which the measurement
    * contradicts. Read it per row, not as a column of like quantities.
    *
+   * Bengaluru's rule is pinned: `veg === Math.round(fvc_mean * 1000) / 1000` from
+   * surface-meta.json (tests/unit/bengaluru-veg-measured.test.mjs), as Amsterdam's is.
+   * (The three rows once all read 0.344 — Kolkata's end-member mean — until 2026-12.)
+   *
    * NOTE: the field this replaces claimed to be "the thermal model's layer
-   * seed" and was read by NOTHING — the solver takes vegetation from the
-   * per-ward surface raster. Kolkata's stored values (0.12 / 0.62 / 0.28) do
+   * seed" and was read by NOTHING in the solver — the solver takes vegetation from the
+   * per-ward surface raster. Its only reader is the ward-strip swatch bucket in
+   * HeatMapStageV2.astro. Kolkata's stored values (0.12 / 0.62 / 0.28) do
    * not match its measured fractions (0.329 / 0.447 / 0.309). Those are left
    * alone here rather than silently corrected; Bengaluru's carry the measured
    * value so the field is at least true. Removing it is its own change.
@@ -119,15 +124,15 @@ const KOLKATA_WARDS: readonly WardRecord[] = [
 const BENGALURU_WARDS: readonly WardRecord[] = [
   { id: 'indiranagar', name: 'Indira<em>nagar</em>', zone: 'Dense Low-Rise',
     body: 'Greater Bengaluru Authority (GBA-2025)',
-    lat: 12.9784, lon: 77.6408, veg: 0.344, footprintM: 2800,
+    lat: 12.9784, lon: 77.6408, veg: 0.401, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#d46b4a,#9fb98a 58%,#093a3e)' },
   { id: 'mg-road', name: 'MG <em>Road</em>', zone: 'Mixed Downtown',
     body: 'Greater Bengaluru Authority (GBA-2025)',
-    lat: 12.9755, lon: 77.6030, veg: 0.344, footprintM: 2800,
+    lat: 12.9755, lon: 77.6030, veg: 0.388, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#e5484d,#d46b4a 55%,#093a3e)' },
   { id: 'whitefield', name: 'White<em>field</em>', zone: 'Sparse High-Rise',
     body: 'Greater Bengaluru Authority (GBA-2025)',
-    lat: 12.9698, lon: 77.7500, veg: 0.344, footprintM: 2800,
+    lat: 12.9698, lon: 77.7500, veg: 0.370, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#b08d57,#9fb98a 58%,#093a3e)' },
 ];
 

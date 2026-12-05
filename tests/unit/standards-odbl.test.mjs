@@ -115,15 +115,15 @@ test('footprints are governed by ODbL whatever their source licence says', async
   }
 });
 
-test('heights are taken direct, so CC BY 4.0 governs them — not ODbL', async () => {
+test('heights are taken direct, but we elect ODbL from the dual licence, so ODbL governs them', async () => {
   const { allWardRecords } = await import('../../src/scripts/standards/ward-record.ts');
   for (const r of allWardRecords()) {
     const h = r.provenance.layers.find((l) => l.layer === 'building heights');
     // the same publisher supplies our footprints AND our heights by different
     // routes; keying licence by dataset alone forced one answer onto both
     assert.equal(h.dataset, 'Google Open Buildings');
-    // Google is DUAL-licensed; heights are taken direct and used under CC BY 4.0
-    assert.equal(h.governingLicence, 'CC-BY-4.0');
+    // Google is DUAL-licensed; heights are taken direct and we elect ODbL (founder, 6 Dec 2026)
+    assert.equal(h.governingLicence, 'ODbL-1.0');
     assert.match(h.sourceLicence, /CC-BY-4\.0 OR ODbL-1\.0/, 'the dual licence must be stated at source');
     assert.ok(!h.via, 'taken direct, so no delivery path to name');
     assert.ok(h.elected, 'a choice was made from the dual licence — say so');

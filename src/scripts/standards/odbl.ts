@@ -70,7 +70,7 @@ export const UPSTREAM_NOTICES: readonly string[] = [
   '© OpenStreetMap contributors, available under the Open Database License (ODbL).',
   'Microsoft Global ML Building Footprints — CDLA-Permissive-2.0 at source, redistributed under ODbL within the Overture buildings theme.',
   'Google Open Buildings — DUAL-LICENSED CC BY 4.0 or ODbL v1.0, at the user\'s election; we elect ODbL.',
-  'Building heights: Google Open Buildings 2.5D Temporal (2023) — same dual licence; taken direct, and used under CC BY 4.0.',
+  'Building heights: Google Open Buildings 2.5D Temporal (2023) — same dual licence (CC BY 4.0 or ODbL v1.0); taken direct, and we elect ODbL.',
 ];
 
 /**
@@ -92,10 +92,12 @@ export const UPSTREAM_NOTICES: readonly string[] = [
  *    license. As the user, you can pick which of the two licenses you prefer
  *    and use the data under the terms of that license."
  *
- * So for the footprints we ELECT the ODbL option and there is no conflict. The
- * repo stated CC-BY-4.0 alone in five places and this sentence nowhere, which
+ * So for the footprints, and for the heights, we ELECT the ODbL option and
+ * there is no conflict. The repo stated CC-BY-4.0 alone in five places and this sentence nowhere, which
  * left the whole compliance argument resting on a fact it never recorded.
- * Heights are taken direct rather than through Overture, so they stay CC BY 4.0.
+ * Heights are taken direct rather than through Overture, but the same dual
+ * licence applies to them and we elect ODbL there too (founder, 6 Dec 2026),
+ * so no CC BY 4.0 material sits inside an export we declare ODbL.
  */
 export interface LicenceBlock {
   readonly licence: string;
