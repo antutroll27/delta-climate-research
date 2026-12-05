@@ -206,7 +206,8 @@ test('the station record is the one aviationweather.gov files the reports agains
 test('Kolkata and Bengaluru keep exactly the stations they had', () => {
   assert.deepEqual(METAR_STATIONS.kolkata.map((s) => s.icao), ['VECC']);
   assert.deepEqual(METAR_STATIONS.bengaluru.map((s) => s.icao), ['VOBL', 'VOBG']);
-  assert.deepEqual([...ALL_METAR_ICAO], ['EHAM', 'VECC', 'VOBG', 'VOBL']);
+  /* plus Hyderabad's two (P3a): Begumpet and Rajiv Gandhi */
+  assert.deepEqual([...ALL_METAR_ICAO], ['EHAM', 'VECC', 'VOBG', 'VOBL', 'VOHS', 'VOHY']);
 });
 
 const reportsUpTo = (iso) => ROWS.map((r) => parseMetar(r.rawOb, REF))
