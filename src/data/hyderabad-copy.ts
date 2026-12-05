@@ -7,13 +7,13 @@
  * tall-building or Gachibowli height "validated", and never quotes CTBUH. A test (tests/unit/hyderabad-copy.test.mjs) pins
  * the forbidden phrases out and the badge rule in.
  *
- * THE BADGE. Heights are "Checked" for Banjara-Jubilee ONLY (conclusive laser check: 61 buildings under 40 m, 52 with ground
+ * THE BADGE. Heights are "Checked" for Jubilee Hills ONLY (conclusive laser check: 61 buildings under 40 m, 52 with ground
  * measured without bridging gaps over 200 m; Amendment 1). HITEC-Madhapur is "Planned": not yet enough laser crossings once long
  * bridged ground gaps are excluded (23 buildings under 40 m), and it flips only if a capped re-run reaches n >= 30 (P0-AUDIT change
  * 13). Gachibowli-IIIT is "Planned": 9 crossings without bridged ground, 11 in all. The badge never says Validated or Calibrated
  * (founder 2026-11-09; tests/unit/accuracy-tier-gate.test.mjs).
  *
- * THE AREA NAME in sentence text is "Jubilee Hills" (founder D5; the same square as "Banjara-Jubilee Hills"). The ids stay.
+ * THE AREA NAME is "Jubilee Hills" (founder D5), id `jubilee-hills`; the same square was "Banjara-Jubilee Hills" before D5.
  *
  * PURE: no fs, no DOM, so a plain-node test can import it.
  */
@@ -22,10 +22,10 @@
 export type HeightBadge = 'Checked' | 'Planned';
 
 /** The Hyderabad areas, by bare id (the keys of `REGISTRY.in.cities.hyderabad.areas`). */
-export type HyderabadAreaId = 'banjara-jubilee' | 'hitec-madhapur' | 'gachibowli-iiit';
+export type HyderabadAreaId = 'jubilee-hills' | 'hitec-madhapur' | 'gachibowli-iiit';
 
 export const HEIGHT_BADGE: Readonly<Record<HyderabadAreaId, HeightBadge>> = Object.freeze({
-  'banjara-jubilee': 'Checked',
+  'jubilee-hills': 'Checked',
   'hitec-madhapur': 'Planned',
   'gachibowli-iiit': 'Planned',
 });
@@ -38,7 +38,7 @@ export const HEIGHTS_PRIMARY = 'Building heights from Google Open Buildings 2.5D
 
 /** HEIGHTS-STATEMENT.md Amendment 1 "Scope sentence", verbatim: one sentence per area. */
 export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.freeze({
-  'banjara-jubilee': 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).',
+  'jubilee-hills': 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).',
   'hitec-madhapur': 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).',
   'gachibowli-iiit': 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.',
 });
@@ -59,7 +59,7 @@ export function isHyderabadAreaId(id: string): id is HyderabadAreaId {
   return Object.hasOwn(HEIGHT_BADGE, id);
 }
 
-/** The badge for an area key (`in/hyderabad/banjara-jubilee`), or null for any area that is not Hyderabad's. */
+/** The badge for an area key (`in/hyderabad/jubilee-hills`), or null for any area that is not Hyderabad's. */
 export function heightBadge(areaKey: string): HeightBadge | null {
   const [country, city, area] = areaKey.split('/');
   return country === 'in' && city === 'hyderabad' && area !== undefined && isHyderabadAreaId(area) ? HEIGHT_BADGE[area] : null;

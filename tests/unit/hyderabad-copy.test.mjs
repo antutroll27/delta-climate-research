@@ -1,6 +1,6 @@
 // tests/unit/hyderabad-copy.test.mjs
 // The height words (src/data/hyderabad-copy.ts, scope/height-provenance.ts). Every sentence comes from HEIGHTS-STATEMENT.md; the
-// eleven forbidden claims of that file are pinned OUT, and the badge rule (Checked for Banjara-Jubilee only) is pinned IN.
+// eleven forbidden claims of that file are pinned OUT, and the badge rule (Checked for Jubilee Hills only) is pinned IN.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -16,12 +16,12 @@ import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
 import { heightsNote } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
 import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 
-const KEYS = ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit'].map((i) => `in/hyderabad/${i}`);
+const KEYS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'].map((i) => `in/hyderabad/${i}`);
 
-test('the badge: Checked for Banjara-Jubilee ONLY; HITEC-Madhapur and Gachibowli-IIIT are Planned; no other word, no other city', () => {
-  assert.deepEqual(HEIGHT_BADGE, { 'banjara-jubilee': 'Checked', 'hitec-madhapur': 'Planned', 'gachibowli-iiit': 'Planned' });
+test('the badge: Checked for Jubilee Hills ONLY; HITEC-Madhapur and Gachibowli-IIIT are Planned; no other word, no other city', () => {
+  assert.deepEqual(HEIGHT_BADGE, { 'jubilee-hills': 'Checked', 'hitec-madhapur': 'Planned', 'gachibowli-iiit': 'Planned' });
   assert.deepEqual(KEYS.map(heightBadge), ['Checked', 'Planned', 'Planned']);
-  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', 'in/hyderabad/nowhere', 'us/hyderabad/banjara-jubilee', '']) assert.equal(heightBadge(k), null, k);
+  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', 'in/hyderabad/nowhere', 'us/hyderabad/jubilee-hills', '']) assert.equal(heightBadge(k), null, k);
   assert.ok(Object.values(HEIGHT_BADGE).every((b) => b === 'Checked' || b === 'Planned'));
   assert.deepEqual(Object.keys(HEIGHT_BADGE).sort(), Object.keys(REGISTRY.in.cities.hyderabad.areas).sort(), 'a badge for every registered area, and no more');
   assert.ok(isHyderabadAreaId('hitec-madhapur') && !isHyderabadAreaId('ballygunge'));
@@ -33,7 +33,7 @@ test('the statement is HEIGHTS-STATEMENT.md\'s: the numbers the file supports, i
   assert.match(HEIGHTS_PRIMARY, /median difference is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m/);
   assert.match(HEIGHTS_PRIMARY, /cannot show heights above about 98 m, so towers taller than that use published heights/);
   /* HEIGHTS-STATEMENT.md Amendment 1, verbatim (it supersedes the original scope sentence) */
-  assert.equal(HEIGHTS_SCOPE['banjara-jubilee'], 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).');
+  assert.equal(HEIGHTS_SCOPE['jubilee-hills'], 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).');
   assert.equal(HEIGHTS_SCOPE['hitec-madhapur'], 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).');
   assert.equal(HEIGHTS_SCOPE['gachibowli-iiit'], 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.');
   assert.ok(!/consistent but|statistically powered/.test(Object.values(HEIGHTS_SCOPE).join(' ')), 'Amendment 1 drops "consistent but" for HITEC');
@@ -74,7 +74,7 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
 
 test('the methods card carries the 2016-wards sentence, for Hyderabad areas only', () => {
   assert.equal(WARD_NUMBERS_NOTE, 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards has no published boundary file yet.');
-  for (const id of ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit']) assert.ok(caveatRows(id).some((r) => r.k === 'Wards' && r.v === WARD_NUMBERS_NOTE), id);
+  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.ok(caveatRows(id).some((r) => r.k === 'Wards' && r.v === WARD_NUMBERS_NOTE), id);
   for (const id of ['ballygunge', 'mg-road', 'canal-ring', undefined]) assert.ok(!caveatRows(id).some((r) => r.k === 'Wards'), String(id));
 });
 

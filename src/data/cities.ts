@@ -167,12 +167,12 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
  * P0-AUDIT.md section e and "Changes the build must make" 7-11).
  *
  * `body` NAMES THE 2016 GHMC WARDS ONLY, MEASURED by intersecting each 2.8 km square with the GHMC 150-ward layout
- * (OSM relations fetched 2026-12-06, agreeing with DataMeet's 2018 export to 0.1 %): Banjara-Jubilee is 68.4 % ward 95
+ * (OSM relations fetched 2026-12-06, agreeing with DataMeet's 2018 export to 0.1 %): Jubilee Hills is 68.4 % ward 95
  * Jubilee Hills; HITEC-Madhapur is 79.8 % ward 104 Kondapur; Gachibowli-IIIT is 73.3 % ward 105 Gachibowli plus 26.6 %
  * ward 106 Serilingampally. The 2026 reorganisation into three corporations and 300 wards has no published boundary
  * file, so no body line names a 2026 corporation or a 2026 ward; the methods card says so in one sentence
- * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east): the display
- * name is a locality label, not a ward fact. Whether it should lead with Jubilee Hills is the founder's call (D5/D6).
+ * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east), so the square,
+ * id `banjara-jubilee` until founder decision D5, is named Jubilee Hills.
  *
  * `swatch` is a neutral stand-in for the founder's visual review. There is no `since` and no `showcase`: those are set
  * only in the release commit, which is also where `drawable` flips (scope/registry.ts).
@@ -182,7 +182,7 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
  * three places, the Amsterdam rule.
  */
 const HYDERABAD_WARDS: readonly WardRecord[] = [
-  { id: 'banjara-jubilee', name: 'Banjara-<em>Jubilee</em>', zone: 'Hillside Residential',
+  { id: 'jubilee-hills', name: 'Jubilee <em>Hills</em>', zone: 'Hillside Residential',
     body: 'Hyderabad · 2016 GHMC ward 95 (Jubilee Hills)',
     lat: 17.4300, lon: 78.4100, veg: 0.352, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#b08d57,#6fcad6 58%,#093a3e)' },

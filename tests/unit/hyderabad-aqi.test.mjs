@@ -13,7 +13,7 @@ import { TRACKED } from '../../src/lib/aqi/hourly-history.ts';
 import { candidatesFor, FALLBACKS, isAirArea, isAirCity, isCpcbAirCity, MAX_SERVE_M, stationFor, stationPayload } from '../../src/lib/aqi/stations.ts';
 
 const FEED = parseFeed(gunzipSync(readFileSync(new URL('../fixtures/aqi/cpcb-feed-2026-12-04T2000IST.xml.gz', import.meta.url))).toString('utf8'));
-const IDS = ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit'];
+const IDS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
 const havM = (a, b, c, d) => { const R = 6_371_008.8, r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const P16 = ['north', 'north-north-east', 'north-east', 'east-north-east', 'east', 'east-south-east', 'south-east', 'south-south-east',
   'south', 'south-south-west', 'south-west', 'west-south-west', 'west', 'west-north-west', 'north-west', 'north-north-west'];
@@ -27,7 +27,7 @@ test('the live feed holds CPCB\'s 14 Hyderabad stations under Telangana / Hydera
 });
 
 test('each area is mapped to the nearest station in the feed, at the haversine distance; only Gachibowli has one inside its 3 km window', () => {
-  const expect = { 'banjara-jubilee': ['Sanathnagar, Hyderabad - TSPCB', 3793], 'hitec-madhapur': ['Central University, Hyderabad - TSPCB', 4905],
+  const expect = { 'jubilee-hills': ['Sanathnagar, Hyderabad - TSPCB', 3793], 'hitec-madhapur': ['Central University, Hyderabad - TSPCB', 4905],
     'gachibowli-iiit': ['Central University, Hyderabad - TSPCB', 1571] };
   for (const id of IDS) {
     const w = centre(id), key = `in/hyderabad/${id}`;
@@ -57,7 +57,7 @@ test('the gates open for Hyderabad', () => {
    own haversine distance, and with a placement whose direction is the bearing's 16-point name. Kokapet is on it though it published no AQI at
    20:00: it did on 5 Oct, and the API skips a silent rung. */
 test('each area\'s ladder is every Hyderabad station in the feed within 20 km, nearest first, at its true distance and direction, none past the cap', () => {
-  const short = { 'banjara-jubilee': 'Banjara-Jubilee', 'hitec-madhapur': 'HITEC Madhapur', 'gachibowli-iiit': 'Gachibowli' };
+  const short = { 'jubilee-hills': 'Jubilee Hills', 'hitec-madhapur': 'HITEC Madhapur', 'gachibowli-iiit': 'Gachibowli' };
   const lengths = {};
   for (const id of IDS) {
     const w = centre(id), key = `in/hyderabad/${id}`, ladder = candidatesFor(key);
@@ -79,7 +79,7 @@ test('each area\'s ladder is every Hyderabad station in the feed within 20 km, n
       assert.ok(st.placement.endsWith(`, ${bear} of ${short[id]}`), `${id}/${st.name}: placement "${st.placement}" should end ", ${bear} of ${short[id]}"`);
     }
   }
-  assert.deepEqual(lengths, { 'banjara-jubilee': 12, 'hitec-madhapur': 11, 'gachibowli-iiit': 11 });
+  assert.deepEqual(lengths, { 'jubilee-hills': 12, 'hitec-madhapur': 11, 'gachibowli-iiit': 11 });
   assert.deepEqual(Object.keys(FALLBACKS).filter((k) => k.startsWith('in/hyderabad/')).sort(), IDS.map((i) => `in/hyderabad/${i}`).sort());
 });
 
@@ -106,15 +106,15 @@ test('cityAqi: Hyderabad is 60 Satisfactory over 13 of its 14 stations (hand-com
   assert.ok(!c.members.some((m) => m.name.startsWith('Kokapet')));
 });
 
-test('with Kokapet silent, Gachibowli is served by its own Central University (AQI 69, CO), not a fallback; Banjara by Sanathnagar', () => {
+test('with Kokapet silent, Gachibowli is served by its own Central University (AQI 69, CO), not a fallback; Jubilee Hills by Sanathnagar', () => {
   const g = pickServed(FEED, candidatesFor('in/hyderabad/gachibowli-iiit'));
   assert.deepEqual({ n: g.st.name, fallback: g.fallback, aqi: g.f.aqi, dom: g.f.dominant }, { n: 'Central University, Hyderabad', fallback: false, aqi: 69, dom: 'co' });
-  const b = pickServed(FEED, candidatesFor('in/hyderabad/banjara-jubilee'));
+  const b = pickServed(FEED, candidatesFor('in/hyderabad/jubilee-hills'));
   assert.deepEqual({ n: b.st.name, fallback: b.fallback, aqi: b.f.aqi }, { n: 'Sanathnagar, Hyderabad', fallback: false, aqi: 52 });
 });
 
-test('a silent nearest station falls to the next rung: with Sanathnagar and Somajiguda removed, Banjara is served by Central University, labelled fallback', () => {
+test('a silent nearest station falls to the next rung: with Sanathnagar and Somajiguda removed, Jubilee Hills is served by Central University, labelled fallback', () => {
   const feed = FEED.filter((s) => !/^(Sanathnagar|Somajiguda|Kokapet)/.test(s.name));
-  const b = pickServed(feed, candidatesFor('in/hyderabad/banjara-jubilee'));
+  const b = pickServed(feed, candidatesFor('in/hyderabad/jubilee-hills'));
   assert.deepEqual({ n: b.st.name, fallback: b.fallback }, { n: 'Central University, Hyderabad', fallback: true });
 });

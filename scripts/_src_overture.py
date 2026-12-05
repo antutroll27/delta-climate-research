@@ -57,7 +57,7 @@ CONTEXT_THEMES: Final[dict[str, Theme]] = {
 }
 
 #: Land-use classes drawn as green ground: Bengaluru's set plus `national_park` (Overture files KBR National Park as subtype=protected,
-#: class=national_park; ~12.5 % of the Banjara-Jubilee square). The self-test requires exactly that difference.
+#: class=national_park; ~12.5 % of the Jubilee Hills square). The self-test requires exactly that difference.
 BENGALURU_GREEN_CLASSES: Final = frozenset({
     "park", "garden", "grass", "forest", "wood", "meadow", "recreation_ground", "cemetery",
     "golf_course", "orchard", "village_green", "nature_reserve", "greenfield", "plant_nursery"})
@@ -385,14 +385,14 @@ def self_test() -> None:
     assert context_parquet("r", "water") == os.path.join("r", "overture-2026-10-21.0-water.parquet"), "Amsterdam's cache path moved"
     assert context_parquet("r", "water", "2026-11-18.0") == os.path.join("r", "overture-2026-11-18.0-water.parquet")
     _archive_self_test()
-    print(f"_src_overture self-test: ok (release {_city.OVERTURE_RELEASE}, area {a.id}; local-archive clip of {_city.AREAS['banjara-jubilee'].release()})")
+    print(f"_src_overture self-test: ok (release {_city.OVERTURE_RELEASE}, area {a.id}; local-archive clip of {_city.AREAS['jubilee-hills'].release()})")
 
 
 def _archive_self_test() -> None:
     """clip_archive on a synthetic all-column archive: the box clip, the theme columns, the layout, the sha refusal, the empty landuse."""
     import tempfile
     import duckdb
-    hyd = _city.AREAS["banjara-jubilee"]
+    hyd = _city.AREAS["jubilee-hills"]
     w, s, e, n = _city.bounds(hyd)
     lon, lat = (w + e) / 2.0, (s + n) / 2.0
     pond = Polygon([(lon, lat), (lon + 0.0004, lat), (lon + 0.0004, lat + 0.0004), (lon, lat + 0.0004)])

@@ -36,7 +36,7 @@ test('the area stamp: polygon always, study square only in Kolkata and Bengaluru
   const ams = areaFacts('canal-ring');
   assert.equal(ams.kind, 'square');
   assert.equal(showsAreaStamp('nl/amsterdam/canal-ring', ams), false);
-  for (const id of ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit']) {
+  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) {
     const f = areaFacts(id);
     assert.equal(f.kind, 'square', id);
     assert.equal(showsAreaStamp(`in/hyderabad/${id}`, f), false, `${id} prints no grey box, like the Canal Ring`);

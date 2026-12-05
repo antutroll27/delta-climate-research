@@ -26,7 +26,7 @@ const XY = [-1400, -700, -1, 0, 0.5, 333.3, 700, 1400];
 const STREAMED = new Set([
   ...AMSTERDAM_AREA_WARDS.map((w) => w.id),
   /* Hyderabad's three (P3a) are registered and nameable but not drawable: no artefact exists yet, and the golden is of the wards that existed before frameLat. */
-  'banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit',
+  'jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit',
 ]);
 
 function compute() {

@@ -116,7 +116,7 @@ export const AREAS: Readonly<Record<string, StationEntry | null>> = {
   /* HYDERABAD: the nearest monitor in the 4 Dec 2026 feed to each area centre in src/data/cities.ts, at the haversine distance
      (R 6,371,008.8 m). Only Gachibowli has one inside its 3 km window; the other two show the nearest monitor as that, with its
      true distance and where it stands, as Bengaluru does. Not "the area's air": the card names the distance. */
-  'in/hyderabad/banjara-jubilee': hyd(SANATHNAGAR, 3793, 'in Sanathnagar, north-east of Banjara-Jubilee'),
+  'in/hyderabad/jubilee-hills': hyd(SANATHNAGAR, 3793, 'in Sanathnagar, north-east of Jubilee Hills'),
   'in/hyderabad/hitec-madhapur': hyd(CENTRAL_UNIVERSITY, 4905, 'at Central University, west-north-west of HITEC Madhapur'),
   'in/hyderabad/gachibowli-iiit': hyd(CENTRAL_UNIVERSITY, 1571, null),
 };
@@ -166,19 +166,19 @@ export const FALLBACKS: Readonly<Record<string, readonly StationEntry[]>> = {
     blr(HEBBAL, 18965, 'in Hebbal, west-north-west of Whitefield'),
   ],
   /* HYDERABAD: every other monitor in the feed within MAX_SERVE_M (20 km), nearest first. 12 stations in the feed are in range
-     of Banjara-Jubilee, 11 of HITEC-Madhapur and Gachibowli; the rest are past the ceiling. */
-  'in/hyderabad/banjara-jubilee': [
-    hyd(SOMAJIGUDA, 5233, 'in Somajiguda, east-south-east of Banjara-Jubilee'),
-    hyd(KOKAPET, 8536, 'in Kokapet, west-south-west of Banjara-Jubilee'),
-    hyd(CENTRAL_UNIVERSITY, 8694, 'at Central University, west-north-west of Banjara-Jubilee'),
-    hyd(ZOO_PARK, 9953, 'at Zoo Park, south-south-east of Banjara-Jubilee'),
-    hyd(BOLLARAM, 10196, 'in Bollaram Industrial Area, north-north-west of Banjara-Jubilee'),
-    hyd(NEW_MALAKPET, 12290, 'in New Malakpet, east-south-east of Banjara-Jubilee'),
-    hyd(KOMPALLY, 15160, 'at Kompally Municipal Office, north-north-east of Banjara-Jubilee'),
-    hyd(NACHARAM, 16906, 'in Nacharam TSIIC IALA, east of Banjara-Jubilee'),
-    hyd(ICRISAT, 17039, 'at ICRISAT Patancheru, north-west of Banjara-Jubilee'),
-    hyd(RAMACHANDRAPURAM, 17102, 'in Ramachandrapuram, north-west of Banjara-Jubilee'),
-    hyd(ECIL_KAPRA, 17246, 'in ECIL Kapra, east-north-east of Banjara-Jubilee'),
+     of Jubilee Hills, 11 of HITEC-Madhapur and Gachibowli; the rest are past the ceiling. */
+  'in/hyderabad/jubilee-hills': [
+    hyd(SOMAJIGUDA, 5233, 'in Somajiguda, east-south-east of Jubilee Hills'),
+    hyd(KOKAPET, 8536, 'in Kokapet, west-south-west of Jubilee Hills'),
+    hyd(CENTRAL_UNIVERSITY, 8694, 'at Central University, west-north-west of Jubilee Hills'),
+    hyd(ZOO_PARK, 9953, 'at Zoo Park, south-south-east of Jubilee Hills'),
+    hyd(BOLLARAM, 10196, 'in Bollaram Industrial Area, north-north-west of Jubilee Hills'),
+    hyd(NEW_MALAKPET, 12290, 'in New Malakpet, east-south-east of Jubilee Hills'),
+    hyd(KOMPALLY, 15160, 'at Kompally Municipal Office, north-north-east of Jubilee Hills'),
+    hyd(NACHARAM, 16906, 'in Nacharam TSIIC IALA, east of Jubilee Hills'),
+    hyd(ICRISAT, 17039, 'at ICRISAT Patancheru, north-west of Jubilee Hills'),
+    hyd(RAMACHANDRAPURAM, 17102, 'in Ramachandrapuram, north-west of Jubilee Hills'),
+    hyd(ECIL_KAPRA, 17246, 'in ECIL Kapra, east-north-east of Jubilee Hills'),
   ],
   'in/hyderabad/hitec-madhapur': [
     hyd(SANATHNAGAR, 6101, 'in Sanathnagar, east-north-east of HITEC Madhapur'),

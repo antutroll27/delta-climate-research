@@ -96,7 +96,7 @@ test('deriving the ward coordinate labels reproduces the shipped strings (six, p
     whitefield: '12.970° N · 77.750° E',
     'canal-ring': '52.364° N · 4.885° E',
     // Hyderabad (P3a): new rows, pinned at the plan's centres.
-    'banjara-jubilee': '17.430° N · 78.410° E',
+    'jubilee-hills': '17.430° N · 78.410° E',
     'hitec-madhapur': '17.444° N · 78.377° E',
     'gachibowli-iiit': '17.448° N · 78.342° E',
   };

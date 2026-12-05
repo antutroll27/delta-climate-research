@@ -2,8 +2,8 @@
  "city": "hyderabad",
  "measuredAt": "2026-12-06",
  "inputs": {
-  "banjara-jubilee-buildings.json": "b197c00c176c67deabb3bccfcca099d4ac6673221dd2decb616cb60f15d36813",
-  "banjara-jubilee-canopy.json": "a056303147cafe0dd51544c1d6a9c8d5c53866d2e9645fedc1e512d439ec409c",
+  "jubilee-hills-buildings.json": "b197c00c176c67deabb3bccfcca099d4ac6673221dd2decb616cb60f15d36813",
+  "jubilee-hills-canopy.json": "a056303147cafe0dd51544c1d6a9c8d5c53866d2e9645fedc1e512d439ec409c",
   "hitec-madhapur-buildings.json": "c9c5e940d9f1eb2601c0d9e3792e2c9ff153a83ea23d08a21a847b8e31ea7743",
   "hitec-madhapur-canopy.json": "3c01767e37fe7e9efbe224a90673dca981210682550e0a76b503bf4533681ae1",
   "gachibowli-iiit-buildings.json": "10c1e82496782ef3f1773028395180bafd53a11c991331c337e297f85e6a62b6",
@@ -22,7 +22,7 @@
    "mirrored": -0.00042228400707244873,
    "detail": {
     "perSquare": {
-     "banjara-jubilee": {
+     "jubilee-hills": {
       "value": 0.4487,
       "controls": {
        "ns-flip": -0.0004,
@@ -90,7 +90,7 @@
    "mirrored": 1.1545269704580792,
    "detail": {
     "perSquare": {
-     "banjara-jubilee": {
+     "jubilee-hills": {
       "trees": 26219,
       "meanChmAtTreesM": 8.54,
       "controlsM": {

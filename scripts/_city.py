@@ -165,7 +165,7 @@ AREAS: dict[str, Area] = {
     # Hyderabad: three 2.8 km squares that do not overlap (3.5 and 3.7 km apart). EPSG:32644 is the CRS of the Open Buildings tiles.
     # Koppen MEASURED (Beck et al. 2023, 1 km, 1991-2020; P0-AUDIT d): Aw at all 15 points of the three squares, so the tropical draw
     # applies and no `tree_species` is set. Hyderabad sits on an Aw/BSh edge: measure a new area, never copy.
-    "banjara-jubilee": Area("banjara-jubilee", "hyderabad", "Banjara-Jubilee", LatLon(17.4300, 78.4100), 2800, 32644, "Aw",
+    "jubilee-hills": Area("jubilee-hills", "hyderabad", "Jubilee Hills", LatLon(17.4300, 78.4100), 2800, 32644, "Aw",
                             overture_release=OVERTURE_RELEASE_HYDERABAD,
                             # Straddles CHM v2 zoom-10 tiles 1233013312 and 1233013313 (seam at lon 78.39844; P1 measured).
                             chm_mosaic=True),
@@ -517,7 +517,7 @@ def _self_test() -> None:
 
     # (g) Hyderabad: three non-overlapping squares, measured Koppen Aw -> the tropical draw, no explicit species, its own Overture release.
     hyd = [a for a in AREAS.values() if a.city == "hyderabad"]
-    assert [a.id for a in hyd] == ["banjara-jubilee", "hitec-madhapur", "gachibowli-iiit"]
+    assert [a.id for a in hyd] == ["jubilee-hills", "hitec-madhapur", "gachibowli-iiit"]
     assert all(a.koppen == "Aw" and a.tree_species is None and a.size_m == 2800 and a.local_crs == 32644 for a in hyd)
     assert all(a.species_draw() == TROPICAL_SPECIES_DRAW for a in hyd)
     assert all(a.release() == "2026-11-18.0" == OVERTURE_RELEASE_HYDERABAD for a in hyd)

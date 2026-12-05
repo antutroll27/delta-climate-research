@@ -10,7 +10,7 @@ const havM = (a, b, c, d) => { const R = 6_371_008.8, r = Math.PI / 180, x = Mat
 
 test('every Kolkata, Bengaluru and Hyderabad area is registered, Baruipur deliberately without a station', () => {
   assert.deepEqual(Object.keys(AREAS).sort(), ['in/bengaluru/indiranagar', 'in/bengaluru/mg-road', 'in/bengaluru/whitefield',
-    'in/hyderabad/banjara-jubilee', 'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur',
+    'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur', 'in/hyderabad/jubilee-hills',
     'in/kolkata/ballygunge', 'in/kolkata/barrackpore', 'in/kolkata/baruipur']);
   assert.equal(stationFor('in/kolkata/baruipur'), null);
 });

@@ -87,14 +87,14 @@ SHA256: Final[dict[str, str]] = {
     "ob_stats.csv": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"}
 
 #: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendment 1 of 2026-12-06), verbatim. The first area is named "Jubilee Hills" in
-#: sentence text (founder D5); its id stays `banjara-jubilee`. Amendment 1's scope sentence is one sentence per area.
+#: sentence text and its id is `jubilee-hills` (founder D5). Amendment 1's scope sentence is one sentence per area.
 _PRIMARY: Final = (
     "Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 buildings (116 in "
     "Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the median difference is about 3 m, "
     "three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset cannot show heights above about 98 m, so "
     "towers taller than that use published heights.")
 _SCOPE: Final[dict[str, str]] = {
-    "banjara-jubilee": "The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging "
+    "jubilee-hills": "The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging "
                        "over gaps).",
     "hitec-madhapur": "For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded "
                       "(23 buildings under 40 m).",

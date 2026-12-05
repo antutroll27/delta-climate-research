@@ -3,7 +3,7 @@
  "retrieved": "2026-12-06",
  "landmarks": [
   {
-   "area": "banjara-jubilee",
+   "area": "jubilee-hills",
    "name": "Peddamma temple",
    "qid": "Q7159040",
    "lat": 17.430646,
@@ -13,7 +13,7 @@
    "retrieved": "2026-12-06"
   },
   {
-   "area": "banjara-jubilee",
+   "area": "jubilee-hills",
    "name": "State Art Gallery",
    "qid": "Q125768244",
    "lat": 17.43659,
@@ -23,7 +23,7 @@
    "retrieved": "2026-12-06"
   },
   {
-   "area": "banjara-jubilee",
+   "area": "jubilee-hills",
    "name": "Jubilee Hills Check Post metro station",
    "qid": "Q64038090",
    "lat": 17.42819,

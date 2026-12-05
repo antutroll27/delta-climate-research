@@ -13,7 +13,7 @@ import { heatAccuracyClaim } from '../../src/scripts/climate-engine/scope/accura
 import { requireGrid } from '../../src/scripts/climate-engine/types.ts';
 import { rankStations } from '../../src/lib/weather/observed.ts';
 
-const IDS = ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit'];
+const IDS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
 const KEYS = IDS.map((i) => `in/hyderabad/${i}`);
 const HYD = REGISTRY.in.cities.hyderabad;
 
@@ -120,7 +120,7 @@ test('METAR: Begumpet and Rajiv Gandhi, the nearer per area (Begumpet for all th
   ]);
   assert.ok(ALL_METAR_ICAO.includes('VOHY') && ALL_METAR_ICAO.includes('VOHS'));
   assert.deepEqual([...ALL_METAR_ICAO], [...ALL_METAR_ICAO].sort());
-  const want = { 'banjara-jubilee': [6.7, 22.0], 'hitec-madhapur': [9.7, 24.0], 'gachibowli-iiit': [13.4, 25.6] };
+  const want = { 'jubilee-hills': [6.7, 22.0], 'hitec-madhapur': [9.7, 24.0], 'gachibowli-iiit': [13.4, 25.6] };
   for (const x of wardsOfCity('hyderabad')) {
     const r = rankStations('hyderabad', x.lat, x.lon);
     assert.deepEqual(r.map((s) => s.icao), ['VOHY', 'VOHS'], x.id);

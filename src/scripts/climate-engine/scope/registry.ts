@@ -224,7 +224,7 @@ export const REGISTRY = {
          Bengaluru's do; `wards.ts` lists the city as RENDERABLE (nameable), never PUBLISHED.
 
          `koppen` is MEASURED, not copied: Beck et al. (2023) 1 km 1991-2020, class Aw at all three centres and at all
-         twelve corners (P0-AUDIT section d). Hyderabad sits on an Aw/BSh edge (nearest BSh pixel 7.7 km from Banjara), so
+         twelve corners (P0-AUDIT section d). Hyderabad sits on an Aw/BSh edge (nearest BSh pixel 7.7 km from Jubilee Hills), so
          a future area further south or east must measure its own class, never inherit this one. Aw gives the tropical
          species draw, same as Kolkata and Bengaluru; no `tree_species` is needed.
 
@@ -247,7 +247,7 @@ export const REGISTRY = {
         parkRadiusM: 50,
         data: { heatwave: null, dcUrs: null },
         areas: {
-          'banjara-jubilee': { shipsData: false, drawable: false },
+          'jubilee-hills': { shipsData: false, drawable: false },
           'hitec-madhapur': { shipsData: false, drawable: false },
           'gachibowli-iiit': { shipsData: false, drawable: false },
         },

@@ -12,7 +12,7 @@ import { asTreesFile } from '../../src/scripts/climate-engine/vegetation-layer.t
 
 const ROOT = new URL('../../', import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
-const AREAS = ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit'];
+const AREAS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
 const pub = (id, s = '') => json(`public/heat-map/data/${id}${s}.json`);
 const data = (id, layer) => json(`data/cities/hyderabad/${id}-${layer}.json`);
 
@@ -150,8 +150,8 @@ test('trees, roads and water narrow in the north-up frame', () => {
    - S2_FVC_CROSS_CHECK: that study's headline values. It restricted the rule to tile 44QKE and paged past the 100-item cap, so its
      scene set differs: 13 of the 30 are shared, 16 of the repo's come from 43QHV, and one (S2B_44QKE_20210707) is what the 2021 page,
      cut at 100 of 139 items, happens to return. Measured gap +0.002 to +0.005. */
-const S2_FVC_REPRO = { 'banjara-jubilee': 0.3516, 'hitec-madhapur': 0.1904, 'gachibowli-iiit': 0.4204 };
-const S2_FVC_CROSS_CHECK = { 'banjara-jubilee': 0.347, 'hitec-madhapur': 0.189, 'gachibowli-iiit': 0.418 };
+const S2_FVC_REPRO = { 'jubilee-hills': 0.3516, 'hitec-madhapur': 0.1904, 'gachibowli-iiit': 0.4204 };
+const S2_FVC_CROSS_CHECK = { 'jubilee-hills': 0.347, 'hitec-madhapur': 0.189, 'gachibowli-iiit': 0.418 };
 
 test('surface: three measured rows on 280 x 280 grids, no sun floor, agreeing with the independent FVC reader', () => {
   const wards = json('public/heat-map/data/surface-meta.json').wards;

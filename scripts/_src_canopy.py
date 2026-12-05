@@ -11,7 +11,7 @@ SOURCE. CHM v2 (`dinov3_global_chm_v2_ml3`, CC BY 4.0), a COG in EPSG:3857 on a 
 bucket, read anonymously with a WINDOWED read: the 100 MB tile is never downloaded.
 `chm_path` refuses an area whose box touches a second zoom-10 tile (it would need a
 mosaic); the Amsterdam square sits wholly inside tile 1202021101 (all four corners checked).
-An area that DOES straddle two tiles opts in with `Area.chm_mosaic` (Hyderabad's banjara-jubilee: 1233013312 | 1233013313)
+An area that DOES straddle two tiles opts in with `Area.chm_mosaic` (Hyderabad's jubilee-hills: 1233013312 | 1233013313)
 and `chm_mosaic_vrt` writes a VRT over exactly those two /vsis3/ COGs: still windowed, still nothing downloaded.
 
 AMSTERDAM IS NOT A GRID-ALIGNED PROBLEM. The CHM is ~1.19 m native; the 10 m placement
@@ -329,11 +329,11 @@ def _mosaic_self_test(rule: KolkataRule) -> None:
     # Amsterdam: one tile, the very path it always read.
     ams = _city.AREAS["canal-ring"]
     assert not ams.chm_mosaic and chm_path(ams, rule) == f"/vsis3/{rule.bucket}/{rule.prefix}/chm/1202021101.tif"
-    # Banjara-Jubilee straddles two tiles: refused without the opt-in, from both entry points.
-    banjara = _city.AREAS["banjara-jubilee"]
-    assert chm_tile_keys(banjara, rule) == ["1233013312", "1233013313"]
-    plain = dataclasses.replace(banjara, chm_mosaic=False)
-    for call in (lambda: chm_path(plain, rule), lambda: chm_path(banjara, rule), lambda: chm_mosaic_vrt(plain, rule, "unused"),
+    # Jubilee Hills straddles two tiles: refused without the opt-in, from both entry points.
+    jubilee = _city.AREAS["jubilee-hills"]
+    assert chm_tile_keys(jubilee, rule) == ["1233013312", "1233013313"]
+    plain = dataclasses.replace(jubilee, chm_mosaic=False)
+    for call in (lambda: chm_path(plain, rule), lambda: chm_path(jubilee, rule), lambda: chm_mosaic_vrt(plain, rule, "unused"),
                  lambda: build_canopy(plain, CityContextFile(city="hyderabad", area=plain.id, sizeM=2800.0, release="", source="", water=[], green=[], roads=[]),
                                       CityBuildingsFile(city="hyderabad", area=plain.id, name="", centre=[], sizeM=2800.0, release="", retrieved="", count=0,
                                                         source="", heightSource="", heightNote="", fillFraction=0.0, heightTiers={}, pointCloudMix={},
@@ -346,7 +346,7 @@ def _mosaic_self_test(rule: KolkataRule) -> None:
             raise AssertionError("a straddling area without the opt-in must be refused")
     # Opted in but not straddling, and opted in with no directory for the VRT: both are mistakes.
     hitec = dataclasses.replace(_city.AREAS["hitec-madhapur"], chm_mosaic=True)
-    for call in (lambda: chm_mosaic_vrt(hitec, rule, "unused"), lambda: build_canopy(banjara, cast(CityContextFile, {}), cast(CityBuildingsFile, {}))):
+    for call in (lambda: chm_mosaic_vrt(hitec, rule, "unused"), lambda: build_canopy(jubilee, cast(CityContextFile, {}), cast(CityBuildingsFile, {}))):
         try:
             call()
         except SystemExit:
@@ -355,7 +355,7 @@ def _mosaic_self_test(rule: KolkataRule) -> None:
             raise AssertionError("a mosaic opt-in that does not straddle two tiles must be refused")
 
     # The seam: a synthetic CHM split into two COGs on one lattice, read through a VRT, equals the same CHM read whole.
-    w, s, e, n = _city.bounds(banjara)
+    w, s, e, n = _city.bounds(jubilee)
     l, b, r, t = transform_bounds("EPSG:4326", "EPSG:3857", w, s, e, n)
     res = 1.1943
     x0, y1 = l - 60.0, t + 60.0
@@ -378,8 +378,8 @@ def _mosaic_self_test(rule: KolkataRule) -> None:
         write(east, chm[:, cut:], x0 + cut * res)
         write(whole, chm, x0)
         _vrt.write_mosaic_vrt(vrt, [west, east])
-        seam = read_chm_metre(banjara, vrt)
-        assert np.array_equal(seam, read_chm_metre(banjara, whole)), "the VRT mosaic must read exactly what the whole raster reads"
+        seam = read_chm_metre(jubilee, vrt)
+        assert np.array_equal(seam, read_chm_metre(jubilee, whole)), "the VRT mosaic must read exactly what the whole raster reads"
         cut_col = (x0 + cut * res - l) / (r - l) * 2800.0
         assert 0 < cut_col < 2800 and seam[:, : int(cut_col) - 2].max() > 0 and seam[:, int(cut_col) + 2:].max() > 0, "the box must span the seam"
     print("  mosaic seam: VRT over two tiles == the whole raster, bit for bit")

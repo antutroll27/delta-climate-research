@@ -1189,7 +1189,7 @@ def gh7(areas: Sequence[Area]) -> GuardRecord:
 
 BUILDINGS_WHY: Final = "pending P2b: no buildings layer yet (the guard is implemented and proven on a synthetic world in --self-test)"
 G2_RULE: Final = Rule(lower_better=True, limit=G2_MAX_DIFF_M, ratio=10.0, margin=1.1, floor=G2_MAX_DIFF_M)
-#: MEASURED on the Overture archive footprints (P2c dry run): north-up 0.01-0.05 %; the N-S flip is 5.1x (Banjara), 170x (HITEC) and 8.7x (Gachibowli) of it. Banjara's
+#: MEASURED on the Overture archive footprints (P2c dry run): north-up 0.01-0.05 %; the N-S flip is 5.1x (Jubilee Hills), 170x (HITEC) and 8.7x (Gachibowli) of it. Jubilee Hills'
 #: 5.1x is thin: G3 is a relative guard (shipped layers against each other) and carries the least weight of the set.
 G3_RULE: Final = Rule(lower_better=True, limit=G3_NORTH_MAX_SHARE, ratio=G3_MIRROR_MIN_RATIO, shifts=False, floor=1e-4)
 G3_MIN_WATER_M2: Final = 10_000.0
@@ -1217,8 +1217,8 @@ class LandmarkH(TypedDict):
 #: (area, name, Wikidata id, minimum footprint area m2). The area is 70 % of the Overture footprint that contains the P625 point, rounded down to
 #: 100 m2 (P2c dry run, 2026-12-06). A landmark qualifies only if its point lies INSIDE a footprint of that size: metro stations on viaducts and
 #: campus centroids do not, and are not used. IIIT-H's point is a campus centre that happens to lie in the main building.
-HYD_LANDMARKS: Final = (("banjara-jubilee", "Peddamma temple", "Q7159040", 1000.0), ("banjara-jubilee", "State Art Gallery", "Q125768244", 1000.0),
-                        ("banjara-jubilee", "Jubilee Hills Check Post metro station", "Q64038090", 2000.0),
+HYD_LANDMARKS: Final = (("jubilee-hills", "Peddamma temple", "Q7159040", 1000.0), ("jubilee-hills", "State Art Gallery", "Q125768244", 1000.0),
+                        ("jubilee-hills", "Jubilee Hills Check Post metro station", "Q64038090", 2000.0),
                         ("hitec-madhapur", "Avasa Hotel", "Q111401971", 4000.0), ("hitec-madhapur", "Raidurg metro station", "Q58814837", 1900.0),
                         ("gachibowli-iiit", "IIIT Hyderabad", "Q1666653", 7000.0), ("gachibowli-iiit", "Gachibowli Indoor Stadium", "Q5516201", 4000.0))
 #: A generic client name: the request carries nothing about this project.
