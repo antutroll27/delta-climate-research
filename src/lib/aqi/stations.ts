@@ -1,6 +1,6 @@
 // src/lib/aqi/stations.ts
 /**
- * The OBOS areas with an Air card (Kolkata's three, Bengaluru's three) and their
+ * The OBOS areas with an Air card (Kolkata's three, Bengaluru's three, Hyderabad's three) and their
  * government monitors. Kolkata's positions verified Positions verified
  * 2026-09-26 (register AQI-R20, R21). Units come from a per-sensor table, never
  * from OpenAQ's labels, which are wrong (AQI-R31): Ballygunge's are verified against
@@ -47,6 +47,36 @@ const PEENYA = bs('peenya', 'Peenya', CPCB, 13.0270199, 77.494094);
 const blr = (s: BlrStation, distance_m: number, placement: string): StationEntry =>
   ({ ...s, distance_m, inside: 'outside_window', placement, sensors: null });
 
+/* HYDERABAD (plan P3a, 2026-12-06). Station ids are CPCB's own `<Station id>` spellings, read from the 4 Dec 2026 20:00 IST
+   capture of the live feed (research/new-cities/hyderabad/cpcb-feed-2026-12-04.xml; `<State id="Telangana"><City id="Hyderabad">`,
+   14 stations, every id and position identical in the 27 Sep, 5 Oct and 4 Dec captures), never from a press list. The board is
+   Telangana's: the feed spells it TSPCB. Kokapet published no AQI in the 4 Dec or 27 Sep captures and did in the two 5 Oct ones,
+   so it stays on the ladder, where the API skips it while it is silent. IITH Kandi (about 28-35 km from every area) is past MAX_SERVE_M. */
+type HydStation = Pick<StationEntry, 'id' | 'name' | 'owner' | 'cpcb_name' | 'lat' | 'lon'>;
+const TGPCB = 'Telangana State Pollution Control Board';
+const hs = (slug: string, place: string, lat: number, lon: number, feedPlace: string = place): HydStation => ({
+  id: `cpcb:${slug}-hyderabad`, name: `${place}, Hyderabad`, owner: TGPCB,
+  cpcb_name: `${feedPlace}, Hyderabad - TSPCB`, lat, lon,
+});
+const SANATHNAGAR = hs('sanathnagar', 'Sanathnagar', 17.4559458, 78.4332152);
+const SOMAJIGUDA = hs('somajiguda', 'Somajiguda', 17.417094, 78.457437);
+const KOKAPET = hs('kokapet', 'Kokapet', 17.393559, 78.339194);
+const CENTRAL_UNIVERSITY = hs('central-university', 'Central University', 17.460103, 78.334361);
+const ZOO_PARK = hs('zoo-park', 'Zoo Park', 17.349694, 78.451437);
+const BOLLARAM = hs('bollaram-industrial-area', 'Bollaram Industrial Area', 17.518, 78.383);
+const NEW_MALAKPET = hs('new-malakpet', 'New Malakpet', 17.37206, 78.50864);
+const KOMPALLY = hs('kompally-municipal-office', 'Kompally Municipal Office', 17.544899, 78.486949);
+const NACHARAM = hs('nacharam-tsiic-iala', 'Nacharam TSIIC IALA', 17.429398, 78.569354, 'Nacharam_TSIIC IALA');
+const ICRISAT = hs('icrisat-patancheru', 'ICRISAT Patancheru', 17.5184, 78.278777);
+const RAMACHANDRAPURAM = hs('ramachandrapuram', 'Ramachandrapuram', 17.528544, 78.286195);
+const ECIL_KAPRA = hs('ecil-kapra', 'ECIL Kapra', 17.470431, 78.566959);
+const PASHAMYLARAM = hs('ida-pashamylaram', 'IDA Pashamylaram', 17.5316895, 78.218939);
+/** A Hyderabad rung: `placement` null means INSIDE the area's 3 km window (Central University stands 1.6 km from Gachibowli's centre). */
+const hyd = (s: HydStation, distance_m: number, placement: string | null): StationEntry =>
+  placement === null
+    ? { ...s, distance_m, inside: 'window_3km', placement: null, sensors: null }
+    : { ...s, distance_m, inside: 'outside_window', placement, sensors: null };
+
 export const AREAS: Readonly<Record<string, StationEntry | null>> = {
   /* OUTSIDE ITS AREA SINCE 2026-10-02, and kept on purpose (founder, 2026-10-03).
      Ballygunge became KMC Ward 68 and its centre moved to the ward's (22.522704 N,
@@ -83,6 +113,12 @@ export const AREAS: Readonly<Record<string, StationEntry | null>> = {
   'in/bengaluru/indiranagar': blr(KASTURI_NAGAR, 3803, 'in Kasturi Nagar, north-east of Indiranagar'),
   'in/bengaluru/mg-road': blr(HOMBEGOWDA_NAGAR, 4341, 'in Hombegowda Nagar, south of MG Road'),
   'in/bengaluru/whitefield': blr(KASTURI_NAGAR, 10037, 'in Kasturi Nagar, west-north-west of Whitefield'),
+  /* HYDERABAD: the nearest monitor in the 4 Dec 2026 feed to each area centre in src/data/cities.ts, at the haversine distance
+     (R 6,371,008.8 m). Only Gachibowli has one inside its 3 km window; the other two show the nearest monitor as that, with its
+     true distance and where it stands, as Bengaluru does. Not "the area's air": the card names the distance. */
+  'in/hyderabad/banjara-jubilee': hyd(SANATHNAGAR, 3793, 'in Sanathnagar, north-east of Banjara-Jubilee'),
+  'in/hyderabad/hitec-madhapur': hyd(CENTRAL_UNIVERSITY, 4905, 'at Central University, west-north-west of HITEC Madhapur'),
+  'in/hyderabad/gachibowli-iiit': hyd(CENTRAL_UNIVERSITY, 1571, null),
 };
 
 /**
@@ -128,6 +164,45 @@ export const FALLBACKS: Readonly<Record<string, readonly StationEntry[]>> = {
     blr(BTM_LAYOUT, 17917, 'in BTM Layout, west-south-west of Whitefield'),
     blr(JAYANAGAR, 18696, 'in Jayanagar 5th Block, west-south-west of Whitefield'),
     blr(HEBBAL, 18965, 'in Hebbal, west-north-west of Whitefield'),
+  ],
+  /* HYDERABAD: every other monitor in the feed within MAX_SERVE_M (20 km), nearest first. 12 stations in the feed are in range
+     of Banjara-Jubilee, 11 of HITEC-Madhapur and Gachibowli; the rest are past the ceiling. */
+  'in/hyderabad/banjara-jubilee': [
+    hyd(SOMAJIGUDA, 5233, 'in Somajiguda, east-south-east of Banjara-Jubilee'),
+    hyd(KOKAPET, 8536, 'in Kokapet, west-south-west of Banjara-Jubilee'),
+    hyd(CENTRAL_UNIVERSITY, 8694, 'at Central University, west-north-west of Banjara-Jubilee'),
+    hyd(ZOO_PARK, 9953, 'at Zoo Park, south-south-east of Banjara-Jubilee'),
+    hyd(BOLLARAM, 10196, 'in Bollaram Industrial Area, north-north-west of Banjara-Jubilee'),
+    hyd(NEW_MALAKPET, 12290, 'in New Malakpet, east-south-east of Banjara-Jubilee'),
+    hyd(KOMPALLY, 15160, 'at Kompally Municipal Office, north-north-east of Banjara-Jubilee'),
+    hyd(NACHARAM, 16906, 'in Nacharam TSIIC IALA, east of Banjara-Jubilee'),
+    hyd(ICRISAT, 17039, 'at ICRISAT Patancheru, north-west of Banjara-Jubilee'),
+    hyd(RAMACHANDRAPURAM, 17102, 'in Ramachandrapuram, north-west of Banjara-Jubilee'),
+    hyd(ECIL_KAPRA, 17246, 'in ECIL Kapra, east-north-east of Banjara-Jubilee'),
+  ],
+  'in/hyderabad/hitec-madhapur': [
+    hyd(SANATHNAGAR, 6101, 'in Sanathnagar, east-north-east of HITEC Madhapur'),
+    hyd(KOKAPET, 6863, 'in Kokapet, south-west of HITEC Madhapur'),
+    hyd(BOLLARAM, 8307, 'in Bollaram Industrial Area, north of HITEC Madhapur'),
+    hyd(SOMAJIGUDA, 9004, 'in Somajiguda, east-south-east of HITEC Madhapur'),
+    hyd(ZOO_PARK, 13071, 'at Zoo Park, south-east of HITEC Madhapur'),
+    hyd(ICRISAT, 13354, 'at ICRISAT Patancheru, north-west of HITEC Madhapur'),
+    hyd(RAMACHANDRAPURAM, 13512, 'in Ramachandrapuram, north-west of HITEC Madhapur'),
+    hyd(NEW_MALAKPET, 16050, 'in New Malakpet, east-south-east of HITEC Madhapur'),
+    hyd(KOMPALLY, 16205, 'at Kompally Municipal Office, north-east of HITEC Madhapur'),
+    hyd(PASHAMYLARAM, 19439, 'in IDA Pashamylaram, west-north-west of HITEC Madhapur'),
+  ],
+  'in/hyderabad/gachibowli-iiit': [
+    hyd(KOKAPET, 6061, 'in Kokapet, south of Gachibowli'),
+    hyd(BOLLARAM, 8916, 'in Bollaram Industrial Area, north-north-east of Gachibowli'),
+    hyd(SANATHNAGAR, 9716, 'in Sanathnagar, east of Gachibowli'),
+    hyd(ICRISAT, 10307, 'at ICRISAT Patancheru, north-west of Gachibowli'),
+    hyd(RAMACHANDRAPURAM, 10735, 'in Ramachandrapuram, north-north-west of Gachibowli'),
+    hyd(SOMAJIGUDA, 12720, 'in Somajiguda, east-south-east of Gachibowli'),
+    hyd(ZOO_PARK, 15948, 'at Zoo Park, south-east of Gachibowli'),
+    hyd(PASHAMYLARAM, 16029, 'in IDA Pashamylaram, north-west of Gachibowli'),
+    hyd(KOMPALLY, 18772, 'at Kompally Municipal Office, north-east of Gachibowli'),
+    hyd(NEW_MALAKPET, 19594, 'in New Malakpet, east-south-east of Gachibowli'),
   ],
 };
 

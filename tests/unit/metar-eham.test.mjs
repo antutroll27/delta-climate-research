@@ -206,7 +206,8 @@ test('the station record is the one aviationweather.gov files the reports agains
 test('Kolkata and Bengaluru keep exactly the stations they had', () => {
   assert.deepEqual(METAR_STATIONS.kolkata.map((s) => s.icao), ['VECC']);
   assert.deepEqual(METAR_STATIONS.bengaluru.map((s) => s.icao), ['VOBL', 'VOBG']);
-  assert.deepEqual([...ALL_METAR_ICAO], ['EHAM', 'VECC', 'VOBG', 'VOBL']);
+  /* plus Hyderabad's two (P3a): Begumpet and Rajiv Gandhi */
+  assert.deepEqual([...ALL_METAR_ICAO], ['EHAM', 'VECC', 'VOBG', 'VOBL', 'VOHS', 'VOHY']);
 });
 
 const reportsUpTo = (iso) => ROWS.map((r) => parseMetar(r.rawOb, REF))
@@ -334,6 +335,8 @@ test('the area\'s own noun: Kolkata and Bengaluru keep "the ward", Amsterdam nam
   assert.deepEqual(placeWords('kolkata', 'Ballygunge'), { centre: 'the ward', over: 'the ward' });
   assert.deepEqual(placeWords('bengaluru', 'Indiranagar'), { centre: 'the ward', over: 'the ward' });
   assert.deepEqual(placeWords('amsterdam', 'Canal Ring'), { centre: 'the Canal Ring centre', over: 'the Canal Ring' });
+  // Hyderabad's areas are 2.8 km squares cut across by wards, no ward: they take the Canal Ring's path
+  assert.deepEqual(placeWords('hyderabad', 'HITEC Madhapur'), { centre: 'the HITEC Madhapur centre', over: 'the HITEC Madhapur' });
 });
 
 test('a reading just below zero prints 0, never -0', () => {

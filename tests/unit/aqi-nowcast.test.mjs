@@ -113,7 +113,10 @@ test('history: a new hour is added, a duplicate changes nothing, a skipped hour 
      in this capture (Kasturi Nagar is absent from the 27 Sep capture, so not here). */
   assert.deepEqual(Object.keys(h.hours[0].stations).sort(), [BALLY, 'SVSPA Campus, Barrackpore - WBPCB',
     ...['BTM Layout', 'Peenya'].map((n) => `${n}, Bengaluru - CPCB`),
-    ...['Bapuji Nagar', 'Hebbal', 'Hombegowda Nagar', 'Jayanagar 5th Block', 'Silk Board'].map((n) => `${n}, Bengaluru - KSPCB`)].sort());
+    ...['Bapuji Nagar', 'Hebbal', 'Hombegowda Nagar', 'Jayanagar 5th Block', 'Silk Board'].map((n) => `${n}, Bengaluru - KSPCB`),
+    /* and every rung of Hyderabad's ladders (P3a): all thirteen are in the 27 Sep capture, Kokapet with no sub-index */
+    ...['Bollaram Industrial Area', 'Central University', 'ECIL Kapra', 'ICRISAT Patancheru', 'IDA Pashamylaram', 'Kokapet', 'Kompally Municipal Office',
+      'Nacharam_TSIIC IALA', 'New Malakpet', 'Ramachandrapuram', 'Sanathnagar', 'Somajiguda', 'Zoo Park'].map((n) => `${n}, Hyderabad - TSPCB`)].sort());
 });
 
 test('history keeps the newest 24 distinct hours, none older than 24 h', () => {
