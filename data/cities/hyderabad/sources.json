@@ -40,10 +40,15 @@
   },
   {
    "id": "overture-landuse",
-   "role": "green land use",
+   "role": "green land use (context; includes class national_park for KBR National Park)",
    "name": "Overture Maps base/land_use",
-   "release": null,
-   "note": "NOT archived. The context files carry no green polygons; canopy supplies the trees."
+   "release": "2026-11-18.0",
+   "archive": "overture-landuse-2026-11-18.0.parquet",
+   "bytes": 1720703,
+   "sha256": "938ba2057c6e0608ea49ba27044ed3dc20a5854b52d48f08d8374345cfe0299e",
+   "rows": 6161,
+   "origin": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=base/type=land_use/* (leaves the bucket about mid-January 2027; read from the archive only)",
+   "licence": "ODbL 1.0 (OpenStreetMap-derived, every row)"
   },
   {
    "id": "glo30",

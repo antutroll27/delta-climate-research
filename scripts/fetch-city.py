@@ -178,8 +178,6 @@ def fetch_context(area: Area) -> None:
     print(f"  green polygons {st.green_polygons}   road segments {st.road_segments}")
     print(f"  major roads (primary+secondary) {st.road_major} = {st.major_share:.1%}   "
           f"(Kolkata 2.5-9.0 %, Bengaluru 3.7-13.7 %)")
-    if area.city in ARCHIVE_CITIES:
-        print("  green polygons are 0 by construction: Overture land_use is not in the archive (canopy covers trees)")
 
 
 # ── canopy ─────────────────────────────────────────────────────────────────

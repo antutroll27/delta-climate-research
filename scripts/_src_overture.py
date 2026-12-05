@@ -56,10 +56,12 @@ CONTEXT_THEMES: Final[dict[str, Theme]] = {
     "roads":   Theme("transportation", "segment", "id, subtype, class, geometry"),
 }
 
-#: Land-use classes drawn as green ground (Bengaluru's set, verified equal in the self-test).
-GREEN_CLASSES: Final = frozenset({
+#: Land-use classes drawn as green ground: Bengaluru's set plus `national_park` (Overture files KBR National Park as subtype=protected,
+#: class=national_park; ~12.5 % of the Banjara-Jubilee square). The self-test requires exactly that difference.
+BENGALURU_GREEN_CLASSES: Final = frozenset({
     "park", "garden", "grass", "forest", "wood", "meadow", "recreation_ground", "cemetery",
     "golf_course", "orchard", "village_green", "nature_reserve", "greenfield", "plant_nursery"})
+GREEN_CLASSES: Final = BENGALURU_GREEN_CLASSES | {"national_park"}
 
 #: Carriageways only (Bengaluru's set, verified equal in the self-test).
 ROAD_CLASSES: Final = frozenset({
@@ -143,12 +145,13 @@ def download_context(area: Area, raw: str) -> None:
 
 
 #: sha256 of the whole-city, all-column archive of each theme `clip_archive` reads (Overture 2026-11-18.0; MANIFEST.md, P1-STAGING: 7/7 PASS).
-#: `landuse` is NOT archived, so a city read from the archive draws no green land use.
+#: `landuse` (6,161 rows, all ODbL/OSM) was archived and audited on 2026-12-06; a theme with no pin would be written empty.
 ARCHIVE_SHA256: Final[dict[str, str]] = {
     "water": "3add9f1c8bd0c856ba9992f9b5c0d941001b51ece39fc564bdcd52f6beba2ea6",
+    "landuse": "938ba2057c6e0608ea49ba27044ed3dc20a5854b52d48f08d8374345cfe0299e",
     "roads": "3c7a2535041714079d37eafe5b5f770201184e04df1bf5e5d795573608314204"}
-SOURCE_ARCHIVE: Final = ("OpenStreetMap contributors via Overture Maps (ODbL): base/water and transportation/segment, clipped to the area box "
-                         "from a local archive; the base/land_use theme is not archived, so there is no green land use")
+SOURCE_ARCHIVE: Final = ("OpenStreetMap contributors via Overture Maps (ODbL): base/water, base/land_use and transportation/segment, "
+                         "clipped to the area box from a local archive")
 
 
 @dataclass(frozen=True, slots=True)
@@ -359,7 +362,8 @@ def _bangalore_constant(name: str) -> object:
 
 
 def self_test() -> None:
-    assert _bangalore_constant("GREEN_CLASSES") == set(GREEN_CLASSES), "green classes drifted from Bengaluru's"
+    assert _bangalore_constant("GREEN_CLASSES") == set(BENGALURU_GREEN_CLASSES), "green classes drifted from Bengaluru's"
+    assert GREEN_CLASSES - BENGALURU_GREEN_CLASSES == {"national_park"}
     assert _bangalore_constant("ROAD_CLASSES") == set(ROAD_CLASSES), "road classes drifted from Bengaluru's"
     assert _bangalore_constant("ROAD_WIDTH_M") == ROAD_WIDTH_M, "road widths drifted from Bengaluru's"
     assert set(ROAD_WIDTH_M) == set(ROAD_CLASSES), "every drawn road class has a width"
