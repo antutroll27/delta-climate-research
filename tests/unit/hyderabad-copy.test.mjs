@@ -157,8 +157,12 @@ test('the heat-map app wires the card to the arrays and the tooltip to the area,
   assert.match(app, /provHtml \?\? \(b\.fill/, 'a file with no provenance falls through to the fill-value wording it always had');
 });
 
-test('the Floors row: only for the floors rung when a file carries provenance; always shown when it carries none', () => {
+test('the Floors row: hidden for EVERY rung when a file carries provenance; always shown when it carries none', () => {
   const p = parseHeightProvenance(FILE, 5);
-  assert.deepEqual([0, 1, 2, 3, 4].map((i) => showFloorsRow(p, i)), [false, true, false, false, false]);
-  for (const i of [0, 1, 2, 3, 4]) assert.equal(showFloorsRow(null, i), true, 'no provenance (Kolkata, Bengaluru, Amsterdam): the row is as it always was');
+  assert.equal(showFloorsRow(p), false, 'h / 3.2 is not a sourced count on any rung (T-Hub 2.0: 10 floors sourced, h 40 m would print 13)');
+  assert.equal(Math.max(1, Math.round(40 / 3.2)), 13, 'the number the row would have printed for T-Hub 2.0');
+  assert.equal(showFloorsRow(null), true, 'no provenance (Kolkata, Bengaluru, Amsterdam): the row is as it always was');
+  const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
+  assert.match(app, /floorsRow\.hidden = !showFloorsRow\(heightProv\);/);
+  assert.match(app, /setText\('bcF', b\.fill \? '—' : String\(Math\.max\(1, Math\.round\(b\.h \/ 3\.2\)\)\)\);/, 'the no-provenance value is unchanged');
 });

@@ -904,9 +904,10 @@ export function mountHeatMap(): () => void {
       if (own !== null) hCell.setAttribute('title', own); else hCell.removeAttribute('title');
     }
     setText('bcF', b.fill ? '—' : String(Math.max(1, Math.round(b.h / 3.2))));
-    /* Provenance cities (Hyderabad): the row is shown only where the height came from a floor count. No `hidden` is ever set elsewhere. */
+    /* Provenance cities (Hyderabad): the row is hidden for every rung, since h / 3.2 is not a counted floor number there (the
+       provenance line says "From floor count" where one was used). No `hidden` is ever set elsewhere. */
     const floorsRow = el('bcF')?.parentElement;
-    if (floorsRow) floorsRow.hidden = !showFloorsRow(heightProv, b.idx);
+    if (floorsRow) floorsRow.hidden = !showFloorsRow(heightProv);
     setText('bcA', `${Math.round(b.areaM2).toLocaleString()} m²`);
     setHTML('bcV', Number.isFinite(veg)
       ? `${Math.round(veg * 100)}%<small>measured · 10 m</small>` : '—');

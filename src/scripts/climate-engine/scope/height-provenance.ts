@@ -99,10 +99,11 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
 }
 
 /**
- * Whether the card's "Floors" row is shown for building `idx`. A file with no provenance (every city but Hyderabad) shows it, as it
- * always has. A file with provenance shows it only for the `floors` rung: there the number is a sourced floor count, while for a
- * published tower or a satellite estimate `round(h / 3.2)` would print a count nobody counted.
+ * Whether the card's "Floors" row is shown. A file with no provenance (every city but Hyderabad) shows it, as it always has. A file
+ * with provenance hides it for EVERY rung: the row prints `round(h / 3.2)`, a count nobody counted, and even on the `floors` rung
+ * `h` is floors times a use-based storey height (4.0 m office, 4.5 m hotel), so h / 3.2 is not the sourced count (The Skyview: 22
+ * floors sourced, 28 printed). The provenance line already says "From floor count".
  */
-export function showFloorsRow(p: HeightProvenance | null, idx: number): boolean {
-  return p === null || sourceOf(p, idx) === 'floors';
+export function showFloorsRow(p: HeightProvenance | null): boolean {
+  return p === null;
 }
