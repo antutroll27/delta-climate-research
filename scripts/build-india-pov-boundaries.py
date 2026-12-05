@@ -192,6 +192,23 @@ def tiered(lines: list[LineString]) -> list[list[Lonlat]]:
     return [p for p in out if len(p) >= 2]
 
 
+def coastline_segments(lines: list[list[Lonlat]], countries: tuple[Country, ...]) -> list[Lonlat]:
+    """Midpoints of output segments that do not touch TWO country polygons, i.e. coastline (or stray) segments. A land
+    boundary touches both its sides; the tolerance is the simplification tolerance of the segment's tier, doubled."""
+    polys = [c.geom for c in countries]
+    tree = STRtree(polys)
+    window = box(*SOUTH_ASIA)
+    bad: list[Lonlat] = []
+    for line in lines:
+        for (x0, y0), (x1, y1) in zip(line, line[1:]):
+            mid = Point((x0 + x1) / 2, (y0 + y1) / 2)
+            tol = 2 * (TOL_SOUTH_ASIA_DEG if window.contains(mid) else TOL_WORLD_DEG)
+            near = sum(1 for k in tree.query(mid.buffer(tol)) if polys[int(k)].distance(mid) <= tol)
+            if near < 2:
+                bad.append((round(mid.x, 3), round(mid.y, 3)))
+    return bad
+
+
 def feature_collection(lines: list[list[Lonlat]], sha256: str) -> dict[str, object]:
     meta: Meta = {
         "source": {
@@ -298,6 +315,10 @@ def generate(zip_path: str) -> int:
     countries = read_countries(zip_path)
     india = next(c for c in countries if c.a3 == "IND")
     lines = tiered(merge_lines(shared_edges(countries)))
+    coast = coastline_segments(lines, countries)
+    if coast:   # the national-line layer is land boundaries only; a coastline segment means the recipe broke
+        print(f"  FAIL  {len(coast)} segment(s) touch fewer than two countries (coastline), e.g. {coast[:5]}", file=sys.stderr)
+        return 1
     text = dumps(feature_collection(lines, got))
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, "w", encoding="utf-8") as fh:

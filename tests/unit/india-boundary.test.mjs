@@ -236,6 +236,7 @@ test('Aksai Chin: no settlement label at all (Chinese-script village names); PoK
 test('our national lines are drawn in the same subdued style the old country lines used, in both themes', () => {
   const dark = nationalLinesLayer('dark'); const studio = nationalLinesLayer('studio');
   assert.equal(dark.id, NATIONAL_LINES_LAYER);
+  for (const l of [dark, studio]) assert.ok(l.maxzoom !== undefined && l.maxzoom <= 12, 'NE 1:10m is not drawn past z12');
   assert.equal(dark.paint['line-color'], 'hsl(0,0%,23%)');
   assert.equal(studio.paint['line-color'], 'hsl(0,0%,70%)');
   const slate = read(STYLE_FILES[0]).layers.find((l) => l.id === 'boundary_country_z5-');

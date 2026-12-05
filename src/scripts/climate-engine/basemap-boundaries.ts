@@ -44,6 +44,11 @@ export const NATIONAL_LINES_LAYER = 'delta-india-pov-lines';
 export const NATIONAL_LINES_URL = '/heat-map/basemap/india-pov-land-boundaries.geojson';
 /** The file (~110 KB gzipped) is fetched only once the camera is this far out. Areas open at 15.3, where no border is in view. */
 export const NATIONAL_LINES_LOAD_BELOW_ZOOM = 14;
+/**
+ * The national line is drawn below this zoom only. It is Natural Earth 1:10m simplified to ~330 m in South Asia (~1.7 km
+ * elsewhere): at z12 that is ~10 px at Kolkata's latitude, so past it the line would visibly miss the real frontier.
+ */
+export const NATIONAL_LINES_MAX_ZOOM = 12;
 
 /**
  * Where no OSM sub-national line is drawn. (1) India's territory held by Pakistan or China (HELD_ELSEWHERE's exact parts)
@@ -287,6 +292,7 @@ export function nationalLinesLayer(theme: Theme): LayerSpecification {
     };
   return {
     id: NATIONAL_LINES_LAYER, type: 'line', source: NATIONAL_LINES_SOURCE,
+    maxzoom: NATIONAL_LINES_MAX_ZOOM,
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint,
   } as LayerSpecification;
 }
