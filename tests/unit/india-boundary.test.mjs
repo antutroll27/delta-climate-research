@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+
+import {
+  MAP_MIN_ZOOM, NATIONAL_LINES_LAYER, applyBoundaryPolicy, boundaryRole, nationalLinesLayer, scrubBoundaries, subnationalFilter,
+} from '../../src/scripts/climate-engine/basemap-boundaries.ts';
+
+/**
+ * INDIA'S OFFICIAL BOUNDARY. Criminal Law (Amendment) Act 1961 s.2(2): a map of India must conform to the Survey of India.
+ * OBOS draws country lines from Natural Earth's India point-of-view layer and NEVER from OSM/OpenMapTiles de facto lines
+ * (which run the LoC and LAC through India's official territory). These tests fail if any of the three defences regresses:
+ *   1. a basemap style that can still draw an admin_level-2 line;
+ *   2. a national-line file that puts a line across Indian territory;
+ *   3. a map that can be zoomed back out to the world view.
+ */
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
+const STYLE_FILES = ['public/heat-map/styles/obos-slate.json', 'public/heat-map/styles/obos-dusk.json', 'public/heat-map/styles/obos-petrol.json'];
+
+/* THE INDEPENDENT JUDGE. MapLibre's own filter engine, not this module's evaluator: the style guard must not be able to
+   agree with a bug in the code it is guarding. Every combination of the flags OpenMapTiles puts on an admin_level-2 line. */
+const PROBES = [];
+for (const disputed of [undefined, 0, 1]) for (const maritime of [undefined, 0, 1]) for (const claimed_by of [undefined, 'CN', 'IN']) {
+  PROBES.push({ admin_level: 2, ...(disputed === undefined ? {} : { disputed }), ...(maritime === undefined ? {} : { maritime }), ...(claimed_by === undefined ? {} : { claimed_by }) });
+}
+const lineFeature = (properties) => ({ type: 2, properties, geometry: [[{ x: 100, y: 100 }, { x: 900, y: 900 }]] });
+
+/** Layers that, as the style stands, WOULD paint an admin_level-2 `boundary` line at some zoom. */
+function visibleCountryLineLayers(style) {
+  const out = [];
+  style.layers.forEach((layer, i) => {
+    if (layer['source-layer'] !== 'boundary' || layer.layout?.visibility === 'none') return;
+    const test = layer.filter === undefined ? null : featureFilter(layer.filter, `layers[${i}].filter`);
+    for (const z of [0, 2, 4, 5, 6, 8, 10, 14]) {
+      if ((layer.minzoom ?? 0) > z || z >= (layer.maxzoom ?? 99)) continue;
+      if (PROBES.some((p) => test === null || test.filter({ zoom: z }, lineFeature(p), { z, x: 0, y: 0 }))) { out.push(`${layer.id}@z${z}`); return; }
+    }
+  });
+  return out;
+}
+
+test('the guard has teeth: the unmodified upstream styles DO draw admin_level-2 lines', () => {
+  const dark = read('data/basemap/openfreemap-dark.json');
+  const positron = read('data/basemap/openfreemap-positron.json');
+  assert.ok(visibleCountryLineLayers(dark).length >= 2, 'dark: boundary_country_z0-4 and boundary_country_z5-');
+  assert.ok(visibleCountryLineLayers(positron).length >= 2, 'positron: boundary_2 and boundary_disputed');
+});
+
+test('style guard: after the policy, no visible layer of any style renders source-layer boundary at admin_level 2', () => {
+  const styles = [
+    ...STYLE_FILES.map((f) => [f, read(f)]),                                                      // as shipped: the build-time half
+    ['slate through the runtime policy', scrubBoundaries(read(STYLE_FILES[0]))],
+    ['dark upstream through the runtime policy', scrubBoundaries(read('data/basemap/openfreemap-dark.json'))],
+    ['positron through the runtime policy', scrubBoundaries(read('data/basemap/openfreemap-positron.json'))],  // studio: loaded from OpenFreeMap at runtime
+  ];
+  assert.equal(STYLE_FILES.length, 3, 'slate, dusk and petrol');
+  for (const [name, style] of styles) {
+    assert.deepEqual(visibleCountryLineLayers(style), [], `${name} still draws an OSM country line`);
+    assert.deepEqual(validateStyleMin(style).map((e) => e.message), [], `${name} is still a valid style`);
+  }
+});
+
+test('the vendored styles on disk are already scrubbed (the build-time half is not stale)', () => {
+  for (const f of STYLE_FILES) {
+    const style = read(f);
+    assert.deepEqual(style, scrubBoundaries(style), `${f} is not a fixed point of the policy: re-run node scripts/build-map-style.mjs`);
+    const country = style.layers.filter((l) => boundaryRole(l) === 'country');
+    assert.ok(country.length >= 2 && country.every((l) => l.layout?.visibility === 'none'), `${f}: country-line layers hidden`);
+  }
+});
+
+test('layers are found by what they draw, not by id (a renamed upstream layer is still hidden)', () => {
+  const renamed = {
+    version: 8, sources: { s: { type: 'vector', url: 'x' } },
+    layers: [
+      { id: 'xx-borders-1', type: 'line', source: 's', 'source-layer': 'boundary', filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]] },
+      { id: 'yy-no-filter', type: 'line', source: 's', 'source-layer': 'boundary' },
+      { id: 'zz-range', type: 'line', source: 's', 'source-layer': 'boundary', filter: ['<=', ['get', 'admin_level'], 4] },
+      { id: 'zz-unreadable', type: 'line', source: 's', 'source-layer': 'boundary', filter: ['in', ['get', 'admin_level'], ['literal', [2, 4]]] },
+      { id: 'states', type: 'line', source: 's', 'source-layer': 'boundary', filter: ['==', ['get', 'admin_level'], 4] },
+      { id: 'roads', type: 'line', source: 's', 'source-layer': 'transportation' },
+    ],
+  };
+  const out = scrubBoundaries(renamed);
+  const vis = Object.fromEntries(out.layers.map((l) => [l.id, l.layout?.visibility ?? 'visible']));
+  assert.deepEqual(vis, { 'xx-borders-1': 'none', 'yy-no-filter': 'none', 'zz-range': 'none', 'zz-unreadable': 'none', states: 'visible', roads: 'visible' });
+});
+
+test('sub-national lines: kept, but never disputed/claimed or inside the Himalayan windows; the scrub is idempotent', () => {
+  const state = { id: 'boundary_state', type: 'line', source: 's', 'source-layer': 'boundary', filter: ['==', ['get', 'admin_level'], 4] };
+  const once = subnationalFilter(state.filter);
+  assert.deepEqual(subnationalFilter(once), once, 'idempotent');
+  const json = JSON.stringify(once);
+  for (const need of ['"disputed"', '"claimed_by"', '"within"']) assert.ok(json.includes(need), `${need} clause present`);
+  const f = featureFilter(once, 'layers[0].filter');
+  const tile = { z: 6, x: 0, y: 0 };
+  assert.equal(f.filter({ zoom: 6 }, lineFeature({ admin_level: 4 }), tile), true, 'an ordinary state line still draws');
+  assert.equal(f.filter({ zoom: 6 }, lineFeature({ admin_level: 4, disputed: 1 }), tile), false, 'disputed state line hidden');
+  assert.equal(f.filter({ zoom: 6 }, lineFeature({ admin_level: 4, claimed_by: 'CN' }), tile), false, 'claimed_by state line hidden');
+});
+
+test('runtime policy on a live map: hides country layers, scrubs the rest, and applying it twice changes nothing', () => {
+  const style = read('data/basemap/openfreemap-positron.json');
+  const layout = new Map(); const filters = new Map(); let calls = 0;
+  const map = {
+    getStyle: () => ({ layers: style.layers.map((l) => ({ ...l, ...(filters.has(l.id) ? { filter: filters.get(l.id) } : {}) })) }),
+    getLayoutProperty: (id, k) => layout.get(`${id}.${k}`),
+    setLayoutProperty: (id, k, v) => { calls++; layout.set(`${id}.${k}`, v); },
+    setFilter: (id, f) => { calls++; filters.set(id, f); },
+  };
+  applyBoundaryPolicy(map);
+  for (const id of ['boundary_2', 'boundary_disputed']) assert.equal(layout.get(`${id}.visibility`), 'none', id);
+  assert.ok(filters.has('boundary_3'), 'the sub-national layer was scrubbed');
+  const first = calls; applyBoundaryPolicy(map);
+  assert.equal(calls, first, 'idempotent: nothing re-set');
+});
+
+test('our national lines are drawn in the same subdued style the old country lines used, in both themes', () => {
+  const dark = nationalLinesLayer('dark'); const studio = nationalLinesLayer('studio');
+  assert.equal(dark.id, NATIONAL_LINES_LAYER);
+  assert.equal(dark.paint['line-color'], 'hsl(0,0%,23%)');
+  assert.equal(studio.paint['line-color'], 'hsl(0,0%,70%)');
+  const slate = read(STYLE_FILES[0]).layers.find((l) => l.id === 'boundary_country_z5-');
+  assert.equal(dark.paint['line-color'], slate.paint['line-color'], 'matches the hidden Slate layer it replaces');
+  assert.deepEqual(dark.paint['line-width'], slate.paint['line-width']);
+  const positron = read('data/basemap/openfreemap-positron.json').layers.find((l) => l.id === 'boundary_2');
+  assert.equal(studio.paint['line-color'], positron.paint['line-color']);
+});
+
+test('map guard: the area map sets minZoom, no lower than 9, and every setStyle goes through the boundary policy', () => {
+  assert.ok(MAP_MIN_ZOOM >= 9, `MAP_MIN_ZOOM is ${MAP_MIN_ZOOM}; below 9 the frame reaches the national-border world view`);
+  const app = readFileSync(join(ROOT, 'src/scripts/climate-engine/heat-map-app.ts'), 'utf8');
+  const ctor = app.slice(app.indexOf('new maplibregl.Map({'), app.indexOf('new maplibregl.Map({') + 3000);
+  assert.match(ctor, /\bminZoom:\s*MAP_MIN_ZOOM\b/, 'the Map constructor sets minZoom: MAP_MIN_ZOOM');
+  assert.equal([...app.matchAll(/new maplibregl\.Map\(/g)].length, 1, 'one MapLibre map; a second needs its own minZoom and this test');
+  const setStyles = [...app.matchAll(/\bmap\.setStyle\((?!\.\.\.)[^;`]*;/g)].map((m) => m[0]);
+  assert.ok(setStyles.length >= 1);
+  for (const s of setStyles) assert.match(s, /withBoundaryPolicy\(/, `setStyle without the boundary policy: ${s}`);
+  const onStyleLoad = app.slice(app.indexOf('const onStyleLoad = () => {'));
+  assert.ok(onStyleLoad.indexOf('applyBoundaryPolicy(map)') > 0 && onStyleLoad.indexOf('applyBoundaryPolicy(map)') < onStyleLoad.indexOf('STYLE_ADDITIONS'),
+    'applyBoundaryPolicy runs first on every style.load');
+  assert.ok(!/\bminZoom:\s*0\b/.test(app) && !/\.setMinZoom\(/.test(app), 'nothing lowers the floor again');
+});
+
+test('data guard: the India-POV land-boundary file holds no line inside the India polygon, and the Survey-of-India points are inside it', () => {
+  const run = (arg) => spawnSync('python3', [join(ROOT, 'scripts/build-india-pov-boundaries.py'), arg], { encoding: 'utf8' });
+  const probe = spawnSync('python3', ['-c', 'import shapely, pyproj'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) {
+    assert.fail('python3 with shapely and pyproj (scripts/requirements.txt) is required for the India-boundary data guard');
+  }
+  for (const arg of ['--check', '--self-test']) {
+    const r = run(arg);
+    assert.equal(r.status, 0, `${arg} failed:\n${r.stdout}\n${r.stderr}`);
+  }
+});

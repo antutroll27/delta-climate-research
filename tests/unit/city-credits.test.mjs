@@ -28,8 +28,13 @@ function originalWithSentinelExpanded() {
     .replace(expr, `<a href="${SENTINEL_CREDIT.url}" target="_blank" rel="noopener noreferrer">${SENTINEL_CREDIT.licence}</a>`)
     .replace(/^ {6}/, '')
     /* what `compressHTML` makes of the template's newline + indent between <li>s (proved against the real compiler below) */
-    .replace(/\n\s*/g, ' ');
+    .replace(/\n\s*/g, ' ')
+    /* THE ONE DELIBERATE ADDITION since the fixture was cut: the map's national lines are Natural Earth's India-POV layer, credited on its
+       own line right under the basemap (src/data/city-credits.ts NATURAL_EARTH). */
+    .replace('</small></li> <li>Footprints', `</small></li> ${NATURAL_EARTH_LI} <li>Footprints`);
 }
+
+const NATURAL_EARTH_LI = '<li>National boundaries: Made with <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>, India point of view<small><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener noreferrer">Public domain</a></small></li>';
 
 test('Kolkata and Bengaluru credits render byte-identical to the Overlays.astro lines they replaced', () => {
   const expected = originalWithSentinelExpanded();
@@ -146,7 +151,8 @@ test('the compiled credits panel for Kolkata and Bengaluru is character-identica
     const old = await renderedCreditsUl(before, 'old/Overlays.astro', scope, '');
     const neu = await renderedCreditsUl(now, 'new/Overlays.astro', scope, creditsPanelHtml(scope.city.id, SENTINEL_CREDIT));
     assert.ok(old.includes('Heights Google Open Buildings 2.5D') && old.includes('id="attrWard"'), `${key}: the old render is the real panel`);
-    assert.equal(neu, old, key);
+    /* the one deliberate addition since the template was cut: Natural Earth, right under the basemap line (see NATURAL_EARTH_LI) */
+    assert.equal(neu, old.replace('</small></li> <li>Footprints', `</small></li> ${NATURAL_EARTH_LI} <li>Footprints`), key);
   }
 });
 

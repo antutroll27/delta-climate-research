@@ -83,11 +83,17 @@ const BASEMAP = line([
   ' · ', link('OpenFreeMap', 'https://openfreemap.org'),
   ' · ', link('© OpenMapTiles', 'https://www.openmaptiles.org/'),
 ], ODBL);
+/* Natural Earth is public domain; "Made with Natural Earth" is its customary credit. The map's national lines are NE's India point-of-view
+   layer (src/scripts/climate-engine/basemap-boundaries.ts), so every city's list names it. */
+const NATURAL_EARTH = line([
+  'National boundaries: Made with ', link('Natural Earth', 'https://www.naturalearthdata.com/'), ', India point of view',
+], Object.freeze({ text: 'Public domain', href: 'https://www.naturalearthdata.com/about/terms-of-use/' }));
 const WEATHER = line(['Live weather © Met Norway'], CC_BY_4);
 
 /** Kolkata's and Bengaluru's list: exactly the seven lines Overlays.astro printed for both. */
 const INDIA_STACK: readonly CreditEntry[] = Object.freeze([
   BASEMAP,
+  NATURAL_EARTH,
   line(['Footprints © ', link('Overture Maps Foundation', 'https://overturemaps.org')], ODBL),
   line(['Heights Google Open Buildings 2.5D'], CC_BY_4),
   line(['Water © OpenStreetMap'], ODBL),
@@ -108,6 +114,7 @@ const CC0 = Object.freeze({ text: 'CC0', href: 'https://creativecommons.org/publ
 
 const AMSTERDAM_STACK: readonly CreditEntry[] = Object.freeze([
   BASEMAP,
+  NATURAL_EARTH,
   line(
     [link('© 3DBAG by tudelft3d and 3DGI', 'https://docs.3dbag.nl/en/copyright/'), ' · footprints and building heights'],
     CC_BY_4,
