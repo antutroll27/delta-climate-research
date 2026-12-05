@@ -10,7 +10,7 @@ import {
   heightBadge, hyderabadHeightsNote, isHyderabadAreaId,
 } from '../../src/data/hyderabad-copy.ts';
 import {
-  H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, sourceOf,
+  H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, showFloorsRow, sourceOf,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
 import { heightsNote } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
@@ -128,4 +128,10 @@ test('the heat-map app wires the card to the arrays and the tooltip to the area,
   assert.match(app, /hyderabadHeightsNote\(state\.ward\)/);
   assert.match(app, /heightsNote\(resolve\(state\.ward\)\.city\.id\)/, 'the per-city rule is still asked');
   assert.match(app, /provHtml \?\? \(b\.fill/, 'a file with no provenance falls through to the fill-value wording it always had');
+});
+
+test('the Floors row: only for the floors rung when a file carries provenance; always shown when it carries none', () => {
+  const p = parseHeightProvenance(FILE, 5);
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => showFloorsRow(p, i)), [false, true, false, false, false]);
+  for (const i of [0, 1, 2, 3, 4]) assert.equal(showFloorsRow(null, i), true, 'no provenance (Kolkata, Bengaluru, Amsterdam): the row is as it always was');
 });

@@ -75,7 +75,7 @@ import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
-import { heightCardHtml, parseHeightProvenance, type HeightProvenance } from './scope/height-provenance.ts';
+import { heightCardHtml, parseHeightProvenance, showFloorsRow, type HeightProvenance } from './scope/height-provenance.ts';
 import { heightBadge, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
@@ -904,6 +904,9 @@ export function mountHeatMap(): () => void {
       if (own !== null) hCell.setAttribute('title', own); else hCell.removeAttribute('title');
     }
     setText('bcF', b.fill ? '—' : String(Math.max(1, Math.round(b.h / 3.2))));
+    /* Provenance cities (Hyderabad): the row is shown only where the height came from a floor count. No `hidden` is ever set elsewhere. */
+    const floorsRow = el('bcF')?.parentElement;
+    if (floorsRow) floorsRow.hidden = !showFloorsRow(heightProv, b.idx);
     setText('bcA', `${Math.round(b.areaM2).toLocaleString()} m²`);
     setHTML('bcV', Number.isFinite(veg)
       ? `${Math.round(veg * 100)}%<small>measured · 10 m</small>` : '—');

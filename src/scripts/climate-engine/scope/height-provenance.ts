@@ -94,3 +94,12 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
   const band = src === 'ob25d' && b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m (80 % range, checked for buildings under 40 m)` : '';
   return `${metres(h)} m<small>${w.label} · ${w.detail}${band}</small>`;
 }
+
+/**
+ * Whether the card's "Floors" row is shown for building `idx`. A file with no provenance (every city but Hyderabad) shows it, as it
+ * always has. A file with provenance shows it only for the `floors` rung: there the number is a sourced floor count, while for a
+ * published tower or a satellite estimate `round(h / 3.2)` would print a count nobody counted.
+ */
+export function showFloorsRow(p: HeightProvenance | null, idx: number): boolean {
+  return p === null || sourceOf(p, idx) === 'floors';
+}
