@@ -45,7 +45,7 @@ test('a validated ward may show a band; every other tier gets one honest line in
   for (const tier of ['zone', 'geometry']) {
     const c = heatAccuracyClaim(tier);
     assert.equal(c.kind, 'none', tier);
-    assert.equal(c.line, 'Heat accuracy not yet validated for this city');
+    assert.equal(c.line, 'Heat accuracy not yet checked for this city');
     assert.equal(c.line, NOT_VALIDATED_LINE);
     assert.equal(c.footLine, 'Modelled surface temperature, not air temperature.');
     assert.ok(!/[±]/.test(c.line + c.detail), `${tier}: the replacement copy must carry no band`);
@@ -56,13 +56,13 @@ test('a validated ward may show a band; every other tier gets one honest line in
   for (const k of BENGALURU) assert.equal(heatAccuracyClaim(resolve(k).tier).kind, 'none', k);
 });
 
-/* AMSTERDAM'S ONE MEASURED FINDING (science audit 2026-11-07). The "not yet validated" line is
+/* AMSTERDAM'S ONE MEASURED FINDING (science audit 2026-11-07). The "not yet checked" line is
    unchanged; the daytime cold-bias caveat rides beside it, keyed on the city key and nothing else. */
 test('Amsterdam states its measured daytime cold bias beside the unchanged not-validated line', () => {
   const AMS = 'Satellite checks (ECOSTRESS and Landsat, summers 2019–2026) show this model reads cooler than the measured surface by day, by about 5–7 °C from late morning to afternoon, more on clear days.';
   const a = heatAccuracyClaim(resolve('nl/amsterdam/canal-ring').tier, resolve('nl/amsterdam/canal-ring').city.id);
   assert.equal(a.kind, 'none');
-  assert.equal(a.line, 'Heat accuracy not yet validated for this city');
+  assert.equal(a.line, 'Heat accuracy not yet checked for this city');
   assert.equal(a.caveat, AMS);
   assert.ok(a.detail.endsWith(AMS) && a.detail.startsWith(NOT_VALIDATED_LINE));
   assert.equal('figures' in a, false);
@@ -293,7 +293,7 @@ test('Kolkata keeps its chip, tooltip and pattern words byte for byte', () => {
   const n = ACC.ACCURACY.night, p = ACC.ACCURACY.peak;
   assert.deepEqual(F.chip('night', false, ''), { html: `Night level calibrated · ward detail unvalidated · ${fig(`±${n.bandK.toFixed(1)} °C`)} · ${fig(`n=${n.n}`)}`, confidence: 'quantitative' });
   assert.deepEqual(F.chip('peak', false, ''), { html: `Indicative only · ${fig(`±${p.bandK.toFixed(1)} °C`)} · ${fig(`n=${p.n}`)} · ${ACC.PEAK_CHIP_BASIS}`, confidence: 'indicative' });
-  assert.deepEqual(F.chip('night', true, ' · dry-season warm'), { html: `Outside validation · ${fig(`~±${ACC.TRANSITION_RMSE_K.toFixed(1)} °C`)} at this hour · dry-season warm`, confidence: 'indicative' });
+  assert.deepEqual(F.chip('night', true, ' · dry-season warm'), { html: `Outside checked range · ${fig(`~±${ACC.TRANSITION_RMSE_K.toFixed(1)} °C`)} at this hour · dry-season warm`, confidence: 'indicative' });
   assert.equal(F.chip('night', false, ' · s').html, `Night level calibrated · ward detail unvalidated · ${fig(`±${n.bandK.toFixed(1)} °C`)} · ${fig(`n=${n.n}`)} · s`);
   assert.equal(F.chip('peak', false, ' · s').html, `Indicative only · ${fig(`±${p.bandK.toFixed(1)} °C`)} · ${fig(`n=${p.n}`)} · ${ACC.PEAK_CHIP_BASIS} · s`);
   for (const ph of ['night', 'peak']) {
@@ -386,7 +386,7 @@ test('the ICESat-2 height-validation tooltip is Kolkata\'s alone', () => {
 
 /* ───────────── L2: a stale tooltip survives the transition early return ─────────────
    applyConfidence `return`s in its transition window before it writes #lst.title, so a
-   tooltip set by an earlier tick (another city's "not yet validated" line, in the audit's
+   tooltip set by an earlier tick (another city's "not yet checked" line, in the audit's
    B->K case) stayed on the readout. applyConfidence is a closure over the whole map, so
    the guard reads its source: every `return;` must sit in a block that also handles #lst. */
 test('L2: every early return in applyConfidence leaves #lst with a tooltip that is current', () => {

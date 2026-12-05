@@ -54,7 +54,7 @@ test.describe('observed weather', () => {
     // the pictograph has a name
     await expect(line.locator('[role="img"]')).toHaveAttribute('aria-label', 'Rain');
     // no published band covers a wet ward, and the chip says so
-    await expect(page.locator('#conf')).toContainText('Outside validation · wet surfaces');
+    await expect(page.locator('#conf')).toContainText('Outside checked range · wet surfaces');
     // READ ORDER: air, then the labelled surface, then the weather line
     const order = await page.evaluate(() => ['liveT', 'liveFeel', 'lst', 'wxLine']
       .map((id) => document.getElementById(id)!)
@@ -74,7 +74,7 @@ test.describe('observed weather', () => {
     await expect(page.locator('#liveT')).toHaveText('32.0', { timeout: 60_000 });
     await expect(page.locator('#liveSrc')).toHaveText('Air now · Met Norway forecast');
     await expect(page.locator('#wxLine')).toContainText('no airport report in 90 min · surfaces drying after rain');
-    await expect(page.locator('#conf')).toContainText('Outside validation · wet surfaces');
+    await expect(page.locator('#conf')).toContainText('Outside checked range · wet surfaces');
     // the defect was 46.7 here; drying from wet leaves it well short of the dry model
     await expect.poll(() => surfaceMean(page), { timeout: 60_000 }).toBeLessThan(42);
   });
@@ -85,7 +85,7 @@ test.describe('observed weather', () => {
     await expect(page.locator('#liveT')).toHaveText('32.0', { timeout: 60_000 });
     await expect(page.locator('#liveSrc')).toHaveText('Air now · Met Norway forecast');
     await expect(page.locator('#wxLine')).not.toContainText('drying');
-    await expect(page.locator('#conf')).not.toContainText('Outside validation');
+    await expect(page.locator('#conf')).not.toContainText('Outside checked range');
   });
 
   test('the page takes its clock from /api/metar when met.no is down', async ({ page }) => {
@@ -123,10 +123,10 @@ test.describe('observed weather', () => {
     await expect(page.locator('#wxLine')).toContainText('Partly cloudy at HAL airport (4 km) at 11:30 IST');
     // Bengaluru is tier `geometry`: the bands were measured over Kolkata wards, so neither the station-cloud
     // scene nor the calibrated 13:00 scenario may print one; the tier line subsumes the weather chip
-    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet validated for this city');
+    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet checked for this city');
     await expect(page.locator('#lst .band')).toHaveCount(0);
     await page.locator('#segPhase button[data-p="peak"]').click();
-    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet validated for this city', { timeout: 30_000 });
+    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet checked for this city', { timeout: 30_000 });
     await expect(page.locator('#lst .band')).toHaveCount(0);
   });
   /* AMSTERDAM, 2026-11-07: real Schiphol reports (tests/fixtures/metar/metar-eham-*.json), served as /api/metar serves them. The sun,

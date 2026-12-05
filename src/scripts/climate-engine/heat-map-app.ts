@@ -931,7 +931,7 @@ export function mountHeatMap(): () => void {
       setHTML('bcRings', intro);
       if (cooling) parts.push('No vegetated cooling surface of 0.77 ha or more in this ward');
     }
-    parts.push('Block detail illustrative — within-ward pattern is not validated');
+    parts.push('Block detail illustrative — within-ward pattern is not checked');
     /* A context building is drawn, solved and selectable, and counted in nothing:
        say so on the card rather than let its roof read as one of the ward's. */
     if (wardMask && !buildingInWard(wardMask, b.idx)) parts.unshift(`Outside ${wardMask.name} · drawn as context, not in the ward figures`);
@@ -3503,7 +3503,7 @@ export function mountHeatMap(): () => void {
          (M.outsideValidation) decides both, here and beside the number. */
       const outside = live ? M.outsideValidation(state.live, state.phase === 'peak') : null;
       if (outside) {
-        tag.innerHTML = `Outside validation · ${outside === 'wet' ? 'wet surfaces' : 'station cloud'}${seasonChip}`;
+        tag.innerHTML = `Outside checked range · ${outside === 'wet' ? 'wet surfaces' : 'station cloud'}${seasonChip}`;
         tag.className = 'conf indicative';
         (tag as HTMLElement).title = outside === 'wet'
           ? 'Rain at the airport is being applied to this ward: surfaces relax towards the '
@@ -3523,7 +3523,7 @@ export function mountHeatMap(): () => void {
       (tag as HTMLElement).title = F.tooltip(state.phase, transition, seasonTip);
       if (transition) {
         /* The sunrise window has no readout tooltip of its own, and returning here used to
-           leave whatever an earlier tick set on #lst — another city's "not yet validated"
+           leave whatever an earlier tick set on #lst — another city's "not yet checked"
            line, after an in-place switch — standing under a chip that says otherwise. */
         const lstTransition = el('lst');
         if (lstTransition) lstTransition.removeAttribute('title');

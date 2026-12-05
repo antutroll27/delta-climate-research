@@ -81,7 +81,7 @@ for (const ward of SECOND_CITY) {
        too (scope/accuracy-claim.ts). The temperature must have painted first, or an
        empty chip would pass for the wrong reason. */
     await expect(page.locator('#lst')).toContainText(/\d\d\.\d/, { timeout: 150_000 });
-    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet validated for this city', { timeout: 30_000 });
+    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet checked for this city', { timeout: 30_000 });
     expect(await page.locator('#lst .band').count(), `${ward.name}: a band sits beside the temperature`).toBe(0);
     await expect(page.locator('#patternNote')).toHaveText('Block pattern illustrative');
     expect(((await page.locator('#conf').textContent()) ?? '') + ((await page.locator('#lst').textContent()) ?? ''), `${ward.name}: a ± reached the readout`).not.toContain('±');

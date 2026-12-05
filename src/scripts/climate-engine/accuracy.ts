@@ -158,7 +158,7 @@ export const ACCURACY: Record<'peak' | 'night', PhaseAccuracy> & { readonly nigh
         + `and runs ${this.biasK.toFixed(2)} K warmer than the measured surface. `
         + 'Air temperature plus a fixed offset does as well '
         + `(${NIGHT_AIR_OFFSET_LOO_RMSE_K.toFixed(2)} K out of sample). So the band describes the `
-        + 'city-wide night level; ward-to-ward differences at night are not yet validated.';
+        + 'city-wide night level; ward-to-ward differences at night are not yet checked.';
     },
   },
   peak: {

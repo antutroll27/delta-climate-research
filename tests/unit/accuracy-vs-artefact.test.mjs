@@ -100,7 +100,7 @@ test('the night note quotes the artefact figures, and the band covers them', () 
   has(`the model as shipped is off by ${art.night.rmse_K.toFixed(2)} K, ${art.night.loo_overpass_rmse_K.toFixed(2)} K out of sample`);
   has(`runs ${art.night.bias_K.toFixed(2)} K warmer than the measured surface`);
   has(`Air temperature plus a fixed offset does as well (${NIGHT_AIR_OFFSET_LOO_RMSE_K.toFixed(2)} K out of sample)`);
-  has('ward-to-ward differences at night are not yet validated');
+  has('ward-to-ward differences at night are not yet checked');
   assert.equal(N.bandK, 3.0);
   assert.ok(N.bandK >= Math.max(art.night.rmse_K, art.night.loo_overpass_rmse_K));
   /* the bias is positive, so "warmer" is the right word */

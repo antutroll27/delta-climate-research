@@ -68,7 +68,7 @@ export function datasetJsonLd(wards: readonly Ward[]) {
     ],
     // the error bars are part of the dataset's description, not a footnote
     variableMeasured: [
-      { '@type': 'PropertyValue', name: 'Land surface temperature', description: 'Modelled, validated against ECOSTRESS leave-one-overpass-out. NOT air temperature and NOT a comfort index.', unitText: 'K' },
+      { '@type': 'PropertyValue', name: 'Land surface temperature', description: 'Modelled, checked against ECOSTRESS leave-one-overpass-out. NOT air temperature and NOT a comfort index.', unitText: 'K' },
       { '@type': 'PropertyValue', name: 'Canopy height', unitText: 'm' },
       { '@type': 'PropertyValue', name: 'Broadband albedo', unitText: 'dimensionless' },
       { '@type': 'PropertyValue', name: 'Building height', description: 'Zonal p65 of Google Open Buildings 2.5D; independent validation returned UNDERPOWERED.', unitText: 'm' },

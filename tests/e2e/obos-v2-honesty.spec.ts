@@ -36,10 +36,10 @@ async function singlePm(page: Page): Promise<number> {
 test.describe('@v2 honesty', () => {
   test.setTimeout(180_000);
 
-  test('@v2 [H] rain: outside validation, no ± at all', async ({ page }) => {
+  test('@v2 [H] rain: outside the checked range, no ± at all', async ({ page }) => {
     await stubWeather(page, '2026-10-07T06:05:00Z');
     await openV2(page);
-    await expect(page.locator('#conf')).toContainText('Outside validation · wet surfaces', { timeout: 60_000 });
+    await expect(page.locator('#conf')).toContainText('Outside checked range · wet surfaces', { timeout: 60_000 });
     expect(await singlePm(page)).toBe(0);
   });
 
