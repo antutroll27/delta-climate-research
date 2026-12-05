@@ -123,10 +123,10 @@ test.describe('observed weather', () => {
     await expect(page.locator('#wxLine')).toContainText('Partly cloudy at HAL airport (4 km) at 11:30 IST');
     // Bengaluru is tier `geometry`: the bands were measured over Kolkata wards, so neither the station-cloud
     // scene nor the calibrated 13:00 scenario may print one; the tier line subsumes the weather chip
-    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet validated for this city');
+    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet checked for this city');
     await expect(page.locator('#lst .band')).toHaveCount(0);
     await page.locator('#segPhase button[data-p="peak"]').click();
-    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet validated for this city', { timeout: 30_000 });
+    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet checked for this city', { timeout: 30_000 });
     await expect(page.locator('#lst .band')).toHaveCount(0);
   });
   /* AMSTERDAM, 2026-11-07: real Schiphol reports (tests/fixtures/metar/metar-eham-*.json), served as /api/metar serves them. The sun,

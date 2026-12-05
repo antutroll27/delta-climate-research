@@ -42,7 +42,7 @@ export function createAreaSurfaces(names: AreaNames, cityName: string): AreaSurf
     header,
     title: (code) => `${label(code)} Urban Heat Explorer — ${cityName} — Delta Climate Research`,
     description: (code) => `Modelled surface heat for ${label(code)}, ${cityName}, on a live 3D map of its buildings, trees and water. `
-      + 'Screening-grade, and heat accuracy is not yet validated for this city.',
+      + 'Screening-grade, and heat accuracy is not yet checked for this city.',
     compareUnavailable: 'Not available for this area yet',
     record: (code) => `No record ships for ${header(code).name}. The ward record states what was measured, with what error, from which datasets — and no record has been written for this area yet.`,
     receipts: (code) => `Data receipts are not available for ${header(code).name} yet. They are written area by area, and none has been written for this one.`,

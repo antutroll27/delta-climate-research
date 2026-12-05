@@ -3523,7 +3523,7 @@ export function mountHeatMap(): () => void {
       (tag as HTMLElement).title = F.tooltip(state.phase, transition, seasonTip);
       if (transition) {
         /* The sunrise window has no readout tooltip of its own, and returning here used to
-           leave whatever an earlier tick set on #lst — another city's "not yet validated"
+           leave whatever an earlier tick set on #lst — another city's "not yet checked"
            line, after an in-place switch — standing under a chip that says otherwise. */
         const lstTransition = el('lst');
         if (lstTransition) lstTransition.removeAttribute('title');
