@@ -45,7 +45,7 @@ from _trees import Species  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 
-CityId = Literal["amsterdam", "tokyo"]
+CityId = Literal["amsterdam", "tokyo", "hyderabad"]
 #: A length in metres. A NewType, not an alias: `float` metres and `float` degrees
 #: otherwise pass each other's type checks.
 Metres = NewType("Metres", float)
@@ -55,6 +55,9 @@ Metres = NewType("Metres", float)
 #: Releases leave the bucket within about three months, so `_src_overture` caches the clipped
 #: parquet the moment it is scanned. Bengaluru's own pin stays in `_bangalore.py`.
 OVERTURE_RELEASE: Final = "2026-10-21.0"
+#: Hyderabad's release. It is read from a sha-verified LOCAL ARCHIVE (`_src_overture.clip_archive`), never re-scanned from S3:
+#: this release leaves the bucket around mid-January 2027.
+OVERTURE_RELEASE_HYDERABAD: Final = "2026-11-18.0"
 
 #: The fill convention shared with Kolkata and Bengaluru (Google reports no
 #: confident pixel -> 2.5 m, carried openly with `hSource: "fill"`).
@@ -132,6 +135,13 @@ class Area:
     #: AHN mesh, CHM window, Overture scan, the surface reader -- gets the very floats the lattice table holds, and a
     #: shared seam is bit-equal in what ingest USES, not only in the table. None = derive it from the centre as always.
     box: tuple[float, float, float, float] | None = None
+    #: The Overture release this area's context is built from. None = the module constant `OVERTURE_RELEASE`, which is
+    #: what Amsterdam has always read, so its cache paths and bytes do not move.
+    overture_release: str | None = None
+
+    def release(self) -> str:
+        """The Overture release this area reads: its own if set, else `OVERTURE_RELEASE`."""
+        return OVERTURE_RELEASE if self.overture_release is None else self.overture_release
 
     def frame_parallel(self) -> float:
         """The latitude the east scale is taken at: `frame_lat` if set, else the area's own centre latitude."""
@@ -149,6 +159,15 @@ AREAS: dict[str, Area] = {
                        # A 40 deg floor keeps 28 of 30 (every year 4-6, April to September); 35 deg would keep 29 and admit March at
                        # 35-37 deg. 40 is the stricter floor that still leaves a full composite.
                        min_sun_elevation_deg=Degrees(40.0)),
+    # Hyderabad: three 2.8 km squares that do not overlap (3.5 and 3.7 km apart). EPSG:32644 is the CRS of the Open Buildings tiles.
+    # Koppen MEASURED (Beck et al. 2023, 1 km, 1991-2020; P0-AUDIT d): Aw at all 15 points of the three squares, so the tropical draw
+    # applies and no `tree_species` is set. Hyderabad sits on an Aw/BSh edge: measure a new area, never copy.
+    "banjara-jubilee": Area("banjara-jubilee", "hyderabad", "Banjara-Jubilee", LatLon(17.4300, 78.4100), 2800, 32644, "Aw",
+                            overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "hitec-madhapur": Area("hitec-madhapur", "hyderabad", "HITEC-Madhapur", LatLon(17.4435, 78.3772), 2800, 32644, "Aw",
+                           overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "gachibowli-iiit": Area("gachibowli-iiit", "hyderabad", "Gachibowli-IIIT", LatLon(17.4480, 78.3420), 2800, 32644, "Aw",
+                            overture_release=OVERTURE_RELEASE_HYDERABAD),
 }
 
 
@@ -259,7 +278,10 @@ def bounds_local_crs(a: Area, pad_m: float = 0.0) -> tuple[float, float, float, 
 
 #: "3dbag-p70-ahn4-ground": 3D BAG's roof, but the ground came from the AHN4 DTM ring outside the footprint, because 3D BAG's own
 #: `b3_h_maaiveld` failed the plausibility rule (`_src_3dbag.ground_decision`).
-HSource = Literal["3dbag-p70", "3dbag-p70-ahn4-ground", "plateau-measured", "plateau-lod1", "fill"]
+#: Hyderabad's rungs (typing only until `_src_obheights`): a published height, floors x a use-based storey height, Open Buildings 2.5D
+#: median scaled by the fitted ratio, and raw Open Buildings 2.5D median where it is not verified (40 m up to its ~98 m ceiling).
+HSource = Literal["3dbag-p70", "3dbag-p70-ahn4-ground", "plateau-measured", "plateau-lod1", "fill",
+                  "published", "floors", "ob25d-corrected", "ob25d-unverified"]
 
 
 class CityBuilding(TypedDict):
@@ -447,7 +469,8 @@ def _self_test() -> None:
     assert CRS.from_epsg(28992).name == "Amersfoort / RD New"
     assert "Japan Plane Rectangular CS IX" in CRS.from_epsg(6677).name, CRS.from_epsg(6677).name
     assert CRS.from_epsg(6697).is_geographic
-    assert all(a.local_crs in (28992, 6677) for a in AREAS.values())
+    assert CRS.from_epsg(32644).name == "WGS 84 / UTM zone 44N", CRS.from_epsg(32644).name
+    assert all(a.local_crs in (28992, 6677, 32644) for a in AREAS.values())
     assert len({a.id for a in AREAS.values()}) == len(AREAS)
 
     # (e) the species draw: tropical keeps Kolkata's tuple, temperate is broadleaf-only, an undecided group refuses.
@@ -464,6 +487,19 @@ def _self_test() -> None:
     arid = Area("x", "amsterdam", "X", LatLon(0.0, 0.0), 100, 28992, "BWh", tree_species=("palm",))
     assert arid.species_draw() == ("palm",), "an explicit draw overrides the Koppen default"
     assert all("palm" not in a.species_draw() for a in AREAS.values() if a.koppen[:1] in ("C", "D"))
+
+    # (g) Hyderabad: three non-overlapping squares, measured Koppen Aw -> the tropical draw, no explicit species, its own Overture release.
+    hyd = [a for a in AREAS.values() if a.city == "hyderabad"]
+    assert [a.id for a in hyd] == ["banjara-jubilee", "hitec-madhapur", "gachibowli-iiit"]
+    assert all(a.koppen == "Aw" and a.tree_species is None and a.size_m == 2800 and a.local_crs == 32644 for a in hyd)
+    assert all(a.species_draw() == TROPICAL_SPECIES_DRAW for a in hyd)
+    assert all(a.release() == "2026-11-18.0" == OVERTURE_RELEASE_HYDERABAD for a in hyd)
+    assert AREAS["canal-ring"].release() == "2026-10-21.0" == OVERTURE_RELEASE, "Amsterdam must keep reading its own release"
+    for i, a in enumerate(hyd):
+        for b in hyd[i + 1:]:
+            wa, sa, ea, na = bounds(a)
+            wb, sb, eb, nb = bounds(b)
+            assert ea < wb or eb < wa or na < sb or nb < sa, f"{a.id} and {b.id} overlap"
 
     print(f"_city self-test: ok -- parity with _bangalore to {worst:.2e} m over {checked} lattice points + "
           f"{len(blr.WARDS)} centres x2 pads; sign test and CRS round trips pass for {len(AREAS)} area(s); "
