@@ -283,10 +283,11 @@ def bounds_local_crs(a: Area, pad_m: float = 0.0) -> tuple[float, float, float, 
 
 #: "3dbag-p70-ahn4-ground": 3D BAG's roof, but the ground came from the AHN4 DTM ring outside the footprint, because 3D BAG's own
 #: `b3_h_maaiveld` failed the plausibility rule (`_src_3dbag.ground_decision`).
-#: Hyderabad's rungs (typing only until `_src_obheights`): a published height, floors x a use-based storey height, Open Buildings 2.5D
-#: median scaled by the fitted ratio, and raw Open Buildings 2.5D median where it is not verified (40 m up to its ~98 m ceiling).
+#: Hyderabad's rungs (`_src_obheights`), in the order of its `heightTiers` keys: a published height, floors x a use-based storey height,
+#: the raw Open Buildings 2.5D median (the fitted ratio is 1.0, so nothing is "corrected"), and the same median above 40 m (unverified;
+#: the dataset is censored near 98 m). `fill` is shared with every city.
 HSource = Literal["3dbag-p70", "3dbag-p70-ahn4-ground", "plateau-measured", "plateau-lod1", "fill",
-                  "published", "floors", "ob25d-corrected", "ob25d-unverified"]
+                  "published", "floors", "ob25d", "ob25d-unverified"]
 
 
 class CityBuilding(TypedDict):
