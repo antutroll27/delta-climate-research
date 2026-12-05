@@ -36,6 +36,7 @@ html[data-ui="v2"] .obos-v2 #bcard .bc-ll dd small { display: block; margin-top:
 /* the six measured rows: label over value, three to a row */
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 10px 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+html[data-ui="v2"] .obos-v2 #bcard .bc-stats > div[hidden] { display: none; }
 
 /* head and rows: the app writes the values, v2 sets the type */
 html[data-ui="v2"] .obos-v2 #bcard .bc-h { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 8px;

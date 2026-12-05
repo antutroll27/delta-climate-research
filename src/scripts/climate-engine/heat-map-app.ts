@@ -75,6 +75,8 @@ import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
+import { heightCardHtml, parseHeightProvenance, showFloorsRow, type HeightProvenance } from './scope/height-provenance.ts';
+import { heightBadge, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
@@ -514,6 +516,9 @@ export function mountHeatMap(): () => void {
   let tintMode = 1;
   let growProgress = 1;
   let registry: BuildingMeta[] = [];
+  /* The per-building height provenance of the OPEN area (`hs` / `hb`, scope/height-provenance.ts): null for every area whose file
+     carries none, which is every area but Hyderabad's, and the card then prints what it always has. */
+  let heightProv: HeightProvenance | null = null;
   let selected: BuildingMeta | null = null;
   /* Guards the street-view thumbnail fetch in paintCard: #svThumb is a fixed
      DOM node reused across selections, so a stale nearestImage() response
@@ -881,10 +886,27 @@ export function mountHeatMap(): () => void {
       : '');
     /* 2.5 m is Google's fill value where a real height was never derived. Saying
        "2.5 m" flat would present a placeholder as a measurement. */
-    setHTML('bcH', b.fill
+    const provHtml = heightProv ? heightCardHtml(heightProv, b.idx, b.h) : null;
+    setHTML('bcH', provHtml ?? (b.fill
       ? '2.5 m<small>fill value · unmeasured</small>'
-      : `${b.h.toFixed(1)} m`);
+      : `${b.h.toFixed(1)} m`));
+    /* Hyderabad only: the area's height badge (Checked | Planned) rides on the cell as data for the card to style, and its
+       statement is the tooltip. Kolkata's tooltip is set once at start-up above and is not touched. */
+    const hyHeightsNote = hyderabadHeightsNote(state.ward);
+    const hCell = el('bcH');
+    if (hyHeightsNote !== null) {
+      hCell?.setAttribute('title', hyHeightsNote);
+      hCell?.setAttribute('data-heights-badge', heightBadge(state.ward) ?? '');
+    } else if (hCell?.hasAttribute('data-heights-badge')) {
+      /* Came from a Hyderabad area: hand the cell back to the start-up rule (Kolkata's sentence, or none). */
+      hCell.removeAttribute('data-heights-badge');
+      const own = heightsNote(resolve(state.ward).city.id);
+      if (own !== null) hCell.setAttribute('title', own); else hCell.removeAttribute('title');
+    }
     setText('bcF', b.fill ? '—' : String(Math.max(1, Math.round(b.h / 3.2))));
+    /* Provenance cities (Hyderabad): the row is shown only where the height came from a floor count. No `hidden` is ever set elsewhere. */
+    const floorsRow = el('bcF')?.parentElement;
+    if (floorsRow) floorsRow.hidden = !showFloorsRow(heightProv, b.idx);
     setText('bcA', `${Math.round(b.areaM2).toLocaleString()} m²`);
     setHTML('bcV', Number.isFinite(veg)
       ? `${Math.round(veg * 100)}%<small>measured · 10 m</small>` : '—');
@@ -2764,6 +2786,8 @@ export function mountHeatMap(): () => void {
        Baruipur, so carrying the index across a ward switch would lie. */
     select(null);
     closeStreetView();
+    /* A malformed provenance block is a data defect the artefact test refuses; at runtime it must not take the ward down. */
+    try { heightProv = parseHeightProvenance(d, d.b.length); } catch (e) { console.warn(e); heightProv = null; }
     registry = buildRegistry(d.b);
     paintSolarWard();
     paintAir();

@@ -218,6 +218,40 @@ export const REGISTRY = {
           whitefield: { shipsData: false, drawable: true },
         },
       },
+      /* HYDERABAD: REGISTERED, NOT DRAWN (phase P3a; plan: research/new-cities/hyderabad/PLAN-hyderabad-obos.md section 1.1). Its artefacts do not exist yet, so all three
+         areas are `shipsData: false, drawable: false` and the page says "Nothing is mapped for this area yet" until the
+         founder flips `drawable` in the release commit. The names come from the ward table (src/data/cities.ts), as
+         Bengaluru's do; `wards.ts` lists the city as RENDERABLE (nameable), never PUBLISHED.
+
+         `koppen` is MEASURED, not copied: Beck et al. (2023) 1 km 1991-2020, class Aw at all three centres and at all
+         twelve corners (P0-AUDIT section d). Hyderabad sits on an Aw/BSh edge (nearest BSh pixel 7.7 km from Banjara), so
+         a future area further south or east must measure its own class, never inherit this one. Aw gives the tropical
+         species draw, same as Kolkata and Bengaluru; no `tree_species` is needed.
+
+         `tier: 'geometry'` is the honest launch tier (plan section 4): the heat model has not been scored here, so the
+         city prints "Heat accuracy not yet validated for this city" until a pre-registered check passes and the founder
+         flips it. `airNormals` is IMD Begumpet (Hyderabad) 43128, 1991-2020. `data` is null for both: DC-URS is withdrawn
+         and no heatwave percentiles are measured for this city. It inherits India's pathway and INR costs. */
+      hyderabad: {
+        koppen: 'Aw',
+        tier: 'geometry',
+        tz: 'Asia/Kolkata',
+        airNormals: {
+          station: 'IMD Hyderabad (Begumpet) 43128',
+          period: '1991–2020',
+          source: 'IMD, Climatological Tables of Observatories in India 1991–2020 (National Data Centre, Pune), pp. 158–159',
+          measured: true,
+          maxC: [29.7, 32.5, 36.1, 38.2, 39.7, 35.1, 31.5, 30.5, 31.2, 31.4, 30.2, 29.2],
+          minC: [15.9, 18.3, 21.5, 24.5, 26.6, 24.4, 22.9, 22.5, 22.3, 20.9, 17.8, 15.3],
+        },
+        parkRadiusM: 50,
+        data: { heatwave: null, dcUrs: null },
+        areas: {
+          'banjara-jubilee': { shipsData: false, drawable: false },
+          'hitec-madhapur': { shipsData: false, drawable: false },
+          'gachibowli-iiit': { shipsData: false, drawable: false },
+        },
+      },
     },
   },
   ae: {

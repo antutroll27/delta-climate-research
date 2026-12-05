@@ -1,0 +1,130 @@
+// tests/unit/hyderabad-registry.test.mjs
+// Hyderabad, fourth city (phase P3a): the scope registry, the ward table, the METAR table, the credits, the wording.
+// Nothing here needs a data artefact: the three areas are registered and NAMEABLE, `drawable: false`, until the release commit.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { CITIES, CITY_OF, wardsOfCity } from '../../src/data/cities.ts';
+import { PUBLISHED_CITIES, RENDERABLE_CITIES, RENDERABLE_WARDS, WARDS, isPublishedWard } from '../../src/data/wards.ts';
+import { ALL_METAR_ICAO, METAR_STATIONS } from '../../src/data/metar-stations.ts';
+import { AREA_KEYS, PUBLIC_AREA_KEYS, REGISTRY, splitKey } from '../../src/scripts/climate-engine/scope/registry.ts';
+import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
+import { heatAccuracyClaim } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
+import { requireGrid } from '../../src/scripts/climate-engine/types.ts';
+import { rankStations } from '../../src/lib/weather/observed.ts';
+
+const IDS = ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit'];
+const KEYS = IDS.map((i) => `in/hyderabad/${i}`);
+const HYD = REGISTRY.in.cities.hyderabad;
+
+test('the registry entry: Aw, geometry tier, Asia/Kolkata, IMD Begumpet normals exactly as the plan has them, no DC-URS, no heatwave file', () => {
+  assert.equal(HYD.koppen, 'Aw');
+  assert.equal(HYD.tier, 'geometry');
+  assert.equal(HYD.tz, 'Asia/Kolkata');
+  assert.equal(HYD.parkRadiusM, 50);
+  assert.deepEqual(HYD.data, { heatwave: null, dcUrs: null });
+  assert.equal(HYD.airNormals.station, 'IMD Hyderabad (Begumpet) 43128');
+  assert.equal(HYD.airNormals.period, '1991–2020');
+  assert.equal(HYD.airNormals.measured, true);
+  assert.match(HYD.airNormals.source, /IMD, Climatological Tables of Observatories in India 1991–2020 .*pp\. 158–159/);
+  assert.deepEqual([...HYD.airNormals.maxC], [29.7, 32.5, 36.1, 38.2, 39.7, 35.1, 31.5, 30.5, 31.2, 31.4, 30.2, 29.2]);
+  assert.deepEqual([...HYD.airNormals.minC], [15.9, 18.3, 21.5, 24.5, 26.6, 24.4, 22.9, 22.5, 22.3, 20.9, 17.8, 15.3]);
+  /* a monthly max never sits below its min, and May is the hottest month at Begumpet */
+  HYD.airNormals.maxC.forEach((mx, i) => assert.ok(mx > HYD.airNormals.minC[i], `month ${i + 1}`));
+  assert.equal(HYD.airNormals.maxC.indexOf(Math.max(...HYD.airNormals.maxC)), 4);
+});
+
+test('all three areas are registered, shipsData false and drawable false: nameable, never routed, listed or published', () => {
+  assert.deepEqual(Object.keys(HYD.areas).sort(), [...IDS].sort());
+  for (const id of IDS) assert.deepEqual(HYD.areas[id], { shipsData: false, drawable: false }, id);
+  for (const k of KEYS) {
+    assert.ok(AREA_KEYS.includes(k), `${k} is a registered key`);
+    assert.ok(!PUBLIC_AREA_KEYS.includes(k), `${k} must not be public until the release commit flips drawable`);
+    const s = resolve(k);
+    assert.equal(s.area.hasData, false, k);
+    assert.equal(s.area.publishes, false, k);
+    assert.equal(s.city.koppen, 'Aw');
+    assert.equal(s.tier, 'geometry');
+    assert.equal(s.city.tz, 'Asia/Kolkata');
+  }
+});
+
+test('Hyderabad inherits India\'s pathway and INR costs, and prints the unvalidated line, with no satellite caveat of its own', () => {
+  const s = resolve(KEYS[0]);
+  assert.equal(s.country.id, 'in');
+  assert.equal(s.pathway.source.length > 0, true);
+  const claim = heatAccuracyClaim(s.tier, s.city.id);
+  assert.equal(claim.kind, 'none');
+  assert.equal(claim.line, 'Heat accuracy not yet validated for this city');
+  assert.equal(claim.caveat, null);
+});
+
+test('the ward table: three records, 2.8 km, the plan\'s centres, the P0-audited body strings, neutral swatches, no since and no showcase', () => {
+  const w = wardsOfCity('hyderabad');
+  assert.deepEqual(w.map((x) => x.id), IDS);
+  assert.deepEqual(w.map((x) => [x.lat, x.lon]), [[17.4300, 78.4100], [17.4435, 78.3772], [17.4480, 78.3420]]);
+  assert.deepEqual(w.map((x) => x.body), [
+    'Hyderabad · 2016 GHMC ward 95 (Jubilee Hills)',
+    'Hyderabad · 2016 GHMC ward 104 (Kondapur)',
+    'Hyderabad · 2016 GHMC wards 105–106 (Gachibowli, Serilingampally)',
+  ]);
+  for (const x of w) {
+    assert.equal(x.footprintM, 2800);
+    assert.ok(requireGrid(x.footprintM).n > 0, `${x.id}: an admitted grid pair`);
+    assert.match(x.swatch, /gradient/);
+    assert.equal(x.frameLat, undefined, 'the frame\'s standard parallel is the area\'s own latitude');
+    assert.ok(!/20(26|25) /.test(x.body) && !/corporation|Cyberabad|Malkajgiri/i.test(x.body), `${x.id}: the body names no 2026 corporation or ward`);
+  }
+  const c = CITIES.hyderabad;
+  assert.equal(c.country, 'India');
+  assert.equal(c.since, undefined, 'since is set only in the release commit');
+  assert.equal(c.showcase, undefined, 'showcase is set only in the release commit');
+  assert.equal(c.cellMeters.toFixed(2), CITIES.bengaluru.cellMeters.toFixed(2), 'same 2800 / 384 resolution as Bengaluru');
+  assert.equal(new Set(RENDERABLE_WARDS.map((x) => x.swatch)).size, RENDERABLE_WARDS.length, 'no swatch is shared with another ward');
+  for (const id of IDS) assert.equal(CITY_OF[id], 'hyderabad');
+});
+
+test('the registry and the ward table name the same three areas, in both directions', () => {
+  assert.deepEqual(wardsOfCity('hyderabad').map((x) => x.id).sort(), Object.keys(HYD.areas).sort());
+  for (const k of AREA_KEYS.filter((x) => splitKey(x).city === 'hyderabad')) assert.ok(KEYS.includes(k));
+});
+
+/* THE VEG PLACEHOLDER. cities.ts holds NaN until the Sentinel-2 FVC for the three areas is measured (another agent is producing it)
+   and filled at merge. THIS TEST FAILS UNTIL THEN, ON PURPOSE: it is the deliberate red of phase P3a. When surface-meta.json carries the three rows it
+   also holds `veg` equal to the measurement to three places, which is the Amsterdam rule (tests/unit/amsterdam-artefacts.test.mjs). */
+test('veg is MEASURED, not a placeholder: each Hyderabad area\'s veg is a fraction in (0, 1) equal to surface-meta fvc_mean to three places', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const meta = existsSync('public/heat-map/data/surface-meta.json') ? JSON.parse(readFileSync('public/heat-map/data/surface-meta.json', 'utf8')).wards : {};
+  for (const x of wardsOfCity('hyderabad')) {
+    assert.ok(Number.isFinite(x.veg) && x.veg > 0 && x.veg < 1,
+      `${x.id}: veg is ${x.veg}: still the placeholder. Fill it from the measured Sentinel-2 FVC (surface-meta.json fvc_mean) at merge; never type a guess.`);
+    assert.ok(meta[x.id], `${x.id}: no surface-meta.json row to hold veg against`);
+    assert.equal(x.veg, Math.round(meta[x.id].fvc_mean * 1000) / 1000, `${x.id}: veg is not the measured mean to three places`);
+  }
+});
+
+test('wards.ts: Hyderabad is RENDERABLE (nameable) and not PUBLISHED, the split Bengaluru has', () => {
+  assert.ok(RENDERABLE_CITIES.includes('hyderabad'));
+  assert.ok(!PUBLISHED_CITIES.includes('hyderabad'));
+  for (const id of IDS) {
+    assert.ok(RENDERABLE_WARDS.some((x) => x.id === id), `${id} is renderable`);
+    assert.ok(!isPublishedWard(id), `${id} has no provenance, STAC item or tileset, so it must not be published`);
+    assert.ok(!WARDS.some((x) => x.id === id));
+  }
+});
+
+test('METAR: Begumpet and Rajiv Gandhi, the nearer per area (Begumpet for all three), both on the API allow-list', () => {
+  assert.deepEqual(METAR_STATIONS.hyderabad, [
+    { icao: 'VOHY', name: 'Begumpet airport', lat: 17.453, lon: 78.468 },
+    { icao: 'VOHS', name: 'Rajiv Gandhi airport', lat: 17.233, lon: 78.429 },
+  ]);
+  assert.ok(ALL_METAR_ICAO.includes('VOHY') && ALL_METAR_ICAO.includes('VOHS'));
+  assert.deepEqual([...ALL_METAR_ICAO], [...ALL_METAR_ICAO].sort());
+  const want = { 'banjara-jubilee': [6.7, 22.0], 'hitec-madhapur': [9.7, 24.0], 'gachibowli-iiit': [13.4, 25.6] };
+  for (const x of wardsOfCity('hyderabad')) {
+    const r = rankStations('hyderabad', x.lat, x.lon);
+    assert.deepEqual(r.map((s) => s.icao), ['VOHY', 'VOHS'], x.id);
+    assert.deepEqual(r.map((s) => Math.round(s.km * 10) / 10), want[x.id], x.id);
+  }
+  for (const c of ['kolkata', 'bengaluru', 'amsterdam']) assert.ok(!METAR_STATIONS[c].some((s) => s.icao.startsWith('VOH')), c);
+});

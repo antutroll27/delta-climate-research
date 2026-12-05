@@ -133,12 +133,53 @@ const AMSTERDAM_STACK: readonly CreditEntry[] = Object.freeze([
   WEATHER,
 ]);
 
+/**
+ * HYDERABAD'S LIST (plan section 3.4, wording per P0-AUDIT.md change 9 and HEIGHTS-STATEMENT.md). It is NOT INDIA_STACK: that list
+ * says "Ground SRTM", has no canopy line, no airport-observation line and no regulator line, and it stays byte-identical for Kolkata
+ * and Bengaluru (tests/unit/city-credits.test.mjs pins it). Every line names a dataset this city's page actually uses.
+ *
+ * HEIGHTS: Open Buildings 2.5D is read as the MEDIAN over each footprint, the statistic ICESat-2 checked, never the maximum. The
+ * "scaled by one bias factor" clause the plan carried is NOT here: that factor is fitted in P2b and ships as 1.0 unless it beats the
+ * raw median. If it ships as anything else, the clause is added to this line's `modified` in the same commit (open item, P3a report).
+ * UT-GLOBUS is a cross-check only: it flags disagreement and is never blended into a height.
+ *
+ * GROUND: the Copernicus DEM licence's own modified-data wording, verbatim. GLO-30 is a SURFACE model (it includes roofs and
+ * canopy), which the `modified` line says.
+ */
+const GLO30_NOTICE = 'produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 '
+  + 'provided under COPERNICUS by the European Union and ESA; all rights reserved';
+/* ODbL s.4.3 notice for a database that contains Overture data (P4-LICENCE-AUDIT, final credit line 2). */
+const OVERTURE_ODBL_NOTICE = 'Contains information from Overture Maps Foundation, which is made available here under the Open Database License (ODbL).';
+const GODL = Object.freeze({ text: 'GODL-India', href: 'https://data.gov.in/government-open-data-license-india' });
+
+const HYDERABAD_STACK: readonly CreditEntry[] = Object.freeze([
+  BASEMAP,
+  line(['Footprints © OpenStreetMap contributors, ', link('Overture Maps Foundation', 'https://overturemaps.org'),
+    ', release 2026-11-18.0; includes Google Open Buildings and Microsoft Global ML Building Footprints. ' + OVERTURE_ODBL_NOTICE], ODBL,
+    'clipped to the study area, simplified to 0.5 m'),
+  line(['Heights: ', link('Google Open Buildings 2.5D Temporal', 'https://sites.research.google/gr/open-buildings/temporal/'), ' (2023)'], ODBL,
+    'median over each footprint'),
+  line(['Published heights and floor counts: public filings and reference sources, each cited per building in the committed data']),
+  line(['Height cross-check only: ', link('UT-GLOBUS', 'https://zenodo.org/records/11156602'), ' (Zenodo 11156602)'], CC_BY_4,
+    'values clipped to 0–150 m and used to flag disagreement, never blended into a height'),
+  line(['Water, green and roads © OpenStreetMap contributors via ', link('Overture Maps', 'https://overturemaps.org')], ODBL),
+  line(['Canopy height: Meta and World Resources Institute, CHMv2 (2026); source imagery © 2016 Vantor'], CC_BY_4),
+  SENTINEL,
+  line(['Ground: ' + GLO30_NOTICE + ', ', { slotId: 'terrLab', text: 'indicative' }], null,
+    'a surface model (roofs and canopy included), averaged onto the model grid'),
+  line(['Air-temperature normals: India Meteorological Department, Climatological Tables of Observatories in India 1991–2020 (National Data Centre, Pune), Hyderabad (Begumpet) 43128, pp. 158–159']),
+  line(['Airport observations (METAR), Begumpet and Rajiv Gandhi airports: India Meteorological Department, relayed by the NOAA Aviation Weather Center']),
+  line(['Air quality: Source: CPCB (stations operated by TGPCB). Published under the Government Open Data License – India.'], GODL),
+  WEATHER,
+]);
+
 /* A city with no row (registered, not drawable) says nothing: its pages print "Nothing is mapped for this area yet" and never this
    list. An EMPTY list is the honest fallback; the India stack would credit Overture and Google for data it does not show. */
 export const CITY_CREDITS: Readonly<Record<CityId, readonly CreditEntry[]>> = byCity<readonly CreditEntry[]>({
   kolkata: INDIA_STACK,
   bengaluru: INDIA_STACK,
   amsterdam: AMSTERDAM_STACK,
+  hyderabad: HYDERABAD_STACK,
 }, Object.freeze([]));
 
 /**
@@ -180,6 +221,7 @@ export const CITY_CHIP_LEAD: Readonly<Record<CityId, string>> = byCity<string>({
   kolkata: INDIA_CHIP_LEAD,
   bengaluru: INDIA_CHIP_LEAD,
   amsterdam: '© 3DBAG by tudelft3d and 3DGI · AHN · OpenStreetMap/Overture · OpenFreeMap · ',
+  hyderabad: '© OpenStreetMap · OpenMapTiles · OpenFreeMap · Overture · Google Open Buildings · Copernicus · ',
 }, '');
 
 /**
@@ -189,6 +231,8 @@ export const CITY_CHIP_LEAD: Readonly<Record<CityId, string>> = byCity<string>({
  */
 export const CITY_CHIP_REQUIRED: Readonly<Record<CityId, string | null>> = byCity<string | null>({
   amsterdam: '© 3DBAG',
+  /* Hyderabad's phone credit (plan 3.4): the three ODbL and CC BY sources that supply the footprints, heights and streets. */
+  hyderabad: '© Overture · Google OB · OSM',
 }, null);
 
 /**
@@ -202,6 +246,8 @@ export const CITY_PROVENANCE_LINE: Readonly<Record<CityId, string>> = byCity<str
   kolkata: INDIA_PROVENANCE_LINE,
   bengaluru: INDIA_PROVENANCE_LINE,
   amsterdam: 'Live basemap, real footprints & 3D BAG heights',
+  /* Not "Google heights": a tower takes its published height and some buildings a floor count (src/data/hyderabad-copy.ts). */
+  hyderabad: 'Live basemap, real footprints & satellite heights, published where known',
 }, '');
 
 /** The map control's text: the city's required credit and the ward boundary's, either may be absent; null when both are. */

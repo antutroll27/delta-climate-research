@@ -163,6 +163,45 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
 ];
 
 /**
+ * THE MEASURED SENTINEL-2 FVC FOR HYDERABAD IS NOT IN YET. `veg` below is this named placeholder, NaN, so that it cannot
+ * be mistaken for a number: NaN fails every comparison, the artefacts test (tests/unit/hyderabad-registry.test.mjs,
+ * "veg is measured") refuses it, and nothing computes with it silently. It is filled at merge from the fvc_mean in
+ * surface-meta.json that scripts/export-surface-rasters.py writes for the three areas (the Amsterdam rule: the value
+ * equals the measurement to three places, and a test holds the two together). DO NOT TYPE A GUESS HERE.
+ */
+export const HYDERABAD_VEG_PENDING: number = Number.NaN;
+
+/**
+ * HYDERABAD, fourth city, geometry tier (plan: research/new-cities/hyderabad/PLAN-hyderabad-obos.md section 1.1;
+ * P0-AUDIT.md section e and "Changes the build must make" 7-11).
+ *
+ * `body` NAMES THE 2016 GHMC WARDS ONLY, MEASURED by intersecting each 2.8 km square with the GHMC 150-ward layout
+ * (OSM relations fetched 2026-12-06, agreeing with DataMeet's 2018 export to 0.1 %): Banjara-Jubilee is 68.4 % ward 95
+ * Jubilee Hills; HITEC-Madhapur is 79.8 % ward 104 Kondapur; Gachibowli-IIIT is 73.3 % ward 105 Gachibowli plus 26.6 %
+ * ward 106 Serilingampally. The 2026 reorganisation into three corporations and 300 wards has no published boundary
+ * file, so no body line names a 2026 corporation or a 2026 ward; the methods card says so in one sentence
+ * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east): the display
+ * name is a locality label, not a ward fact. Whether it should lead with Jubilee Hills is the founder's call (D5/D6).
+ *
+ * `swatch` is a neutral stand-in for the founder's visual review. There is no `since` and no `showcase`: those are set
+ * only in the release commit, which is also where `drawable` flips (scope/registry.ts).
+ */
+const HYDERABAD_WARDS: readonly WardRecord[] = [
+  { id: 'banjara-jubilee', name: 'Banjara-<em>Jubilee</em>', zone: 'Hillside Residential',
+    body: 'Hyderabad · 2016 GHMC ward 95 (Jubilee Hills)',
+    lat: 17.4300, lon: 78.4100, veg: HYDERABAD_VEG_PENDING, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#b08d57,#6fcad6 58%,#093a3e)' },
+  { id: 'hitec-madhapur', name: 'HITEC <em>Madhapur</em>', zone: 'IT Corridor',
+    body: 'Hyderabad · 2016 GHMC ward 104 (Kondapur)',
+    lat: 17.4435, lon: 78.3772, veg: HYDERABAD_VEG_PENDING, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#6fcad6,#b08d57 55%,#093a3e)' },
+  { id: 'gachibowli-iiit', name: 'Gachibowli <em>IIIT</em>', zone: 'Campus · IT Fringe',
+    body: 'Hyderabad · 2016 GHMC wards 105–106 (Gachibowli, Serilingampally)',
+    lat: 17.4480, lon: 78.3420, veg: HYDERABAD_VEG_PENDING, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#9fb98a,#6fcad6 58%,#093a3e)' },
+];
+
+/**
  * A city's cell size is DERIVED from its wards, never typed in beside them.
  *
  * Typing it in is how the two drift: 384 cells over a 1400 m ward yields arrays
@@ -187,6 +226,9 @@ export const CITIES: Record<string, CityRecord> = {
   amsterdam: { id: 'amsterdam', name: 'Amsterdam', country: 'Netherlands',
     cellMeters: declaredCellMeters(AMSTERDAM_WARDS), wards: AMSTERDAM_WARDS,
     since: '2026-11-07', showcase: 'canal-ring' },
+  /* No `since` and no `showcase`: the NEW CITY card announces a city from `since`, and Hyderabad is not drawable yet. */
+  hyderabad: { id: 'hyderabad', name: 'Hyderabad', country: 'India',
+    cellMeters: declaredCellMeters(HYDERABAD_WARDS), wards: HYDERABAD_WARDS },
 };
 
 export const CITY_OF: Record<string, string> = Object.fromEntries(

@@ -433,7 +433,7 @@ export function loadingPaneHtml(place: string): string {
 }
 
 /** The one sentence for a city with no Air card; HeatMapStage.astro's first paint prints the same words. */
-export const UNCOVERED_NOTE = 'Air quality covers Kolkata and Bengaluru; this city is not yet covered.';
+export const UNCOVERED_NOTE = 'Air quality covers Kolkata, Bengaluru and Hyderabad; this city is not yet covered.';
 /** A city with no Air card yet. Painted by script too, since the console switches areas in place. */
 export function uncoveredPaneHtml(place: string): string {
   return paneHead(place) + `<p class="pane-note">${UNCOVERED_NOTE}</p>`;

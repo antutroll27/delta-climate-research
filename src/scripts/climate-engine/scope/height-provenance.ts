@@ -1,0 +1,105 @@
+/**
+ * Per-building height provenance, and the building card's wording for it (plan section 2.1, "Browser contract").
+ *
+ * A city's `{area}.json` may carry two optional parallel arrays beside the rows `b`, and a key list:
+ *   heightTiers  ordered `HSource` names, the index space of `hs`
+ *   hs           per building, an index into `heightTiers`
+ *   hb           per building, `[lo, hi]` metres (the 80 % band) or null
+ * ABSENT MEANS TODAY'S BEHAVIOUR, byte for byte: `parseHeightProvenance` returns null and the card prints what it always printed,
+ * so Kolkata, Bengaluru and Amsterdam do not move. PRESENT-BUT-MALFORMED THROWS: a guard that parses more loosely than the
+ * contract it guards is worse than none, so a short `hs` array is a build-time failure and never a card that quietly says nothing.
+ *
+ * THE FIVE SOURCES are the rungs of the heights ladder, first applicable wins:
+ *   published         a filed or published height with a cited source
+ *   floors            a sourced floor count times a storey height for the use (3.3 residential, ~4.0 office, ~4.5 hospital or hotel)
+ *   ob25d             Open Buildings 2.5D MEDIAN over the footprint, under 40 m, with an 80 % band
+ *   ob25d-unverified  the same median at 40 m and above: above the range the laser check covered, and the dataset tops out near 98 m
+ *   fill              no positive pixel: 2.5 m, the existing fill convention, carried openly
+ * The wording says only what each rung is. It never gives a per-building precision (HEIGHTS-STATEMENT forbidden claim 4) and
+ * never says "checked" of a single building.
+ */
+
+export const H_SOURCES = ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'] as const;
+export type HSource = (typeof H_SOURCES)[number];
+
+export interface SourceWording {
+  /** the first words of the small line under the height */
+  readonly label: string;
+  /** the rest of it: what the number is, in one clause */
+  readonly detail: string;
+}
+
+export const SOURCE_WORDING: Readonly<Record<HSource, SourceWording>> = Object.freeze({
+  published: { label: 'Published height', detail: 'a filed or published figure, not laser-checked' },
+  floors: { label: 'From floor count', detail: 'floors times a storey height for its use, not laser-checked' },
+  'ob25d': { label: 'Satellite estimate', detail: 'Open Buildings 2.5D, median over the footprint' },
+  'ob25d-unverified': { label: 'Unverified height', detail: 'from satellite data above the range we checked (about 40 m); it cannot show heights above about 98 m' },
+  fill: { label: 'No height data', detail: '2.5 m fill value, not a measurement' },
+});
+
+export type HeightBand = readonly [number, number];
+
+export interface HeightProvenance {
+  readonly tiers: readonly HSource[];
+  readonly hs: readonly number[];
+  readonly hb: readonly (HeightBand | null)[];
+}
+
+const isSource = (x: unknown): x is HSource => typeof x === 'string' && (H_SOURCES as readonly string[]).includes(x);
+
+/**
+ * Read the optional provenance off a parsed area file. `count` is the number of building rows; every array must have exactly
+ * that length. Returns null when the file carries no `hs` (every city but Hyderabad); throws RangeError when it carries one that
+ * does not satisfy the contract.
+ */
+export function parseHeightProvenance(d: Readonly<Record<string, unknown>>, count: number): HeightProvenance | null {
+  if (d['hs'] === undefined) return null;
+  const { heightTiers, hs, hb } = d;
+  if (!Array.isArray(heightTiers) || heightTiers.length === 0 || !heightTiers.every(isSource)) {
+    throw new RangeError(`height provenance: heightTiers must be a non-empty list of ${H_SOURCES.join(' | ')}`);
+  }
+  if (new Set(heightTiers).size !== heightTiers.length) throw new RangeError('height provenance: heightTiers repeats a key');
+  if (!Array.isArray(hs) || hs.length !== count) {
+    throw new RangeError(`height provenance: hs has ${Array.isArray(hs) ? hs.length : 'no'} entries for ${count} buildings`);
+  }
+  if (!hs.every((i) => Number.isInteger(i) && i >= 0 && i < heightTiers.length)) {
+    throw new RangeError('height provenance: an hs entry is not an index into heightTiers');
+  }
+  if (!Array.isArray(hb) || hb.length !== count) {
+    throw new RangeError(`height provenance: hb has ${Array.isArray(hb) ? hb.length : 'no'} entries for ${count} buildings`);
+  }
+  const band = (x: unknown): x is HeightBand =>
+    Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0) && x[0] <= x[1];
+  if (!hb.every((x) => x === null || band(x))) throw new RangeError('height provenance: an hb entry is neither null nor [lo, hi] with 0 <= lo <= hi');
+  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[] };
+}
+
+/** The source of building `idx`. */
+export function sourceOf(p: HeightProvenance, idx: number): HSource | null {
+  const i = p.hs[idx];
+  return i === undefined ? null : p.tiers[i] ?? null;
+}
+
+const metres = (v: number): string => v.toFixed(1);
+
+/**
+ * The building card's Height cell for a building, as innerHTML: the number, then one small line. A band appears only on a
+ * satellite estimate that has one ("likely 9–27 m (80 % range, checked for buildings under 40 m)"). Null for an index the arrays do not cover.
+ */
+export function heightCardHtml(p: HeightProvenance, idx: number, h: number): string | null {
+  const src = sourceOf(p, idx);
+  if (src === null) return null;
+  const w = SOURCE_WORDING[src];
+  const b = p.hb[idx] ?? null;
+  const band = src === 'ob25d' && b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m (80 % range, checked for buildings under 40 m)` : '';
+  return `${metres(h)} m<small>${w.label} · ${w.detail}${band}</small>`;
+}
+
+/**
+ * Whether the card's "Floors" row is shown for building `idx`. A file with no provenance (every city but Hyderabad) shows it, as it
+ * always has. A file with provenance shows it only for the `floors` rung: there the number is a sourced floor count, while for a
+ * published tower or a satellite estimate `round(h / 3.2)` would print a count nobody counted.
+ */
+export function showFloorsRow(p: HeightProvenance | null, idx: number): boolean {
+  return p === null || sourceOf(p, idx) === 'floors';
+}

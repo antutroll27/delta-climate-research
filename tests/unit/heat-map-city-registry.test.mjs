@@ -75,6 +75,7 @@ test('a fourth ward would be a data change: the registry is the only ward list',
   // seven wards across three cities, and since Task A12 all seven are renderable
   // (Amsterdam's canal ring was registered and nameable first, drawable second).
   // PLUS the 31 streamed Amsterdam areas (city-streaming P2c): ward-table rows, none drawable or listed.
-  assert.equal(allWards().length, 7 + 31);
-  assert.equal(RENDERABLE_WARDS.length, 7 + 31);
+  // PLUS Hyderabad's three (P3a): registered and nameable, not drawable until the release commit.
+  assert.equal(allWards().length, 7 + 31 + 3);
+  assert.equal(RENDERABLE_WARDS.length, 7 + 31 + 3);
 });

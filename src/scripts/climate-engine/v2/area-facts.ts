@@ -38,7 +38,12 @@ export function areaFacts(id: string): AreaFacts | null {
  * boundary polygon in the repo and no new source is taken for one, so a square would be a grey box that says nothing a reader can use;
  * a city with no row prints none. A measured boundary (`kind: 'polygon'`) is always drawn, in every city.
  */
-export const STUDY_SQUARE_STAMP: Readonly<Record<string, boolean>> = byCity<boolean>({ kolkata: true, bengaluru: true }, false);
+export const STUDY_SQUARE_STAMP: Readonly<Record<string, boolean>> = byCity<boolean>({
+  kolkata: true, bengaluru: true,
+  /* Hyderabad's three areas are 2.8 km study squares like the Canal Ring: its 2016 wards cut across them (none IS the area), so there is no
+     boundary to stamp and a square is a grey box. Explicit, though the fallback says the same, so the choice is on the page. */
+  hyderabad: false,
+}, false);
 
 export function showsAreaStamp(key: AreaKey, facts: AreaFacts): boolean {
   return facts.kind === 'polygon' || STUDY_SQUARE_STAMP[splitKey(key).city] === true;

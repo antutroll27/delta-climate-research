@@ -28,8 +28,9 @@ test('every registered area produces a key', () => {
      other 31 are registered non-drawable by the city-streaming sheet table). Bengaluru is
      registered but does not ship the catalogue's artefacts — see `drawable` in
      registry.ts. Registration is what makes an area NAMEABLE; shipsData is what
-     makes it published. tests/unit/amsterdam-sheets.test.mjs pins the 32. */
-  assert.equal(AREA_KEYS.length, 41);
+     makes it published. tests/unit/amsterdam-sheets.test.mjs pins the 32. Hyderabad's three (P3a) are
+     registered non-drawable until its release commit: 41 + 3. */
+  assert.equal(AREA_KEYS.length, 44);
 });
 
 test('isAreaKey rejects anything not registered', () => {
@@ -297,9 +298,9 @@ test('an area outside the ward table carries its own name and says what it is', 
 test('every registered key resolves', () => {
   // The module resolves all FORTY-ONE eagerly at load, so this is really a check that
   // nothing in the walk is unreachable -- and that the count has not silently
-  // shrunk, which would make the loop pass while covering less. Forty-one since the
-  // sheet table: three Kolkata, three Bengaluru, three Dubai, 32 Amsterdam sheets.
-  assert.equal(AREA_KEYS.length, 41);
+  // shrunk, which would make the loop pass while covering less. Forty-four since Hyderabad:
+  // three Kolkata, three Bengaluru, three Hyderabad, three Dubai, 32 Amsterdam sheets.
+  assert.equal(AREA_KEYS.length, 44);
   for (const key of AREA_KEYS) assert.equal(resolve(key).key, key);
 });
 
@@ -910,7 +911,7 @@ test('every button the page can draw is one the physics can answer', () => {
      the COUNTRY, so a second Indian city inherits Dhara 2025 rather than needing
      its own; a country that has adopted no pathway still offers no buttons, which
      the next test pins. */
-  assert.equal(checked, 18, 'expected 6 Indian areas x 3 scenarios, and none for Dubai');
+  assert.equal(checked, 27, 'expected 9 Indian areas (Kolkata, Bengaluru and Hyderabad, three each) x 3 scenarios, and none for Dubai');
 });
 
 test('a country that has adopted no pathway offers no buttons and cites no paper', () => {

@@ -33,10 +33,12 @@ import hashlib
 import json
 import math
 import os
+import re
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, NamedTuple, cast, get_args
+from urllib.parse import urlparse
 
 import duckdb
 import numpy as np
@@ -186,13 +188,35 @@ def _forbidden(name: str) -> bool:
     return any(f.lower() in name.lower() for f in OB_FORBIDDEN_NAMES)
 
 
-def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = SHA256) -> dict[str, Anchor]:
+# Founder licence decision E5 (6 Dec 2026): CTBUH may corroborate, never be the sole source of a shipped value.
+CTBUH_HOSTS: Final = ("skyscrapercenter.com", "ctbuh.org")
+
+
+def _is_ctbuh(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == h or host.endswith("." + h) for h in CTBUH_HOSTS)
+
+
+def primary_url(cell: str) -> str | None:
+    """The source cell with its CTBUH urls removed, or None when CTBUH was the only source. A cell with no CTBUH url is returned as it is
+    (an empty cell too: that is a missing source, which this rule does not judge); urls are separated by `;` or whitespace."""
+    cell = cell.strip()
+    urls = [u for u in re.split(r"[;\s]+", cell) if u]
+    if not any(_is_ctbuh(u) for u in urls):
+        return cell
+    kept = [u for u in urls if not _is_ctbuh(u)]
+    return "; ".join(kept) if kept else None
+
+
+def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = SHA256, refused: list[str] | None = None) -> dict[str, Anchor]:
     """overture id -> its best published / floors height. Landmark rows win a tie with a towers row; a published height beats a floors one.
 
     Kept: landmark rows with basis `published (high|medium` / `floors estimate (high|medium`, not under construction or proposed;
     towers-audited rows of group "A published", used in the audited stats, footprint match ok, confidence high or medium, status exactly
     "completed", with no audit flag (the Lodha 153 m rows carry one: their cited page lacks the figure). Dropped: filed / EC values, the
-    HEIGHTS-STATEMENT claim 8 names, rows with no Overture id or no positive height."""
+    HEIGHTS-STATEMENT claim 8 names, rows with no Overture id or no positive height, and rows whose only source is CTBUH (skyscrapercenter.com,
+    ctbuh.org; licence decision E5): they fall to the next rung, and `refused` (when given) collects "table:overture id" for each. A row with
+    a primary url beside a CTBUH one is kept and cites the primary url only."""
     found: list[tuple[int, int, str, Anchor]] = []
     with open(verify(landmarks_csv, pinned), encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
@@ -207,7 +231,12 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
             h = _num(row["best_height_m"])
             if not oid or h is None or row["build_status"] in UNFINISHED or _forbidden(row["name"]):
                 continue
-            found.append((HEIGHT_TIERS.index(rung), 0, oid, Anchor(rung, Metres(h), {"id": f"landmark-heights-v2:{oid}", "url": row["source_url"].strip()})))
+            url = primary_url(row["source_url"])
+            if url is None:
+                if refused is not None:
+                    refused.append(f"landmark-heights-v2:{oid}")
+                continue
+            found.append((HEIGHT_TIERS.index(rung), 0, oid, Anchor(rung, Metres(h), {"id": f"landmark-heights-v2:{oid}", "url": url})))
     with open(verify(towers_csv, pinned), encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
             oid = row["overture_id"].strip()
@@ -216,7 +245,12 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
                     or row["confidence_audited"] not in ("high", "medium") or row["status"] != "completed" or row["audit_flag"].strip()
                     or not oid or h is None or _forbidden(row["name"])):
                 continue
-            found.append((0, 1, oid, Anchor("published", Metres(h), {"id": f"towers-audited:{oid}", "url": row["source_url"].strip()})))
+            url = primary_url(row["source_url"])
+            if url is None:
+                if refused is not None:
+                    refused.append(f"towers-audited:{oid}")
+                continue
+            found.append((0, 1, oid, Anchor("published", Metres(h), {"id": f"towers-audited:{oid}", "url": url})))
     out: dict[str, Anchor] = {}
     for _, _, oid, a in sorted(found, key=lambda t: (t[0], t[1])):
         out.setdefault(oid, a)
@@ -605,20 +639,27 @@ def self_test() -> None:
         lm_rows = ["A,50,published (high),built,id-a,http://a", "B,60,filed (EC) (high),built,id-b,http://b",
                    "C,70,published (medium),under construction,id-c,http://c", "D,24,floors estimate (medium; 4 m/storey),unknown,id-d,http://d",
                    "E,30,floors estimate (low; 4 m/storey),built,id-e,http://e", "Qualcomm Commerzone (KRC),100,published (medium),built,id-f,http://f",
-                   "F,40,floors estimate (high; 4 m/storey),built,id-g,http://g", "G,45,published (medium),proposed,id-h,http://h"]
+                   "F,40,floors estimate (high; 4 m/storey),built,id-g,http://g", "G,45,published (medium),proposed,id-h,http://h",
+                   "H,65,published (high),built,id-c1,https://www.skyscrapercenter.com/building/h/1", "I,66,floors estimate (high; 4 m/storey),built,id-c2,https://ctbuh.org/x",
+                   "J,67,published (high),built,id-c3,https://www.skyscrapercenter.com/building/j/2; http://primary-j"]
         tw_head = ("name,height_m_published,status,source_url,footprint_match,overture_id,used_in_stats_audited,confidence_audited,"
                    "audit_flag,stats_group_audited")
         tw_rows = ["T1,101.05,completed,http://t1,ok,id-t1,yes,medium,,A published", "T2,153,completed,http://t2,ok,id-t2,yes,high,cited page lacks 153 m,A published",
                    "T3,90,under construction,http://t3,ok,id-t3,yes,high,,A published", "T4,80,completed,http://t4,ok,id-t4,yes,low,,A published",
-                   "T5,70,completed,http://t5,ok,id-g,yes,high,,A published", "T6,60,completed,http://t6,ok,id-t6,yes,high,,B floors-only"]
+                   "T5,70,completed,http://t5,ok,id-g,yes,high,,A published", "T6,60,completed,http://t6,ok,id-t6,yes,high,,B floors-only",
+                   "T7,65.5,completed,https://www.skyscrapercenter.com/building/t7/3,ok,id-c4,yes,high,,A published"]
         lmp, twp = os.path.join(td, "lm.csv"), os.path.join(td, "tw.csv")
         with open(lmp, "w", encoding="utf-8") as out:
             out.write("\n".join([lm_head, *lm_rows]) + "\n")
         with open(twp, "w", encoding="utf-8") as out:
             out.write("\n".join([tw_head, *tw_rows]) + "\n")
         pins = {"lm.csv": hashlib.sha256(open(lmp, "rb").read()).hexdigest(), "tw.csv": hashlib.sha256(open(twp, "rb").read()).hexdigest()}
-        got = read_anchors(lmp, twp, pins)
-        assert sorted(got) == ["id-a", "id-d", "id-g", "id-t1"], sorted(got)
+        dropped: list[str] = []
+        got = read_anchors(lmp, twp, pins, dropped)
+        assert sorted(got) == ["id-a", "id-c3", "id-d", "id-g", "id-t1"], sorted(got)
+        # E5: CTBUH-only rows (either table, either rung) fall through; a primary url beside a CTBUH one is kept and cited alone
+        assert sorted(dropped) == ["landmark-heights-v2:id-c1", "landmark-heights-v2:id-c2", "towers-audited:id-c4"], dropped
+        assert got["id-c3"].ref["url"] == "http://primary-j" and primary_url("") == "" and primary_url("https://skyscrapercenter.com/city/x") is None
         assert got["id-g"].rung == "published" and got["id-g"].height_m == 70.0 and got["id-g"].ref["id"] == "towers-audited:id-g", "published beats floors"
         assert got["id-d"].rung == "floors" and got["id-a"].ref == {"id": "landmark-heights-v2:id-a", "url": "http://a"}
 
