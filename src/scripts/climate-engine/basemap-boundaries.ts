@@ -122,10 +122,38 @@ const COUNTRY_PROBES: readonly Props[] = (() => {
 
 interface LayerLike { readonly id: string; readonly type?: string; readonly 'source-layer'?: string; readonly filter?: unknown; readonly layout?: unknown }
 
-/** `country` when the layer's filter can match an admin_level-2 feature of the `boundary` source-layer. */
+/**
+ * MapLibre's own test for expression syntax (style-spec `isExpressionFilter`), restated so the main chunk does not pull in
+ * the style-spec. A legacy filter such as `["==", "admin_level", 2]` is NOT an expression: `ev` would read its property
+ * name as a string literal, and wrapping it in an expression `all` makes the whole style invalid (a blank map). So a
+ * legacy filter is never read and never extended: the policy hides its layer instead (fail closed).
+ */
+export function isExpressionFilter(f: unknown): boolean {
+  if (f === true || f === false) return true;
+  if (!Array.isArray(f) || f.length === 0) return false;
+  switch (f[0]) {
+    case 'has': return f.length >= 2 && f[1] !== '$id' && f[1] !== '$type';
+    case 'in': return f.length >= 3 && (typeof f[1] !== 'string' || Array.isArray(f[2]));
+    case '!in': case '!has': case 'none': return false;
+    case '==': case '!=': case '>': case '>=': case '<': case '<=': return f.length !== 3 || Array.isArray(f[1]) || Array.isArray(f[2]);
+    case 'any': case 'all': return f.slice(1).every((c) => typeof c === 'boolean' || isExpressionFilter(c));
+    default: return true;
+  }
+}
+
+/** A source-layer that holds administrative boundaries under any schema we may be served (OpenMapTiles `boundary`,
+ *  Shortbread `boundaries`, others' `admin`/`admin_lines`). Matching by pattern, not by the one name, fails closed. */
+const BOUNDARY_SOURCE_LAYER = /bound|admin/i;
+
+/**
+ * `country` when the layer can draw an admin_level-2 feature: its filter can match one, it has no filter, its filter is
+ * legacy syntax, or it reads `boundary`-like data this module does not know. Fail closed: `country` means hidden.
+ */
 export function boundaryRole(layer: LayerLike): BoundaryRole {
-  if (layer['source-layer'] !== 'boundary') return 'not-boundary';
-  if (layer.filter === undefined) return 'country';
+  const sl = layer['source-layer'];
+  const isBoundary = (typeof sl === 'string' && BOUNDARY_SOURCE_LAYER.test(sl)) || JSON.stringify(layer.filter ?? null).includes('admin_level');
+  if (!isBoundary) return 'not-boundary';
+  if (sl !== 'boundary' || layer.filter === undefined || !isExpressionFilter(layer.filter)) return 'country';
   return COUNTRY_PROBES.some((p) => ev(layer.filter, p) !== false) ? 'country' : 'subnational';
 }
 
@@ -155,7 +183,8 @@ const SOVEREIGN_PROBES: readonly Props[] = ['country', 'state', 'province'].map(
 /** A `place` label layer whose filter can match a country, state or province point (unreadable counts as can). */
 export function isPlaceLabelLayer(layer: LayerLike): boolean {
   if (layer.type !== 'symbol' || layer['source-layer'] !== 'place') return false;
-  return layer.filter === undefined || SOVEREIGN_PROBES.some((p) => ev(layer.filter, p, true) !== false);
+  if (layer.filter === undefined || !isExpressionFilter(layer.filter)) return true;   // legacy: unreadable, so it can
+  return SOVEREIGN_PROBES.some((p) => ev(layer.filter, p, true) !== false);
 }
 
 /** The filter a place-label layer must carry. Idempotent, like `subnationalFilter`. */
@@ -168,19 +197,22 @@ export function placeLabelFilter(filter: unknown): unknown[] {
  * The style with every country-line layer hidden and every sub-national layer scrubbed. Applied to the vendored
  * styles at build time (scripts/build-map-style.mjs) and to every `setStyle` through `transformStyle`.
  */
+const hidden = (layer: LayerSpecification): LayerSpecification =>
+  ({ ...layer, layout: { ...((layer as { layout?: object }).layout ?? {}), visibility: 'none' } }) as LayerSpecification;
+
 export function scrubBoundaries(style: StyleSpecification): StyleSpecification {
   return {
     ...style,
     layers: style.layers.map((layer) => {
       const role = boundaryRole(layer as LayerLike);
-      if (role === 'country') {
-        return { ...layer, layout: { ...((layer as { layout?: object }).layout ?? {}), visibility: 'none' } } as LayerSpecification;
-      }
+      if (role === 'country') return hidden(layer);
       if (role === 'subnational') {
         return { ...layer, filter: subnationalFilter((layer as { filter?: unknown }).filter) } as LayerSpecification;
       }
       if (isPlaceLabelLayer(layer as LayerLike)) {
-        return { ...layer, filter: placeLabelFilter((layer as { filter?: unknown }).filter) } as LayerSpecification;
+        const filter = (layer as { filter?: unknown }).filter;
+        if (filter !== undefined && !isExpressionFilter(filter)) return hidden(layer);
+        return { ...layer, filter: placeLabelFilter(filter) } as LayerSpecification;
       }
       return layer;
     }),
@@ -208,8 +240,13 @@ export function applyBoundaryPolicy(map: MlMap): void {
       const next = subnationalFilter((layer as { filter?: unknown }).filter);
       if (next !== (layer as { filter?: unknown }).filter) map.setFilter(layer.id, next as never);
     } else if (isPlaceLabelLayer(layer as LayerLike)) {
-      const next = placeLabelFilter((layer as { filter?: unknown }).filter);
-      if (next !== (layer as { filter?: unknown }).filter) map.setFilter(layer.id, next as never);
+      const filter = (layer as { filter?: unknown }).filter;
+      if (filter !== undefined && !isExpressionFilter(filter)) {
+        if (map.getLayoutProperty(layer.id, 'visibility') !== 'none') map.setLayoutProperty(layer.id, 'visibility', 'none');
+        continue;
+      }
+      const next = placeLabelFilter(filter);
+      if (next !== filter) map.setFilter(layer.id, next as never);
     }
   }
 }

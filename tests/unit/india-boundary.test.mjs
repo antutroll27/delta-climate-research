@@ -93,6 +93,30 @@ test('layers are found by what they draw, not by id (a renamed upstream layer is
   assert.deepEqual(vis, { 'xx-borders-1': 'none', 'yy-no-filter': 'none', 'zz-range': 'none', 'zz-unreadable': 'none', states: 'visible', roads: 'visible' });
 });
 
+test('fail closed: legacy-syntax filters and unknown boundary source-layers are hidden, never read or extended', () => {
+  const positron = read('data/basemap/openfreemap-positron.json');
+  /* Upstream going back to legacy syntax: boundary_3 as ["all", [">=", "admin_level", 3], ...] would read as "no admin 2"
+     and, wrapped in an expression `all`, make the whole style invalid (a blank studio map). */
+  const legacy = structuredClone(positron);
+  legacy.layers = legacy.layers.map((l) => l.id === 'boundary_3' ? { ...l, filter: ['all', ['>=', 'admin_level', 3], ['<=', 'admin_level', 6], ['!=', 'maritime', 1]] }
+    : l.id === 'boundary_2' ? { ...l, filter: ['all', ['==', 'admin_level', 2], ['!=', 'maritime', 1]] }
+    : l.id === 'label_state' ? { ...l, filter: ['==', 'class', 'state'] } : l);
+  const out = scrubBoundaries(legacy);
+  assert.deepEqual(validateStyleMin(out).map((e) => e.message), [], 'still a valid style (not blanked)');
+  const vis = (id) => out.layers.find((l) => l.id === id).layout?.visibility;
+  for (const id of ['boundary_2', 'boundary_3', 'label_state']) assert.equal(vis(id), 'none', `${id} (legacy filter) hidden`);
+  assert.deepEqual(visibleCountryLineLayers(out), []);
+  /* A renamed source-layer (Shortbread calls it `boundaries`) or a filter on admin_level in another source-layer. */
+  const renamed = { version: 8, sources: { s: { type: 'vector', url: 'x' } }, layers: [
+    { id: 'sb', type: 'line', source: 's', 'source-layer': 'boundaries', filter: ['==', ['get', 'admin_level'], 4] },
+    { id: 'adm', type: 'line', source: 's', 'source-layer': 'admin_lines' },
+    { id: 'odd', type: 'line', source: 's', 'source-layer': 'lines', filter: ['==', ['get', 'admin_level'], 2] },
+    { id: 'road', type: 'line', source: 's', 'source-layer': 'transportation' },
+  ] };
+  const r = Object.fromEntries(scrubBoundaries(renamed).layers.map((l) => [l.id, l.layout?.visibility ?? 'visible']));
+  assert.deepEqual(r, { sb: 'none', adm: 'none', odd: 'none', road: 'visible' });
+});
+
 test('sub-national lines: kept, but never disputed/claimed or inside the Himalayan windows; the scrub is idempotent', () => {
   const state = { id: 'boundary_state', type: 'line', source: 's', 'source-layer': 'boundary', filter: ['==', ['get', 'admin_level'], 4] };
   const once = subnationalFilter(state.filter);
