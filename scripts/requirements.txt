@@ -50,3 +50,6 @@ pyld==3.2.0
 # everything else, finds stac-valid absent, prints "SKIPPED (not passed)" and
 # exits 0 — so the gate would have read as green while never once running.
 stac_valid==4.5.2
+# Natural Earth India-POV boundary layer (scripts/build-india-pov-boundaries.py) reads the zip's
+# shapefile. It ships no type information, so stubs/shapefile/ covers the few calls made.
+pyshp==3.1.5
