@@ -1,0 +1,108 @@
+{
+ "city": "hyderabad",
+ "measuredAt": "2026-12-06",
+ "inputs": {
+  "banjara-jubilee-canopy.json": "805cafc06be83892daf3c0a4538813268ce58306bf5c2582adcc4d8d8616cb98",
+  "hitec-madhapur-canopy.json": "61dad97c010000e8e36d65f7841c6482305eae89d2d784f50ca8e96a88eb71d4",
+  "gachibowli-iiit-canopy.json": "3cb4590dd2eee75eb2709c953d97fa0ec179cfca78d882e900602cefff1147b4",
+  "icesat2-roofs.json": "74ea8e0c983b8c87d266c8b06dda87ff1b803f2c459e02a27fe1730fcb2e3b21"
+ },
+ "guards": [
+  {
+   "id": "G5b",
+   "name": "footprints vs Open Buildings presence",
+   "evidence": "-",
+   "statistic": "-",
+   "rule": "-",
+   "status": "pending",
+   "north": null,
+   "mirrored": null,
+   "detail": {
+    "note": "pending P2b: no buildings layer yet (the guard is implemented and proven on a synthetic world in --self-test)"
+   }
+  },
+  {
+   "id": "G7",
+   "name": "canopy against the CHM",
+   "evidence": "Meta/WRI canopy height model v2, windowed by its own EPSG:3857 geotransform",
+   "statistic": "mean CHM height under the tree positions, m",
+   "rule": "north-up >= 4 m; the N-S flip, E-W flip and transpose <= 1/1.5 of it; every 100 m shift <= 1/1.1",
+   "status": "pass",
+   "north": 6.583644294949282,
+   "mirrored": 1.173944536423841,
+   "detail": {
+    "perSquare": {
+     "banjara-jubilee": {
+      "trees": 29446,
+      "meanChmAtTreesM": 8.3,
+      "controlsM": {
+       "ns-flip": 3.58,
+       "ew-flip": 3.68,
+       "transpose": 3.76,
+       "offset-100m-E": 4.3,
+       "offset-100m-N": 4.09,
+       "offset-100m-W": 4.21,
+       "offset-100m-S": 4.02
+      },
+      "passes": true
+     },
+     "hitec-madhapur": {
+      "trees": 9664,
+      "meanChmAtTreesM": 8.09,
+      "controlsM": {
+       "ns-flip": 1.17,
+       "ew-flip": 2.04,
+       "transpose": 1.31,
+       "offset-100m-E": 2.32,
+       "offset-100m-N": 2.39,
+       "offset-100m-W": 2.51,
+       "offset-100m-S": 2.49
+      },
+      "passes": true
+     },
+     "gachibowli-iiit": {
+      "trees": 19027,
+      "meanChmAtTreesM": 6.58,
+      "controlsM": {
+       "ns-flip": 1.65,
+       "ew-flip": 2.14,
+       "transpose": 2.84,
+       "offset-100m-E": 3.52,
+       "offset-100m-N": 3.45,
+       "offset-100m-W": 3.58,
+       "offset-100m-S": 3.37
+      },
+      "passes": true
+     }
+    },
+    "mutations": {
+     "ns-flip": {
+      "claimed": true,
+      "status": "fail",
+      "value": 1.173944536423841
+     },
+     "ew-flip": {
+      "claimed": true,
+      "status": "fail",
+      "value": 2.037355132450331
+     },
+     "transpose": {
+      "claimed": true,
+      "status": "fail",
+      "value": 1.3096026490066226
+     },
+     "offset-100m-E": {
+      "claimed": true,
+      "status": "fail",
+      "value": 2.3247102649006623
+     },
+     "offset-100m-N": {
+      "claimed": true,
+      "status": "fail",
+      "value": 2.3879346026490067
+     }
+    }
+   }
+  }
+ ]
+}

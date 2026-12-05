@@ -1,0 +1,76 @@
+{
+ "source": "Wikidata P625 (coordinate location), CC0",
+ "retrieved": "2026-12-06",
+ "landmarks": [
+  {
+   "area": "banjara-jubilee",
+   "name": "Peddamma temple",
+   "qid": "Q7159040",
+   "lat": 17.430646,
+   "lon": 78.40499,
+   "minAreaM2": 1000.0,
+   "url": "https://www.wikidata.org/wiki/Q7159040",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "banjara-jubilee",
+   "name": "State Art Gallery",
+   "qid": "Q125768244",
+   "lat": 17.43659,
+   "lon": 78.39769,
+   "minAreaM2": 1000.0,
+   "url": "https://www.wikidata.org/wiki/Q125768244",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "banjara-jubilee",
+   "name": "Jubilee Hills Check Post metro station",
+   "qid": "Q64038090",
+   "lat": 17.42819,
+   "lon": 78.41371,
+   "minAreaM2": 2000.0,
+   "url": "https://www.wikidata.org/wiki/Q64038090",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "hitec-madhapur",
+   "name": "Avasa Hotel",
+   "qid": "Q111401971",
+   "lat": 17.44982,
+   "lon": 78.38215,
+   "minAreaM2": 4000.0,
+   "url": "https://www.wikidata.org/wiki/Q111401971",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "hitec-madhapur",
+   "name": "Raidurg metro station",
+   "qid": "Q58814837",
+   "lat": 17.44219,
+   "lon": 78.3772,
+   "minAreaM2": 1900.0,
+   "url": "https://www.wikidata.org/wiki/Q58814837",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "gachibowli-iiit",
+   "name": "IIIT Hyderabad",
+   "qid": "Q1666653",
+   "lat": 17.445612,
+   "lon": 78.349733,
+   "minAreaM2": 7000.0,
+   "url": "https://www.wikidata.org/wiki/Q1666653",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "gachibowli-iiit",
+   "name": "Gachibowli Indoor Stadium",
+   "qid": "Q5516201",
+   "lat": 17.448161,
+   "lon": 78.345172,
+   "minAreaM2": 4000.0,
+   "url": "https://www.wikidata.org/wiki/Q5516201",
+   "retrieved": "2026-12-06"
+  }
+ ]
+}
