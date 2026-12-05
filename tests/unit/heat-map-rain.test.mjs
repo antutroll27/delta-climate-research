@@ -203,7 +203,7 @@ test('the 13:00 scenario runs the CALIBRATED cloud formula even when "now" is a 
   close(now.sun, sunAt(Date.parse('2026-10-07T06:00:00Z')).sunNow * M.stationCloudTransmission(0.75, 'cumuliform'), 1e-12, 'now');
 });
 
-test('outside validation: wet, or station cloud that is not the calibrated physics', () => {
+test('outside the checked range: wet, or station cloud that is not the calibrated physics', () => {
   assert.equal(M.outsideValidation(null, true), null);
   assert.equal(M.outsideValidation({ tAir: 30, rh: 60, wind: 2, cloud: 40, feels: 33 }, true), null, 'met.no: calibrated');
   assert.equal(M.outsideValidation(STATION_BKN_CB, true), 'station-cloud');

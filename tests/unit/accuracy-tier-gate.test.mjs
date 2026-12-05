@@ -293,7 +293,7 @@ test('Kolkata keeps its chip, tooltip and pattern words byte for byte', () => {
   const n = ACC.ACCURACY.night, p = ACC.ACCURACY.peak;
   assert.deepEqual(F.chip('night', false, ''), { html: `Night level calibrated · ward detail unvalidated · ${fig(`±${n.bandK.toFixed(1)} °C`)} · ${fig(`n=${n.n}`)}`, confidence: 'quantitative' });
   assert.deepEqual(F.chip('peak', false, ''), { html: `Indicative only · ${fig(`±${p.bandK.toFixed(1)} °C`)} · ${fig(`n=${p.n}`)} · ${ACC.PEAK_CHIP_BASIS}`, confidence: 'indicative' });
-  assert.deepEqual(F.chip('night', true, ' · dry-season warm'), { html: `Outside validation · ${fig(`~±${ACC.TRANSITION_RMSE_K.toFixed(1)} °C`)} at this hour · dry-season warm`, confidence: 'indicative' });
+  assert.deepEqual(F.chip('night', true, ' · dry-season warm'), { html: `Outside checked range · ${fig(`~±${ACC.TRANSITION_RMSE_K.toFixed(1)} °C`)} at this hour · dry-season warm`, confidence: 'indicative' });
   assert.equal(F.chip('night', false, ' · s').html, `Night level calibrated · ward detail unvalidated · ${fig(`±${n.bandK.toFixed(1)} °C`)} · ${fig(`n=${n.n}`)} · s`);
   assert.equal(F.chip('peak', false, ' · s').html, `Indicative only · ${fig(`±${p.bandK.toFixed(1)} °C`)} · ${fig(`n=${p.n}`)} · ${ACC.PEAK_CHIP_BASIS} · s`);
   for (const ph of ['night', 'peak']) {

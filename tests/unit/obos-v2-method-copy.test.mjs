@@ -16,7 +16,7 @@ test('every figure in "How this was checked" is the accuracy.ts export', () => {
 });
 
 test('the dawn caveat quotes the chip the app prints, from the same constants', () => {
-  assert.equal(transitionChip(), `Outside validation · ~±${TRANSITION_RMSE_K.toFixed(1)} °C at this hour`);
+  assert.equal(transitionChip(), `Outside checked range · ~±${TRANSITION_RMSE_K.toFixed(1)} °C at this hour`);
   const dawn = caveatRows()[0];
   assert.equal(dawn.k, 'Dawn');
   assert.ok(dawn.v.includes(`${String(TRANSITION_HOURS[0]).padStart(2, '0')}:00`));
