@@ -379,6 +379,8 @@ class CityContextFile(TypedDict):
     water: list[CityWater]
     green: list[CityGreen]
     roads: list[CityRoad]
+    #: Set when the features were clipped from a local archive (`_src_overture.clip_archive`): theme -> sha256 of the archive file read.
+    archive: NotRequired[dict[str, str]]
 
 
 class CityTree(TypedDict):

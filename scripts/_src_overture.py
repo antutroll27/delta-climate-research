@@ -264,8 +264,8 @@ def tables_in_box(tables: dict[str, list[Any]], bounds: tuple[float, float, floa
     return out
 
 
-def build_context(area: Area, raw: str, tables: dict[str, list[Any]] | None = None,
-                  source: str = SOURCE) -> tuple[CityContextFile, ContextStats]:
+def build_context(area: Area, raw: str, tables: dict[str, list[Any]] | None = None, source: str = SOURCE,
+                  archive: Mapping[str, str] | None = None) -> tuple[CityContextFile, ContextStats]:
     """Clip the cached water, green land-use and roads to the area square, in the local frame.
 
     `tables` (rows already read and pre-filtered by `tables_in_box`) replaces the read of the parquet under `raw`."""
@@ -313,6 +313,8 @@ def build_context(area: Area, raw: str, tables: dict[str, list[Any]] | None = No
     doc = CityContextFile(
         city=area.city, area=area.id, sizeM=float(area.size_m), release=area.release(),
         source=source, water=water, green=green, roads=roads)
+    if archive is not None:
+        doc["archive"] = dict(archive)
     lines = [x for x in water if "line" in x]
     stats = ContextStats(
         water_polygons=sum(1 for x in water if "p" in x), water_lines=len(lines),

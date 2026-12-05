@@ -4,6 +4,7 @@
     taskpolicy -b python3 scripts/fetch-city.py --city amsterdam --layer terrain
     taskpolicy -b python3 scripts/fetch-city.py --city amsterdam --layer context
     taskpolicy -b python3 scripts/fetch-city.py --city amsterdam --layer canopy   # needs buildings + context first
+    taskpolicy -b python3 scripts/fetch-city.py --city hyderabad --layer terrain,context,canopy   # comma list; fixed order
     python3 scripts/fetch-city.py --self-test            # offline, runs in `npm run test:py`
 
 LAYERS IMPLEMENTED SO FAR: `buildings` (3D BAG, A5), `terrain` (AHN, A6) and `context` (Overture
@@ -11,6 +12,10 @@ water / green / roads, A7) and `canopy` (Meta/WRI CHM v2 trees, A8). The guards 
 scripts/check-city-frame.py (A9); a layer that does nothing is
 not offered. Raw downloads go to `_city.raw_dir(city)` (on OBOSLab, never committed);
 processed JSON goes to `data/cities/<city>/` and is committed.
+
+HYDERABAD (P2a): terrain is `_src_glo30` (the staged Copernicus GLO-30 surface model), context is clipped from the sha-verified LOCAL Overture
+archive (never S3: the release leaves the bucket in January 2027), canopy is the shared CHM reader with a two-tile mosaic for the one square
+that straddles a seam. `buildings` is P2b (`_src_obheights`) and refuses to run for Hyderabad until then.
 
 Kolkata and Bengaluru have their own frozen pipelines (`fetch-buildings.py`,
 `fetch-bangalore.py`) and are not touched by this script.
@@ -23,17 +28,22 @@ import itertools
 import json
 import os
 import sys
-from typing import cast
+from typing import Final, cast
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _city                                           # noqa: E402  (path set above)
 import _src_3dbag as bag                               # noqa: E402
 import _src_dem as dem                                 # noqa: E402
+import _src_glo30 as glo30                             # noqa: E402
 import _src_overture as ovt                            # noqa: E402
 import _src_canopy as canopy                           # noqa: E402
 from _city import Area, CityBuilding, CityBuildingsFile, CityTerrainFile   # noqa: E402
 
 TODAY = datetime.date.today().isoformat()
+
+#: Cities whose Overture context is clipped from a local archive in `<raw>/overture/` instead of scanned from S3.
+ARCHIVE_CITIES: Final = frozenset({"hyderabad"})
+LAYERS: Final = ("buildings", "terrain", "context", "canopy")
 
 
 def out_path(area: Area, layer: str) -> str:
@@ -131,10 +141,14 @@ def post_ahn4_patches(area: Area) -> tuple[dem.GroundPatch, ...]:
 
 
 def fetch_terrain(area: Area) -> None:
-    raw = os.path.join(_city.raw_dir(area.city), "ahn")
-    patches = post_ahn4_patches(area)
-    print(f"post-AHN4 buildings whose DTM is patched: {len(patches)} {[p.src_id[-8:] for p in patches]}")
-    doc, report = dem.build_terrain(area, raw, TODAY, patches)
+    doc: CityTerrainFile
+    if area.city == "hyderabad":
+        doc, report = glo30.build_terrain(area, os.path.join(_city.raw_dir(area.city), "glo30"), TODAY)
+    else:
+        raw = os.path.join(_city.raw_dir(area.city), "ahn")
+        patches = post_ahn4_patches(area)
+        print(f"post-AHN4 buildings whose DTM is patched: {len(patches)} {[p.src_id[-8:] for p in patches]}")
+        doc, report = dem.build_terrain(area, raw, TODAY, patches)
     write_json(out_path(area, "terrain"), doc)
     print(f"\nwrote {out_path(area, 'terrain')}")
     for line in report:
@@ -145,17 +159,27 @@ def fetch_terrain(area: Area) -> None:
 
 def fetch_context(area: Area) -> None:
     raw = os.path.join(_city.raw_dir(area.city), "overture")
-    ovt.download_context(area, raw)
-    doc, st = ovt.build_context(area, raw)
+    if area.city in ARCHIVE_CITIES:
+        clips = ovt.clip_archive(area, raw, os.path.join(raw, area.id))
+        for c in clips:
+            print(f"  {c.name:<8} clipped {c.rows:,} features from the archive"
+                  + (f" (sha256 {c.source_sha256[:12]} verified)" if c.source_sha256 else " (theme not archived: empty)"))
+        doc, st = ovt.build_context(area, os.path.join(raw, area.id), source=ovt.SOURCE_ARCHIVE,
+                                    archive={c.name: c.source_sha256 for c in clips if c.source_sha256})
+    else:
+        ovt.download_context(area, raw)
+        doc, st = ovt.build_context(area, raw)
     problems = ovt.validate_context_file(area, doc)
     assert not problems, problems
     write_json(out_path(area, "context"), doc)
     print(f"\nwrote {out_path(area, 'context')} ({os.path.getsize(out_path(area, 'context')) / 1e6:.2f} MB)")
-    print(f"  Overture {_city.OVERTURE_RELEASE}; raw features read {st.scanned}")
+    print(f"  Overture {area.release()}; raw features read {st.scanned}")
     print(f"  water polygons {st.water_polygons}   water lines {st.water_lines} (covered {st.water_lines_covered})")
     print(f"  green polygons {st.green_polygons}   road segments {st.road_segments}")
     print(f"  major roads (primary+secondary) {st.road_major} = {st.major_share:.1%}   "
           f"(Kolkata 2.5-9.0 %, Bengaluru 3.7-13.7 %)")
+    if area.city in ARCHIVE_CITIES:
+        print("  green polygons are 0 by construction: Overture land_use is not in the archive (canopy covers trees)")
 
 
 # ── canopy ─────────────────────────────────────────────────────────────────
@@ -170,8 +194,20 @@ def read_doc(area: Area, layer: str) -> object:
 
 def fetch_canopy(area: Area) -> None:
     ctx = cast(_city.CityContextFile, read_doc(area, "context"))
-    bdoc = cast(CityBuildingsFile, read_doc(area, "buildings"))
-    doc, path = canopy.build_canopy(area, ctx, bdoc)
+    if area.city == "hyderabad" and not os.path.isfile(out_path(area, "buildings")):
+        # No buildings layer until P2b. Trees are placed from the CHM and dropped only inside roads; the file says so and P2b re-runs this.
+        bdoc = CityBuildingsFile(city=area.city, area=area.id, name=area.name, centre=[area.centre.lat, area.centre.lon], sizeM=float(area.size_m),
+                                 release="", retrieved=TODAY, count=0, source="", heightSource="", heightNote="", fillFraction=0.0,
+                                 heightTiers={}, pointCloudMix={}, crossCheck="", b=[])
+        print("  PROVISIONAL: no buildings file yet (P2b), so no tree is dropped for standing inside a building")
+        provisional = True
+    else:
+        bdoc = cast(CityBuildingsFile, read_doc(area, "buildings"))
+        provisional = False
+    doc, path = canopy.build_canopy(area, ctx, bdoc, vrt_dir=os.path.join(_city.raw_dir(area.city), "chm"))
+    if provisional:
+        doc["method"] += (" PROVISIONAL: written before the buildings layer existed, so no tree is dropped for standing inside a building "
+                          "(droppedInBuildings is 0 by construction); re-run after the buildings are written.")
     write_json(out_path(area, "canopy"), doc)
     print(f"\nwrote {out_path(area, 'canopy')} ({os.path.getsize(out_path(area, 'canopy')) / 1e6:.2f} MB)")
     print(f"  CHM tile {path}")
@@ -306,8 +342,21 @@ def self_test() -> None:
         problems = ovt.validate_context_file(area, cdoc)
         assert not problems, problems
         note += f"; context file ({len(cdoc['water'])} water, {len(cdoc['green'])} green, {len(cdoc['roads'])} roads) satisfies the contract"
+    # Hyderabad's committed files, when present, pass their own contracts (terrain by `_src_glo30`, context by `_src_overture`).
+    for ha in (a for a in _city.AREAS.values() if a.city == "hyderabad"):
+        hp = out_path(ha, "terrain")
+        if os.path.isfile(hp):
+            with open(hp, encoding="utf-8") as fh:
+                problems = glo30.validate_terrain_file(ha, cast(CityTerrainFile, json.load(fh)))
+            assert not problems, (ha.id, problems)
+        hp = out_path(ha, "context")
+        if os.path.isfile(hp):
+            with open(hp, encoding="utf-8") as fh:
+                problems = ovt.validate_context_file(ha, cast(_city.CityContextFile, json.load(fh)))
+            assert not problems, (ha.id, problems)
     bag.self_test()
     dem.self_test()
+    glo30.self_test()
     ovt.self_test()
     canopy.self_test()
     print(f"fetch-city self-test: ok ({note}); RD->WGS84 '{op_desc}' accuracy {op_acc:g} m")
@@ -316,8 +365,8 @@ def self_test() -> None:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="Fetch one area of a city after Bengaluru.")
     ap.add_argument("--self-test", action="store_true", help="offline checks; no network, no cache needed")
-    ap.add_argument("--city", choices=["amsterdam"], help="city id")
-    ap.add_argument("--layer", choices=["buildings", "terrain", "context", "canopy", "all"], default="all")
+    ap.add_argument("--city", choices=["amsterdam", "hyderabad"], help="city id")
+    ap.add_argument("--layer", default="all", help=f"one of {', '.join(LAYERS)}, all, or a comma list (run in the fixed order {' > '.join(LAYERS)})")
     ap.add_argument("--area", help="area id (default: every area of the city)")
     args = ap.parse_args(argv)
     if args.self_test:
@@ -328,14 +377,20 @@ def main(argv: list[str]) -> int:
     areas = [a for a in _city.AREAS.values() if a.city == args.city and (args.area in (None, a.id))]
     if not areas:
         ap.error(f"no area {args.area!r} in city {args.city!r}")
+    asked = set(LAYERS) if args.layer == "all" else set(args.layer.split(","))
+    if asked - set(LAYERS):
+        ap.error(f"unknown layer(s) {sorted(asked - set(LAYERS))}; choose from {', '.join(LAYERS)}, all")
+    if args.city == "hyderabad" and "buildings" in asked:
+        raise SystemExit("--layer buildings for hyderabad is not implemented until P2b (_src_obheights and the heights ladder); "
+                         "run --layer terrain,context,canopy")
     for a in areas:
-        if args.layer in ("buildings", "all"):
+        if "buildings" in asked:
             fetch_buildings(a)
-        if args.layer in ("terrain", "all"):
+        if "terrain" in asked:
             fetch_terrain(a)
-        if args.layer in ("context", "all"):
+        if "context" in asked:
             fetch_context(a)
-        if args.layer in ("canopy", "all"):
+        if "canopy" in asked:
             fetch_canopy(a)
     return 0
 
