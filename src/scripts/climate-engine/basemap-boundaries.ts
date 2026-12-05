@@ -19,9 +19,9 @@
  * treated as matching: the failure mode of an unreadable filter is a hidden line, never a drawn one.
  *
  * SUB-NATIONAL (admin_level 3-6) LINES are kept, minus anything OSM marks `disputed` or `claimed_by`, minus everything
- * inside the two Himalayan windows below. OpenMapTiles carries no side attributes on admin 4, so the Azad Kashmir /
- * Gilgit-Baltistan province lines (inside India's official territory) cannot be told from Indian state lines by tag;
- * a `within` filter drops all of them inside the windows. That costs the Himalayan state lines, which no OBOS area uses.
+ * inside the windows below. OpenMapTiles carries no side attributes on admin 4, so the Azad Kashmir / Gilgit-Baltistan
+ * province lines (inside India's official territory) cannot be told from Indian state lines by tag; a `within` filter
+ * drops all of them inside the windows. That costs the Indian lines within ~80 km of the LoC/LAC and in Arunachal.
  *
  * PLACE LABELS: no country/state/province label inside the parts of India held by Pakistan or China, and no Chinese
  * settlement label in Aksai Chin (`placeLabelFilter`).
@@ -45,12 +45,16 @@ export const NATIONAL_LINES_URL = '/heat-map/basemap/india-pov-land-boundaries.g
 /** The file (~110 KB gzipped) is fetched only once the camera is this far out. Areas open at 15.3, where no border is in view. */
 export const NATIONAL_LINES_LOAD_BELOW_ZOOM = 14;
 
-/** Lon/lat windows inside which no OSM sub-national line is drawn: J&K, Ladakh, Gilgit-Baltistan, Aksai Chin; and Arunachal. */
-const WINDOWS = [[72, 30, 82, 38], [90, 26, 98, 30]] as const;
-const HIMALAYAN_WINDOWS = {
-  type: 'MultiPolygon',
-  coordinates: WINDOWS.map(([w, s, e, n]) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]]),
-} as const;
+/**
+ * Where no OSM sub-national line is drawn. (1) India's territory held by Pakistan or China (HELD_ELSEWHERE's exact parts)
+ * dilated by 80 km, simplified 10 km, 0.1 deg: a `within` test on a LINE is passed only by a tile-clipped piece lying
+ * wholly inside, so the polygon must contain every z9+ tile (~70 km, plus its clip buffer) that touches those parts, or a
+ * Pakistani/Chinese district line crossing its edge would be drawn into PoK or Aksai Chin (measured: an 8-10 km buffer
+ * let ~650 km through at z9). (2) Arunachal as a box, 90-98E x 26-30N, behind the claimed_by/disputed tags. Measured on
+ * the planet tiles at tile zooms 5-9: 0 km drawn inside the held parts; Indian state lines dropped at z9 down from
+ * ~2,240 km (the old 72-82E x 30-38N box) to ~340 km, all in J&K/Ladakh within 80 km of the LoC/LAC.
+ */
+const HIMALAYAN_WINDOWS = {"type":"MultiPolygon","coordinates":[[[[71.6,36.0],[71.8,36.6],[72.5,37.3],[74.7,37.8],[75.8,37.5],[77.8,36.3],[79.2,36.7],[80.4,36.5],[81.1,36.0],[81.2,35.4],[80.8,34.3],[79.8,33.4],[79.7,33.0],[79.4,32.7],[78.7,32.7],[78.2,33.0],[77.9,34.0],[77.5,34.4],[77.0,34.1],[76.0,33.8],[75.1,33.9],[75.1,32.5],[74.7,32.2],[74.2,32.1],[73.4,32.4],[72.9,32.8],[72.5,34.3],[72.8,35.0],[71.9,35.4],[71.6,36.0]]],[[[90,26],[98,26],[98,30],[90,30],[90,26]]]]} as const;
 
 /**
  * INDIA'S TERRITORY HELD BY PAKISTAN OR CHINA, for the place-label rule below: PoK and Gilgit-Baltistan with the Shaksgam
