@@ -89,6 +89,7 @@ test('the five sources are exactly the ladder\'s rungs, each with its own honest
   assert.match(SOURCE_WORDING['ob25d-unverified'].detail, /about 98 m/);
   assert.match(SOURCE_WORDING.fill.detail, /not a measurement/);
   assert.match(SOURCE_WORDING.published.detail, /not laser-checked/);
+  assert.ok(!/fil(ed|ing)/i.test(SOURCE_WORDING.published.detail), 'the pipeline refuses filed (permitted) heights: the card never says filed (claim 8)');
   assert.match(SOURCE_WORDING.floors.detail, /not laser-checked/);
   assert.match(SOURCE_WORDING['ob25d'].detail, /median over the footprint/);
   assert.equal(new Set(Object.values(SOURCE_WORDING).map((w) => w.label)).size, 5, 'five labels, so a reader can tell the rungs apart');
@@ -120,7 +121,7 @@ test('the band and the rung lines never say checked, validated or calibrated (fo
 test('the card: the number, one small line, a band only on a satellite estimate that has one', () => {
   const p = parseHeightProvenance(FILE, 5);
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => sourceOf(p, i)), FILE.heightTiers);
-  assert.equal(heightCardHtml(p, 0, 153.0), '153.0 m<small>Published height · a filed or published figure, not laser-checked</small>');
+  assert.equal(heightCardHtml(p, 0, 153.0), '153.0 m<small>Published height · a published figure with a cited source, not laser-checked</small>');
   assert.match(heightCardHtml(p, 1, 22.4), /^22\.4 m<small>From floor count · /);
   assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m (80 % range from a pooled laser comparison, buildings under 40 m)</small>');
   assert.match(heightCardHtml(p, 3, 97.5), /^97\.5 m<small>Unverified height · from satellite data above the range of the laser comparison/);

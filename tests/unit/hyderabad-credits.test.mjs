@@ -31,6 +31,11 @@ test('heights: Open Buildings 2.5D under ODbL (founder decision E1), the MEDIAN 
   assert.ok(!/maxim/i.test(text), 'the maximum is not the statistic (P0-AUDIT change 9)');
 });
 
+test('published heights and floor counts are credited as what ships: cited sources, never filings (the pipeline refuses filed values)', () => {
+  assert.match(text, /Published heights and sourced floor counts: developer and listing pages, news reports and reference sources \(Wikipedia, OpenStreetMap\), each cited per building in the committed data/);
+  assert.ok(!/filing/i.test(text), 'no "public filings"');
+});
+
 test('UT-GLOBUS is credited as a cross-check only, CC BY 4.0, never as a height source', () => {
   assert.match(html, /Height cross-check only: <a href="https:\/\/zenodo\.org\/records\/11156602"[^>]*>UT-GLOBUS<\/a>/);
   assert.match(html, /never blended into a height/);

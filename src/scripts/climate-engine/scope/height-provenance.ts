@@ -10,7 +10,8 @@
  * contract it guards is worse than none, so a short `hs` array is a build-time failure and never a card that quietly says nothing.
  *
  * THE FIVE SOURCES are the rungs of the heights ladder, first applicable wins:
- *   published         a filed or published height with a cited source
+ *   published         a published height with a cited source (developer page, Wikipedia, ...); filed (permitted) heights and
+ *                     CTBUH-only values are refused by the pipeline and never reach a file
  *   floors            a sourced floor count times a storey height for the use (3.3 residential, ~4.0 office, ~4.5 hospital or hotel)
  *   ob25d             Open Buildings 2.5D MEDIAN over the footprint, under 40 m, with an 80 % band
  *   ob25d-unverified  the same median above 40 m: above the range the laser comparison covered, and the dataset tops out near 98 m
@@ -32,7 +33,7 @@ export interface SourceWording {
 }
 
 export const SOURCE_WORDING: Readonly<Record<HSource, SourceWording>> = Object.freeze({
-  published: { label: 'Published height', detail: 'a filed or published figure, not laser-checked' },
+  published: { label: 'Published height', detail: 'a published figure with a cited source, not laser-checked' },
   floors: { label: 'From floor count', detail: 'floors times a storey height for its use, not laser-checked' },
   'ob25d': { label: 'Satellite estimate', detail: 'Open Buildings 2.5D, median over the footprint' },
   'ob25d-unverified': { label: 'Unverified height', detail: 'from satellite data above the range of the laser comparison (about 40 m); it cannot show heights above about 98 m' },

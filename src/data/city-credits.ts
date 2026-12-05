@@ -159,7 +159,7 @@ const HYDERABAD_STACK: readonly CreditEntry[] = Object.freeze([
     'clipped to the study area, simplified to 0.5 m'),
   line(['Heights: ', link('Google Open Buildings 2.5D Temporal', 'https://sites.research.google/gr/open-buildings/temporal/'), ' (2023)'], ODBL,
     'median over each footprint'),
-  line(['Published heights and floor counts: public filings and reference sources, each cited per building in the committed data']),
+  line(['Published heights and sourced floor counts: developer and listing pages, news reports and reference sources (Wikipedia, OpenStreetMap), each cited per building in the committed data']),
   line(['Height cross-check only: ', link('UT-GLOBUS', 'https://zenodo.org/records/11156602'), ' (Zenodo 11156602)'], CC_BY_4,
     'values clipped to 0–150 m and used to flag disagreement, never blended into a height'),
   line(['Water, green and roads © OpenStreetMap contributors via ', link('Overture Maps', 'https://overturemaps.org')], ODBL),
