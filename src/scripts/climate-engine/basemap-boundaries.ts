@@ -38,7 +38,7 @@ export const MAP_MIN_ZOOM = 9;
 
 export const NATIONAL_LINES_SOURCE = 'delta-india-pov-lines';
 export const NATIONAL_LINES_LAYER = 'delta-india-pov-lines';
-export const NATIONAL_LINES_URL = '/heat-map/data/india-pov-land-boundaries.geojson';
+export const NATIONAL_LINES_URL = '/heat-map/basemap/india-pov-land-boundaries.geojson';
 /** The file (~110 KB gzipped) is fetched only once the camera is this far out. Areas open at 15.3, where no border is in view. */
 export const NATIONAL_LINES_LOAD_BELOW_ZOOM = 14;
 

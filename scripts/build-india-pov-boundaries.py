@@ -47,7 +47,7 @@ from shapely.ops import linemerge, transform, unary_union
 
 HERE: Final = os.path.dirname(os.path.abspath(__file__))
 ROOT: Final = os.path.join(HERE, "..")
-OUT_PATH: Final = os.path.join(ROOT, "public", "heat-map", "data", "india-pov-land-boundaries.geojson")
+OUT_PATH: Final = os.path.join(ROOT, "public", "heat-map", "basemap", "india-pov-land-boundaries.geojson")
 IND_PATH: Final = os.path.join(ROOT, "data", "basemap", "ne-india-pov-ind-polygon.geojson")
 
 #: The one input this file is derived from. A different zip is refused, not warned about.
