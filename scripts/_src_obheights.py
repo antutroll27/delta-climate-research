@@ -104,7 +104,8 @@ _UTGLOBUS_STATEMENT: Final = (
     "UT-GLOBUS heights are less reliable than Open Buildings 2.5D: 34 of the 130 laser-checked buildings had no match, and the values are much "
     "more scattered in HITEC City (mean absolute error 15 m against 5.6 m).")
 SOURCE: Final = ("Footprints: Overture Maps buildings 2026-11-18.0 (OpenStreetMap contributors, ODbL 1.0). Heights: published values and floor "
-                 "counts from the landmark tables, otherwise the Google Open Buildings 2.5D Temporal (2023) median over each footprint (CC BY 4.0). "
+                 "counts from the landmark tables, otherwise the Google Open Buildings 2.5D Temporal (2023) median over each footprint (Google offers it "
+                 "under CC BY 4.0 or ODbL 1.0; used here under ODbL 1.0). "
                  "UT-GLOBUS (CC BY 4.0) is a cross-check only.")
 HEIGHT_SOURCE: Final = ("published height, floor count times a use-based storey height, then the Open Buildings 2.5D (2023) median over the "
                         "footprint; the median is used as read")
@@ -674,6 +675,9 @@ def self_test() -> None:
     note = height_note()
     for banned in ("validated", "calibrated", "over-read", "accurate to"):
         assert banned not in (note + CROSS_CHECK).lower(), banned
+    # licence decision E1 (6 Dec 2026): the Open Buildings heights are elected under ODbL, never granted as CC BY 4.0 inside this database
+    ob_clause = SOURCE.split("Heights: ")[1].split("UT-GLOBUS")[0]
+    assert "used here under ODbL 1.0" in ob_clause and "footprint (CC BY 4.0)" not in ob_clause, ob_clause
     assert "4 of 8 published heights" in note and note.startswith("Building heights from Google Open Buildings 2.5D (2023)")
 
     staged = os.path.join(_city.raw_dir("hyderabad"), "obheights", "tile_8qaURWYP6Fk.tif")
