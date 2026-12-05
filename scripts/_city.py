@@ -290,6 +290,12 @@ HSource = Literal["3dbag-p70", "3dbag-p70-ahn4-ground", "plateau-measured", "pla
                   "published", "floors", "ob25d", "ob25d-unverified"]
 
 
+class HRef(TypedDict):
+    """Where a `published` or `floors` height came from: the source row (`<table>:<overture id>`) and its citation URL."""
+    id: str
+    url: str
+
+
 class CityBuilding(TypedDict):
     """One footprint in `data/cities/<city>/<area>-buildings.json`.
 
@@ -307,6 +313,10 @@ class CityBuilding(TypedDict):
     quality: bool
     hCheck: float | None
     flag: bool
+    #: Hyderabad only. 80 % band [low, high] in metres around `h`; set on the `ob25d` rung alone (valid for buildings up to 40 m).
+    hb: NotRequired[list[float]]
+    #: Hyderabad only. Set on the `published` and `floors` rungs.
+    hRef: NotRequired[HRef]
 
 
 class CityBuildingsFile(TypedDict):
@@ -326,6 +336,10 @@ class CityBuildingsFile(TypedDict):
     #: Count of buildings by point-cloud source and acquisition year, e.g. {"ahn5-2023": 20000}.
     pointCloudMix: dict[str, int]
     crossCheck: str
+    #: Hyderabad only: sha256 of every input read, by file name.
+    sourceSha256: NotRequired[dict[str, str]]
+    #: Hyderabad only. INTERNAL QA, never shown: counts for the Open Buildings max > 1.5 x median check.
+    qa: NotRequired[dict[str, int]]
     b: list[CityBuilding]
 
 

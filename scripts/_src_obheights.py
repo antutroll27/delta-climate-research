@@ -1,0 +1,684 @@
+"""Hyderabad building heights (P2b-2): Overture footprints + a five-rung heights ladder.
+
+FOOTPRINTS are Overture Maps 2026-11-18.0 buildings, read from the sha-verified local archive (never S3: the release leaves the
+bucket in January 2027) and clipped per area by CENTROID, simplified and sliver-dropped by `_src_3dbag._row`, exactly like Amsterdam.
+
+THE LADDER. Each footprint takes the FIRST rung that applies (`HEIGHT_TIERS` is also the order of the file's `heightTiers` keys, which the
+browser indexes):
+
+  published         a published, as-built height of a completed building (landmark-heights v2 `published (high|medium)`, towers-audited
+                    group "A published" at high/medium confidence). Filed / EC values are permitted maxima, not as-built: never used.
+  floors            landmark-heights v2 `floors estimate (high|medium)`: floors x a USE-BASED storey height (3.3 / 4.0 / 4.5 m), never
+                    floors x 3.3 + 4.
+  ob25d             Google Open Buildings 2.5D (2023) median over the footprint's positive band-2 pixels, up to 40.0 m. The pre-registered
+                    ratio fit came out r = 1.0 (`height-rule.json`), so nothing is "corrected": h IS the raw median. `hb` is the 80 % band.
+  ob25d-unverified  the same raw median above 40 m. OB is censored near 98 m, and nothing is verified there: no band.
+  fill              no accepted OB median (under 20 % positive pixels, or off the tiles): the shared 2.5 m.
+
+OB MEDIAN is the research routine (`height-rule/fit_ratio.py::ob_stat`) reproduced pixel for pixel: band 2, a windowed read, `geometry_mask`
+(not all-touched), nodata -99, accepted only if at least 20 % of the footprint's pixels are > 0. `height-rule/ob_stats.csv` is the PARITY
+ORACLE: `build_area` compares every footprint id the csv knows and refuses on any difference. The two tiles are one 0.5 m grid side by side;
+a footprint that straddles their seam reads both.
+
+CROSS-CHECK. `hCheck` is UT-GLOBUS's height of the polygon covering at least 50 % of the footprint (clipped to [0, 150] m), never blended
+into `h`; `flag` is |h - hCheck| > `_city.DISAGREE_M`. The Open Buildings max > 1.5 x median check is INTERNAL QA: per-area counts in the file's
+`qa`, never per building, never displayed.
+
+WORDING. `height_note` is assembled from HEIGHTS-STATEMENT.md sentences and the recounted share only.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import math
+import os
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Final, Literal, NamedTuple, cast, get_args
+
+import duckdb
+import numpy as np
+import numpy.typing as npt
+import rasterio
+import shapely
+from pyproj import Transformer
+from rasterio.features import geometry_mask
+from rasterio.transform import from_origin
+from rasterio.windows import Window
+from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
+from shapely.geometry.base import BaseGeometry
+from shapely.strtree import STRtree
+
+import _city
+import _src_3dbag as bag
+from _city import Area, CityBuilding, CityBuildingsFile, HRef, Metres
+
+Rung = Literal["published", "floors", "ob25d", "ob25d-unverified", "fill"]
+#: The rungs in ladder order = the key order of `heightTiers`.
+HEIGHT_TIERS: Final[tuple[Rung, ...]] = get_args(Rung)
+F32 = npt.NDArray[np.float32]
+
+OB_RES_M: Final = 0.5
+OB_NODATA: Final = -99.0
+#: A footprint's OB median is accepted only when this share of its pixels is > 0 (the pre-registered rule).
+MIN_POS_FRAC: Final = 0.20
+#: A UT-GLOBUS polygon must cover at least this share of the footprint to be its match (the ICESat-2 study's rule).
+UTGLOBUS_MIN_SHARE: Final = 0.5
+UTGLOBUS_CLIP_M: Final = (0.0, 150.0)
+#: Metres of raster read beyond the square, so a footprint just inside the edge needs no second read.
+RASTER_PAD_M: Final = 300.0
+OB_FORBIDDEN_NAMES: Final = ("Vasavi GP Trends", "Phoenix Centaurus", "Prestige High Fields Tower 9", "Prestige High Fields Tower 10",
+                             "Qualcomm Commerzone")                    # HEIGHTS-STATEMENT forbidden claim 8
+UNFINISHED: Final = frozenset({"under construction", "proposed"})
+
+#: sha256 of every input, by file name. Verified before the first read; a mismatch refuses.
+SHA256: Final[dict[str, str]] = {
+    "overture-2026-11-18.0-buildings.parquet": "7c051a96daa928328a11ab16707a1d930ca70d91d95cdd065eb9fd8ecc9936b6",
+    "tile_8qaURWYP6Fk.tif": "24031126a8749c90221ff4abb4516c280850b02b00911b7fa6e596f31845a799",
+    "tile_0PX-jEEaiBo.tif": "cd47a9f567e06a22a3764819d5e25130f72bc5a070ea3e465a0283a518f31cd6",
+    "Hyderabad.gpkg": "eb5c7e38803d3e1fbc3bba707d260dd5362b7487ffb6f5b56c53c6b769b74c2c",
+    "landmark-heights-all-nocomment.csv": "5cbde22dca5c201a85ec35e832acec48937620a812df4dbcfb2883efb493bd9c",
+    "towers-audited.csv": "dc00cbe9a38fd398fe817df197041b224a822e7d9955e76c36f462e9e7bffe5c",
+    "height-rule.json": "20a8585285d782f16825b8aa15bba19b8285112b2922a797b5f6d691f05c10c9",
+    "ob_stats.csv": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"}
+
+#: HEIGHTS-STATEMENT.md sentences (2026-12-05), verbatim, in its order; the recount is the only number computed here (RESULT.md, n = 8).
+_STATEMENT: Final = (
+    "Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 buildings (116 in "
+    "Banjara-Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the median difference is about 3 m, "
+    "three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset cannot show heights above about 98 m, so "
+    "towers taller than that use published heights.",
+    "The laser check is conclusive for Banjara-Jubilee Hills (60 buildings; 51 with ground measured without bridging over gaps) and consistent "
+    "but not statistically powered for HITEC City-Madhapur once long bridged ground gaps are excluded (26 buildings); the Gachibowli-IIIT area "
+    "had too few laser crossings (11) to be assessed.",
+    "For towers, Open Buildings 2.5D under-reads and tops out near 98 m (the 153 m Lodha towers read about 98 m); in the model, towers above "
+    "about 60-90 m take published heights where we have them.",
+    "Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey height, then the Open "
+    "Buildings median. They are not individually laser-verified.")
+_RECOUNT: Final = ("4 of 8 published heights differ from the Open Buildings median by more than 30 %, all towers, where the dataset is censored.")
+_UTGLOBUS_STATEMENT: Final = (
+    "UT-GLOBUS heights are less reliable than Open Buildings 2.5D: 34 of the 130 laser-checked buildings had no match, and the values are much "
+    "more scattered in HITEC City (mean absolute error 15 m against 5.6 m).")
+SOURCE: Final = ("Footprints: Overture Maps buildings 2026-11-18.0 (OpenStreetMap contributors, ODbL 1.0). Heights: published values and floor "
+                 "counts from the landmark tables, otherwise the Google Open Buildings 2.5D Temporal (2023) median over each footprint (CC BY 4.0). "
+                 "UT-GLOBUS (CC BY 4.0) is a cross-check only.")
+HEIGHT_SOURCE: Final = ("published height, floor count times a use-based storey height, then the Open Buildings 2.5D (2023) median over the "
+                        "footprint; the median is used as read")
+CROSS_CHECK: Final = (f"UT-GLOBUS height of the polygon covering at least {UTGLOBUS_MIN_SHARE:.0%} of the footprint, clipped to "
+                      f"{UTGLOBUS_CLIP_M[0]:g}-{UTGLOBUS_CLIP_M[1]:g} m, compared and never blended into h; a building is flagged where it differs "
+                      f"from h by more than {float(_city.DISAGREE_M):g} m. {_UTGLOBUS_STATEMENT}")
+
+
+def height_note() -> str:
+    """The user-visible note: HEIGHTS-STATEMENT sentences plus the recount, nothing else."""
+    return " ".join((*_STATEMENT, _RECOUNT))
+
+
+# ── inputs ─────────────────────────────────────────────────────────────────
+
+def _sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 22), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+_VERIFIED: dict[str, str] = {}
+
+
+def verify(path: str, pinned: dict[str, str] = SHA256) -> str:
+    """The path, after its sha256 matched the pin for its file name (once per process). Refuses on a mismatch or an unpinned name."""
+    real = os.path.realpath(path)
+    name = os.path.basename(path)
+    want = pinned.get(name)
+    if want is None:
+        raise SystemExit(f"{path}: no pinned sha256 for {name!r}")
+    if real not in _VERIFIED:
+        if not os.path.isfile(real):
+            raise SystemExit(f"{path}: not staged")
+        got = _sha256(real)
+        if got != want:
+            raise SystemExit(f"{path}: sha256 {got} != pinned {want}")
+        _VERIFIED[real] = got
+    return real
+
+
+@dataclass(frozen=True, slots=True)
+class HeightRule:
+    """`height-rule.json` (the pre-registered fit, a committed copy of the research folder's rule.json)."""
+    r: float
+    band_lo: Metres
+    band_hi: Metres
+    fit_max_m: Metres
+    max_median_flag: float
+
+
+def load_rule(path: str, pinned: dict[str, str] = SHA256) -> HeightRule:
+    with open(verify(path, pinned), encoding="utf-8") as fh:
+        d = json.load(fh)
+    rule = HeightRule(r=float(d["r"]), band_lo=Metres(float(d["band_lo"])), band_hi=Metres(float(d["band_hi"])),
+                      fit_max_m=Metres(float(d["fit_max_m"])), max_median_flag=float(d["max_median_flag"]))
+    if rule.r != 1.0:
+        raise SystemExit(f"{path}: r = {rule.r}, but this build ships the raw median (r = 1.0); the rung names and the notes assume it")
+    return rule
+
+
+@dataclass(frozen=True, slots=True)
+class Anchor:
+    """A published or floors-based height for one footprint, with where it came from."""
+    rung: Literal["published", "floors"]
+    height_m: Metres
+    ref: HRef
+
+
+def _num(v: str) -> float | None:
+    try:
+        x = float(v)
+    except ValueError:
+        return None
+    return x if math.isfinite(x) and x > 0.0 else None
+
+
+def _forbidden(name: str) -> bool:
+    return any(f.lower() in name.lower() for f in OB_FORBIDDEN_NAMES)
+
+
+def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = SHA256) -> dict[str, Anchor]:
+    """overture id -> its best published / floors height. Landmark rows win a tie with a towers row; a published height beats a floors one.
+
+    Kept: landmark rows with basis `published (high|medium` / `floors estimate (high|medium`, not under construction or proposed;
+    towers-audited rows of group "A published", used in the audited stats, footprint match ok, confidence high or medium, status exactly
+    "completed", with no audit flag (the Lodha 153 m rows carry one: their cited page lacks the figure). Dropped: filed / EC values, the
+    HEIGHTS-STATEMENT claim 8 names, rows with no Overture id or no positive height."""
+    found: list[tuple[int, int, str, Anchor]] = []
+    with open(verify(landmarks_csv, pinned), encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            basis, oid = row["best_height_basis"], row["overture_id"].strip()
+            rung: Literal["published", "floors"]
+            if basis.startswith(("published (high", "published (medium")):
+                rung = "published"
+            elif basis.startswith(("floors estimate (high", "floors estimate (medium")):
+                rung = "floors"
+            else:
+                continue
+            h = _num(row["best_height_m"])
+            if not oid or h is None or row["build_status"] in UNFINISHED or _forbidden(row["name"]):
+                continue
+            found.append((HEIGHT_TIERS.index(rung), 0, oid, Anchor(rung, Metres(h), {"id": f"landmark-heights-v2:{oid}", "url": row["source_url"].strip()})))
+    with open(verify(towers_csv, pinned), encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            oid = row["overture_id"].strip()
+            h = _num(row["height_m_published"])
+            if (row["stats_group_audited"] != "A published" or row["used_in_stats_audited"] != "yes" or row["footprint_match"] != "ok"
+                    or row["confidence_audited"] not in ("high", "medium") or row["status"] != "completed" or row["audit_flag"].strip()
+                    or not oid or h is None or _forbidden(row["name"])):
+                continue
+            found.append((0, 1, oid, Anchor("published", Metres(h), {"id": f"towers-audited:{oid}", "url": row["source_url"].strip()})))
+    out: dict[str, Anchor] = {}
+    for _, _, oid, a in sorted(found, key=lambda t: (t[0], t[1])):
+        out.setdefault(oid, a)
+    return out
+
+
+# ── Open Buildings 2.5D ────────────────────────────────────────────────────
+
+@dataclass(frozen=True, slots=True)
+class ObStat:
+    """Median / max of band 2 over the footprint's positive pixels; `None` unless at least MIN_POS_FRAC of its pixels are > 0."""
+    median_m: Metres | None
+    max_m: Metres | None
+    note: str
+
+    @property
+    def accepted(self) -> bool:
+        return self.median_m is not None
+
+
+class ObReader:
+    """The Open Buildings 2.5D tiles as ONE 0.5 m grid (tiles are placed by their own bounds), read through windows only."""
+
+    def __init__(self, paths: Sequence[str]) -> None:
+        self._tiles = [rasterio.open(p) for p in paths]
+        for t in self._tiles:
+            if t.crs.to_epsg() != 32644 or t.res != (OB_RES_M, OB_RES_M) or t.nodata != OB_NODATA or t.count < 2:
+                raise SystemExit(f"{t.name}: not an EPSG:32644 0.5 m tile with nodata {OB_NODATA:g} and a height band")
+        self.x0 = min(t.bounds.left for t in self._tiles)
+        self.y0 = max(t.bounds.top for t in self._tiles)
+        self._cache: tuple[int, int, F32] | None = None
+
+    def close(self) -> None:
+        for t in self._tiles:
+            t.close()
+
+    def _offsets(self, t: rasterio.io.DatasetReader) -> tuple[int, int]:
+        return round((t.bounds.left - self.x0) / OB_RES_M), round((self.y0 - t.bounds.top) / OB_RES_M)
+
+    def _covered(self, c0: int, r0: int, w: int, h: int) -> bool:
+        for t in self._tiles:
+            tc0, tr0 = self._offsets(t)
+            if max(c0, tc0) < min(c0 + w, tc0 + t.width) and max(r0, tr0) < min(r0 + h, tr0 + t.height):
+                return True
+        return False
+
+    def _read(self, c0: int, r0: int, w: int, h: int) -> F32:
+        arr = np.full((h, w), OB_NODATA, dtype=np.float32)
+        for t in self._tiles:
+            tc0, tr0 = self._offsets(t)
+            a, b = max(c0, tc0), min(c0 + w, tc0 + t.width)
+            ra, rb = max(r0, tr0), min(r0 + h, tr0 + t.height)
+            if a < b and ra < rb:
+                arr[ra - r0:rb - r0, a - c0:b - c0] = t.read(2, window=Window(a - tc0, ra - tr0, b - a, rb - ra))
+        return arr
+
+    def preload(self, box: tuple[float, float, float, float]) -> None:
+        """Hold the window over an (minx, miny, maxx, maxy) box in memory; `stat` slices it and reads the tiles only outside it."""
+        minx, miny, maxx, maxy = box
+        c0, r0 = math.floor((minx - self.x0) / OB_RES_M), math.floor((self.y0 - maxy) / OB_RES_M)
+        c1, r1 = math.ceil((maxx - self.x0) / OB_RES_M), math.ceil((self.y0 - miny) / OB_RES_M)
+        self._cache = (c0, r0, self._read(c0, r0, c1 - c0, r1 - r0))
+
+    def _window(self, c0: int, r0: int, w: int, h: int) -> F32:
+        if self._cache is not None:
+            cc, cr, arr = self._cache
+            if cc <= c0 and cr <= r0 and c0 + w <= cc + arr.shape[1] and r0 + h <= cr + arr.shape[0]:
+                return arr[r0 - cr:r0 - cr + h, c0 - cc:c0 - cc + w]
+        return self._read(c0, r0, w, h)
+
+    def stat(self, geom: BaseGeometry) -> ObStat:
+        """`fit_ratio.py::ob_stat`: median/max of band 2 over pixels > 0 inside the footprint (not all-touched)."""
+        minx, miny, maxx, maxy = geom.bounds
+        c0, c1 = math.floor((minx - self.x0) / OB_RES_M), math.ceil((maxx - self.x0) / OB_RES_M)
+        r0, r1 = math.floor((self.y0 - maxy) / OB_RES_M), math.ceil((self.y0 - miny) / OB_RES_M)
+        w, h = c1 - c0, r1 - r0
+        if w <= 0 or h <= 0:
+            return ObStat(None, None, "empty window")
+        if not self._covered(c0, r0, w, h):
+            return ObStat(None, None, "outside tiles")
+        arr = self._window(c0, r0, w, h)
+        tf = from_origin(self.x0 + c0 * OB_RES_M, self.y0 - r0 * OB_RES_M, OB_RES_M, OB_RES_M)
+        inside = geometry_mask([cast(Any, geom)], out_shape=(h, w), transform=tf, invert=True)
+        v = arr[inside].astype(np.float64)
+        if v.size == 0:
+            return ObStat(None, None, "no pixels")
+        pos = v[np.isfinite(v) & (v != OB_NODATA) & (v > 0)]
+        frac = float(pos.size / v.size)
+        if frac < MIN_POS_FRAC:
+            return ObStat(None, None, f"positive fraction {frac:.2f} < {MIN_POS_FRAC}")
+        return ObStat(Metres(float(np.median(pos))), Metres(float(pos.max())), "ok")
+
+
+def max_over_median(ob: ObStat, rule: HeightRule) -> bool:
+    """INTERNAL QA flag: the footprint's tallest pixel is more than `max_median_flag` x its median."""
+    return ob.median_m is not None and ob.max_m is not None and ob.median_m > 0 and ob.max_m > rule.max_median_flag * ob.median_m
+
+
+# ── the ladder ─────────────────────────────────────────────────────────────
+
+class Height(NamedTuple):
+    h: float
+    rung: Rung
+    hb: list[float] | None
+    ref: HRef | None
+
+
+def decide(rule: HeightRule, anchor: Anchor | None, ob: ObStat | None) -> Height:
+    """The first rung that applies. `r` is 1.0 (asserted on load), so `h` is the median itself; the band is [h + lo, h + hi], low end >= 0."""
+    if anchor is not None:
+        return Height(float(anchor.height_m), anchor.rung, None, anchor.ref)
+    if ob is not None and ob.median_m is not None:
+        h = rule.r * float(ob.median_m)
+        if h <= float(rule.fit_max_m):
+            return Height(h, "ob25d", [round(max(0.0, h + float(rule.band_lo)), 1), round(h + float(rule.band_hi), 1)], None)
+        return Height(h, "ob25d-unverified", None, None)
+    return Height(float(_city.FILL_HEIGHT_M), "fill", None, None)
+
+
+# ── UT-GLOBUS cross-check ──────────────────────────────────────────────────
+
+def _gpkg_geom(blob: bytes) -> BaseGeometry:
+    """A GeoPackage geometry blob (`GP` header + WKB) of any polygon type."""
+    if blob[:2] != b"GP":
+        raise ValueError("not a GeoPackage geometry blob")
+    return shapely.from_wkb(blob[8 + bag._ENVELOPE_BYTES[(blob[3] >> 1) & 7]:])
+
+
+class UtGlobus(NamedTuple):
+    polys: Sequence[BaseGeometry]
+    heights: Sequence[float]
+
+
+def read_utglobus(gpkg: str, box: tuple[float, float, float, float]) -> UtGlobus:
+    """The UT-GLOBUS polygons meeting an EPSG:32644 box (its R-tree), repaired where invalid."""
+    minx, miny, maxx, maxy = box
+    con = sqlite3.connect(f"file:{verify(gpkg)}?mode=ro", uri=True)
+    try:
+        rows = con.execute("SELECT g.geom, g.height FROM GLOBUS g JOIN rtree_GLOBUS_geom r ON g.fid = r.id "
+                           "WHERE r.minx <= ? AND r.maxx >= ? AND r.miny <= ? AND r.maxy >= ?", (maxx, minx, maxy, miny)).fetchall()
+    finally:
+        con.close()
+    polys: list[BaseGeometry] = []
+    heights: list[float] = []
+    for blob, height in rows:
+        if height is None or not math.isfinite(float(height)):
+            continue
+        g = _gpkg_geom(bytes(blob))
+        polys.append(g if g.is_valid else shapely.make_valid(g))
+        heights.append(float(height))
+    return UtGlobus(polys, heights)
+
+
+def match_utglobus(feet: Sequence[BaseGeometry], ut: UtGlobus) -> list[float | None]:
+    """Per footprint: the height (clipped to UTGLOBUS_CLIP_M) of the UT-GLOBUS polygon covering the largest share of it, if that is >= 50 %."""
+    out: list[float | None] = [None] * len(feet)
+    if not ut.polys or not feet:
+        return out
+    tree = STRtree(np.array(ut.polys, dtype=object))
+    f = np.array(feet, dtype=object)
+    ii, jj = tree.query(f, predicate="intersects")
+    if ii.size == 0:
+        return out
+    pa = np.array(ut.polys, dtype=object)
+    share = shapely.area(shapely.intersection(f[ii], pa[jj])) / np.maximum(shapely.area(f[ii]), 1e-9)
+    best: dict[int, tuple[float, float]] = {}
+    for i, j, s in zip(ii.tolist(), jj.tolist(), share.tolist(), strict=True):
+        if s >= UTGLOBUS_MIN_SHARE and s > best.get(i, (0.0, 0.0))[0]:
+            best[i] = (s, ut.heights[j])
+    lo, hi = UTGLOBUS_CLIP_M
+    for i, (_, hgt) in best.items():
+        out[i] = min(max(hgt, lo), hi)
+    return out
+
+
+# ── footprints ─────────────────────────────────────────────────────────────
+
+class Footprint(NamedTuple):
+    oid: str
+    #: in EPSG:32644 (the OB tiles' CRS), repaired if invalid
+    geom: BaseGeometry
+
+
+def read_footprints(parquet: str, area: Area) -> list[Footprint]:
+    """The archive's buildings whose CENTROID is inside the area's closed square, deduplicated by id, in EPSG:32644."""
+    w, s, e, n = _city.bounds(area, 100.0)
+    con = duckdb.connect()
+    rows = con.execute(f"SELECT id, geometry FROM read_parquet('{verify(parquet)}') "
+                       f"WHERE bbox.xmin <= {e} AND bbox.xmax >= {w} AND bbox.ymin <= {n} AND bbox.ymax >= {s} ORDER BY id").fetchall()
+    to_m = _city.transformer_to_local_crs(area)
+    half = area.size_m / 2.0
+    seen: set[str] = set()
+    out: list[Footprint] = []
+    for oid, blob in rows:
+        if oid in seen:
+            continue
+        seen.add(oid)
+        g = shapely.from_wkb(bytes(blob))
+        c = g.centroid
+        cx, cy = _city.to_local(area, c.x, c.y)
+        if abs(cx) > half or abs(cy) > half:
+            continue
+        g = shapely.transform(g, lambda xy: np.column_stack(to_m.transform(xy[:, 0], xy[:, 1])))
+        out.append(Footprint(str(oid), g if g.is_valid else shapely.make_valid(g)))
+    return out
+
+
+def _pieces(g: BaseGeometry) -> list[Polygon]:
+    if isinstance(g, Polygon):
+        return [g]
+    if isinstance(g, (MultiPolygon, GeometryCollection)):
+        return [p for p in g.geoms if isinstance(p, Polygon) and not p.is_empty]
+    return []
+
+
+# ── one area ───────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True, slots=True)
+class AreaReport:
+    footprints: int
+    rows: int
+    tiers: dict[str, int]
+    fill_fraction: float
+    flagged: int
+    qa_max_over_median: int
+    ob_accepted: int
+    ut_matched: int
+    parity_compared: int
+    parity_mismatches: int
+    dropped_small: int
+    split_multi: int
+
+
+def check_parity(oracle_csv: str, ob_by_id: dict[str, ObStat], pinned: dict[str, str] = SHA256) -> tuple[int, list[str]]:
+    """Compare each footprint's computed OB stat with `ob_stats.csv` (the research run): accepted flag, median and max within 1e-6 m
+    (the csv rounds to 4 decimals, so the computed value is rounded the same way). Returns (compared, mismatch descriptions)."""
+    bad: list[str] = []
+    compared = 0
+    with open(verify(oracle_csv, pinned), encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            ob = ob_by_id.get(row["overture_id"])
+            if ob is None:
+                continue
+            compared += 1
+            if (row["accepted"] == "True") != ob.accepted:
+                bad.append(f"{row['overture_id']}: accepted {row['accepted']} vs {ob.accepted} ({ob.note})")
+            elif ob.median_m is not None and ob.max_m is not None and (
+                    abs(round(ob.median_m, 4) - float(row["median_m"])) > 1e-6 or abs(round(ob.max_m, 4) - float(row["max_m"])) > 1e-6):
+                bad.append(f"{row['overture_id']}: median {ob.median_m:.4f} vs {row['median_m']}, max {ob.max_m:.4f} vs {row['max_m']}")
+    return compared, bad
+
+
+def build_area(area: Area, raw: str, retrieved: str, rule: HeightRule, anchors: dict[str, Anchor]) -> tuple[CityBuildingsFile, AreaReport]:
+    """Footprints -> ladder -> rows -> the `<area>-buildings.json` document. Refuses if any OB stat differs from the research oracle."""
+    feet = read_footprints(os.path.join(raw, "overture", "overture-2026-11-18.0-buildings.parquet"), area)
+    reader = ObReader([os.path.join(raw, "obheights", n) for n in ("tile_0PX-jEEaiBo.tif", "tile_8qaURWYP6Fk.tif")])
+    for n in ("tile_0PX-jEEaiBo.tif", "tile_8qaURWYP6Fk.tif"):
+        verify(os.path.join(raw, "obheights", n))
+    try:
+        reader.preload(_city.bounds_local_crs(area, RASTER_PAD_M))
+        obs = {f.oid: reader.stat(f.geom) for f in feet}
+    finally:
+        reader.close()
+    compared, bad = check_parity(os.path.join(raw, "heights", "ob_stats.csv"), obs)
+    if bad:
+        raise SystemExit(f"{area.id}: {len(bad)} of {compared} OB stats differ from ob_stats.csv; first: {bad[:3]}")
+
+    ut_box = _city.bounds_local_crs(area, 200.0)
+    ut = match_utglobus([f.geom for f in feet], read_utglobus(os.path.join(raw, "utglobus", "Hyderabad.gpkg"), ut_box))
+    back: Transformer = _city.transformer_from_local_crs(area)
+    rows: list[CityBuilding] = []
+    tiers: dict[str, int] = dict.fromkeys(HEIGHT_TIERS, 0)
+    n_small = n_multi = n_qa = n_ut = 0
+    for f, hcheck in zip(feet, ut, strict=True):
+        ob = obs[f.oid]
+        n_qa += max_over_median(ob, rule)
+        n_ut += hcheck is not None
+        dec = decide(rule, anchors.get(f.oid), ob)
+        pieces = _pieces(f.geom)
+        n_multi += len(pieces) > 1
+        for k, poly in enumerate(pieces):
+            row = bag._row(area, back, poly, f.oid if len(pieces) == 1 else f"{f.oid}#{k}", dec.h, dec.rung, dec.rung != "fill")
+            if row is None:
+                n_small += 1
+                continue
+            if hcheck is not None:
+                row["hCheck"] = round(hcheck, 2)
+                row["flag"] = abs(row["h"] - hcheck) > float(_city.DISAGREE_M)
+            if dec.hb is not None:
+                row["hb"] = dec.hb
+            if dec.ref is not None:
+                row["hRef"] = dec.ref
+            tiers[dec.rung] += 1
+            rows.append(row)
+    n_fill = tiers["fill"]
+    shas = {n: SHA256[n] for n in SHA256 if n != "ob_stats.csv"}
+    doc = CityBuildingsFile(
+        city=area.city, area=area.id, name=area.name, centre=[area.centre.lat, area.centre.lon], sizeM=float(area.size_m),
+        release="Overture Maps 2026-11-18.0", retrieved=retrieved, count=len(rows), source=SOURCE, heightSource=HEIGHT_SOURCE,
+        heightNote=height_note(), fillFraction=round(n_fill / max(1, len(rows)), 4), heightTiers=tiers, pointCloudMix={},
+        crossCheck=CROSS_CHECK, sourceSha256=shas,
+        qa={"obMaxOverMedianGt1.5": n_qa, "obMedianAccepted": sum(o.accepted for o in obs.values()), "footprints": len(feet)}, b=rows)
+    rep = AreaReport(len(feet), len(rows), tiers, doc["fillFraction"], sum(r["flag"] for r in rows), n_qa, sum(o.accepted for o in obs.values()),
+                     n_ut, compared, len(bad), n_small, n_multi)
+    return doc, rep
+
+
+# ── self-test ──────────────────────────────────────────────────────────────
+
+def _write_tile(path: str, left: float, top: float, band2: npt.NDArray[np.float32]) -> None:
+    h, w = band2.shape
+    with rasterio.open(path, "w", driver="GTiff", width=w, height=h, count=3, dtype="float32", crs="EPSG:32644",
+                       transform=from_origin(left, top, OB_RES_M, OB_RES_M), nodata=OB_NODATA) as dst:
+        dst.write(np.zeros_like(band2), 1)
+        dst.write(band2, 2)
+        dst.write(np.ones_like(band2), 3)
+
+
+def self_test() -> None:
+    import tempfile
+    rule = HeightRule(1.0, Metres(-6.22), Metres(7.05), Metres(40.0), 1.5)
+
+    def ob(median: float | None, mx: float | None = None) -> ObStat:
+        return ObStat(None if median is None else Metres(median), None if mx is None else Metres(mx), "t")
+
+    pub = Anchor("published", Metres(101.05), {"id": "towers-audited:x", "url": "u"})
+    flo = Anchor("floors", Metres(24.0), {"id": "landmark-heights-v2:y", "url": "u"})
+    # rung order: published > floors > ob25d (<= 40.0) > ob25d-unverified (> 40.0) > fill
+    assert decide(rule, pub, ob(12.0)).rung == "published" and decide(rule, pub, ob(12.0)).h == 101.05
+    assert decide(rule, flo, ob(12.0)).rung == "floors" and decide(rule, flo, None).ref == flo.ref
+    d = decide(rule, None, ob(12.0))
+    assert (d.rung, d.h, d.hb, d.ref) == ("ob25d", 12.0, [5.8, 19.1], None), d
+    assert decide(rule, None, ob(40.0)).rung == "ob25d" and decide(rule, None, ob(40.0)).hb == [33.8, 47.0]    # the 40.0 m boundary is inclusive
+    u = decide(rule, None, ob(40.01))
+    assert (u.rung, u.hb, u.h) == ("ob25d-unverified", None, 40.01), u
+    assert decide(rule, None, ob(97.5)).rung == "ob25d-unverified"
+    f = decide(rule, None, ob(None))
+    assert (f.rung, f.h, f.hb) == ("fill", 2.5, None) and decide(rule, None, None).rung == "fill"
+    # the band's low end clamps at 0
+    assert decide(rule, None, ob(3.0)).hb == [0.0, 10.1] and decide(rule, None, ob(6.22)).hb == [0.0, 13.3]
+    assert HEIGHT_TIERS == ("published", "floors", "ob25d", "ob25d-unverified", "fill")
+    assert set(HEIGHT_TIERS) <= set(get_args(_city.HSource))
+    assert max_over_median(ob(10.0, 15.1), rule) and not max_over_median(ob(10.0, 15.0), rule) and not max_over_median(ob(None, None), rule)
+
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+        # a wrong sha is refused, an unpinned file is refused
+        p = os.path.join(td, "tile_x.tif")
+        with open(p, "wb") as fh:
+            fh.write(b"not the tile")
+        for pins in ({"tile_x.tif": "0" * 64}, {}):
+            try:
+                verify(p, pins)
+            except SystemExit:
+                pass
+            else:
+                raise AssertionError("a sha256 mismatch / an unpinned file must refuse")
+        assert verify(p, {"tile_x.tif": hashlib.sha256(b"not the tile").hexdigest()}) == os.path.realpath(p)
+
+        # OB median over a seam: two tiles side by side, a footprint across the join. Pixels: 10 m left, 20 m right, 0 elsewhere.
+        a = np.zeros((40, 40), dtype=np.float32)
+        a[:, :] = 10.0
+        b = np.zeros((40, 40), dtype=np.float32)
+        b[:, :] = 20.0
+        b[0, 0] = OB_NODATA
+        _write_tile(os.path.join(td, "a.tif"), 1000.0, 2000.0, a)         # x 1000..1020
+        _write_tile(os.path.join(td, "b.tif"), 1020.0, 2000.0, b)         # x 1020..1040
+        rd = ObReader([os.path.join(td, "b.tif"), os.path.join(td, "a.tif")])   # order must not matter
+        try:
+            across = shapely.box(1015.0, 1990.0, 1025.0, 1995.0)           # 5 m each side of the seam: 50 % of pixels 10, 50 % 20
+            s = rd.stat(across)
+            assert s.median_m == 15.0 and s.max_m == 20.0, s
+            rd.preload((1000.0, 1980.0, 1040.0, 2000.0))
+            assert rd.stat(across) == s, "the preloaded window and a direct read disagree"
+            assert rd.stat(shapely.box(1030.0, 1990.0, 1032.0, 1992.0)).median_m == 20.0
+            only_a = rd.stat(shapely.box(1002.0, 1995.0, 1006.0, 1998.0))
+            assert only_a.median_m == 10.0
+            assert not rd.stat(shapely.box(5000.0, 1990.0, 5004.0, 1994.0)).accepted and rd.stat(shapely.box(5000.0, 1990.0, 5004.0, 1994.0)).note == "outside tiles"
+            # a footprint mostly on nodata (< 20 % positive) is not accepted: half off the top edge of the tiles
+            edge = rd.stat(shapely.box(1005.0, 2000.0 - 1.0, 1007.0, 2000.0 + 9.0))
+            assert not edge.accepted and "positive fraction" in edge.note, edge
+        finally:
+            rd.close()
+
+        # anchors from synthetic tables: filed, under construction, low confidence, forbidden names, unflagged-only towers
+        lm_head = "name,best_height_m,best_height_basis,build_status,overture_id,source_url"
+        lm_rows = ["A,50,published (high),built,id-a,http://a", "B,60,filed (EC) (high),built,id-b,http://b",
+                   "C,70,published (medium),under construction,id-c,http://c", "D,24,floors estimate (medium; 4 m/storey),unknown,id-d,http://d",
+                   "E,30,floors estimate (low; 4 m/storey),built,id-e,http://e", "Qualcomm Commerzone (KRC),100,published (medium),built,id-f,http://f",
+                   "F,40,floors estimate (high; 4 m/storey),built,id-g,http://g", "G,45,published (medium),proposed,id-h,http://h"]
+        tw_head = ("name,height_m_published,status,source_url,footprint_match,overture_id,used_in_stats_audited,confidence_audited,"
+                   "audit_flag,stats_group_audited")
+        tw_rows = ["T1,101.05,completed,http://t1,ok,id-t1,yes,medium,,A published", "T2,153,completed,http://t2,ok,id-t2,yes,high,cited page lacks 153 m,A published",
+                   "T3,90,under construction,http://t3,ok,id-t3,yes,high,,A published", "T4,80,completed,http://t4,ok,id-t4,yes,low,,A published",
+                   "T5,70,completed,http://t5,ok,id-g,yes,high,,A published", "T6,60,completed,http://t6,ok,id-t6,yes,high,,B floors-only"]
+        lmp, twp = os.path.join(td, "lm.csv"), os.path.join(td, "tw.csv")
+        with open(lmp, "w", encoding="utf-8") as out:
+            out.write("\n".join([lm_head, *lm_rows]) + "\n")
+        with open(twp, "w", encoding="utf-8") as out:
+            out.write("\n".join([tw_head, *tw_rows]) + "\n")
+        pins = {"lm.csv": hashlib.sha256(open(lmp, "rb").read()).hexdigest(), "tw.csv": hashlib.sha256(open(twp, "rb").read()).hexdigest()}
+        got = read_anchors(lmp, twp, pins)
+        assert sorted(got) == ["id-a", "id-d", "id-g", "id-t1"], sorted(got)
+        assert got["id-g"].rung == "published" and got["id-g"].height_m == 70.0 and got["id-g"].ref["id"] == "towers-audited:id-g", "published beats floors"
+        assert got["id-d"].rung == "floors" and got["id-a"].ref == {"id": "landmark-heights-v2:id-a", "url": "http://a"}
+
+    # UT-GLOBUS match: the polygon with the largest share >= 50 %, height clipped to [0, 150]; None when no polygon covers half
+    foot = [shapely.box(0, 0, 10, 10), shapely.box(100, 0, 110, 10), shapely.box(200, 0, 210, 10), shapely.box(300, 0, 310, 10)]
+    polys = [shapely.box(-1, -1, 7, 11), shapely.box(100, 0, 104, 10), shapely.box(200, 0, 230, 10), shapely.box(205, 0, 209, 10)]
+    m = match_utglobus(foot, UtGlobus(polys, [9.0, 30.0, 400.0, 12.0]))
+    assert m == [9.0, None, 150.0, None], m
+    assert match_utglobus(foot, UtGlobus([], [])) == [None] * 4
+
+    # the note carries HEIGHTS-STATEMENT's sentences and no forbidden wording
+    note = height_note()
+    for banned in ("validated", "calibrated", "over-read", "accurate to"):
+        assert banned not in (note + CROSS_CHECK).lower(), banned
+    assert "4 of 8 published heights" in note and note.startswith("Building heights from Google Open Buildings 2.5D (2023)")
+
+    staged = os.path.join(_city.raw_dir("hyderabad"), "obheights", "tile_8qaURWYP6Fk.tif")
+    note_staged = "tiles not staged: parity against ob_stats.csv skipped"
+    if os.path.isfile(staged):
+        note_staged = _self_test_parity()
+    print(f"_src_obheights self-test: ok (ladder order, 40.0 m boundary, band clamp, sha refusal, seam read, anchors, UT-GLOBUS match; {note_staged})")
+
+
+def _self_test_parity(sample: int = 300) -> str:
+    """With the tiles staged: recompute the OB stat of a spread of footprints of each area and require the research csv's values; and, for
+    the committed buildings files, every ob25d / ob25d-unverified row's h equals the csv median to the row's 2-decimal rounding."""
+    raw = _city.raw_dir("hyderabad")
+    oracle = os.path.join(raw, "heights", "ob_stats.csv")
+    if not os.path.isfile(oracle):
+        return "ob_stats.csv not staged: parity skipped"
+    tiles = [os.path.join(raw, "obheights", n) for n in ("tile_0PX-jEEaiBo.tif", "tile_8qaURWYP6Fk.tif")]
+    for t in tiles:
+        verify(t)
+    reader = ObReader(tiles)
+    compared = 0
+    try:
+        for area in (a for a in _city.AREAS.values() if a.city == "hyderabad"):
+            feet = read_footprints(os.path.join(raw, "overture", "overture-2026-11-18.0-buildings.parquet"), area)
+            pick = feet[::max(1, len(feet) // sample)]
+            n, bad = check_parity(oracle, {f.oid: reader.stat(f.geom) for f in pick})
+            assert not bad, (area.id, bad[:3])
+            compared += n
+    finally:
+        reader.close()
+    with open(verify(oracle), encoding="utf-8", newline="") as fh:
+        med = {r["overture_id"]: float(r["median_m"]) for r in csv.DictReader(fh) if r["accepted"] == "True"}
+    shipped = 0
+    for area in (a for a in _city.AREAS.values() if a.city == "hyderabad"):
+        path = os.path.join(_city.data_dir("hyderabad"), f"{area.id}-buildings.json")
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            doc = cast(CityBuildingsFile, json.load(fh))
+        for r in doc["b"]:
+            oid = r["src_id"].split("#")[0]
+            if r["hSource"] in ("ob25d", "ob25d-unverified") and oid in med:      # the csv's universe is a lon/lat box: a few edge ids are not in it
+                shipped += 1
+                assert abs(r["h"] - med[oid]) <= 0.005 + 1e-6, r["src_id"]
+    return f"parity with ob_stats.csv: {compared} footprints recomputed, {shipped} shipped rows checked, 0 mismatches"
+
+
+if __name__ == "__main__":
+    self_test()

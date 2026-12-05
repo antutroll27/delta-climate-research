@@ -1,0 +1,71 @@
+{
+  "r": 1.0,
+  "band_lo": -6.22,
+  "band_hi": 7.05,
+  "ceiling_m": 98.0,
+  "max_median_flag": 1.5,
+  "fit_max_m": 40.0,
+  "unverified_from_m": 40.0,
+  "statistic": "OB 2.5D band 2 median over pixels > 0 in the Overture footprint",
+  "decision": "ship r = 1.0",
+  "decider": "primary variant",
+  "r_fitted_on_all_primary": 1.0968,
+  "r_fitted_on_all_gapcap": 1.0968,
+  "band_raw_median_lo": -6.22,
+  "band_raw_median_hi": 7.05,
+  "label_counts": {
+    "primary": {
+      "collected": 161,
+      "after_filters": 161,
+      "after_dedupe": 159,
+      "clusters_collapsed_from": 31,
+      "clusters_collapsed_to": 22,
+      "labels": 150,
+      "valid_ob": 148,
+      "fit_eval_le40": 122,
+      "band_40_98": 20,
+      "over_98": 6,
+      "no_ob": 2
+    },
+    "gapcap": {
+      "collected": 120,
+      "after_filters": 120,
+      "after_dedupe": 119,
+      "clusters_collapsed_from": 31,
+      "clusters_collapsed_to": 22,
+      "labels": 110,
+      "valid_ob": 108,
+      "fit_eval_le40": 90,
+      "band_40_98": 12,
+      "over_98": 6,
+      "no_ob": 2
+    }
+  },
+  "flag_counts": {
+    "banjara-jubilee": {
+      "footprints": 8393,
+      "with_ob": 7615,
+      "flagged": 2160
+    },
+    "hitec-madhapur": {
+      "footprints": 8281,
+      "with_ob": 7207,
+      "flagged": 2053
+    },
+    "gachibowli-iiit": {
+      "footprints": 3302,
+      "with_ob": 2739,
+      "flagged": 997
+    }
+  },
+  "input_sha256": {
+    "icesat2/per_building_comparisons.csv": "762bb65697906771cc6647385e4becf77e6c399cbce9e73e8ca05a07859be3ef",
+    "icesat2/gapcap/per_building_gapcap_200m.csv": "464c540ce91c055f601d197f1f673a474ebb3c4b6ee63bd599db73fd83d12bf2",
+    "landmark-heights/landmark-heights-all-nocomment.csv": "5cbde22dca5c201a85ec35e832acec48937620a812df4dbcfb2883efb493bd9c",
+    "osint/towers-audited.csv": "dc00cbe9a38fd398fe817df197041b224a822e7d9955e76c36f462e9e7bffe5c",
+    "data/raw/overture-buildings-2026-11-18.0.parquet": "7c051a96daa928328a11ab16707a1d930ca70d91d95cdd065eb9fd8ecc9936b6",
+    "height-model/work/overture-region.parquet": "94e889f7d7a4eeb060f2bda15bb034e6c68ca57560cbb015a1454e3c22ced78c",
+    "data/raw/open-buildings-2.5d-2023/tile_0PX-jEEaiBo.tif": "cd47a9f567e06a22a3764819d5e25130f72bc5a070ea3e465a0283a518f31cd6",
+    "data/raw/open-buildings-2.5d-2023/tile_8qaURWYP6Fk.tif": "24031126a8749c90221ff4abb4516c280850b02b00911b7fa6e596f31845a799"
+  }
+}

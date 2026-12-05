@@ -1,7 +1,7 @@
 {
  "city": "hyderabad",
  "retrieved": "2026-12-06",
- "note": "Raw inputs of the P2a layers (terrain, context, canopy) plus the staged inputs P2b will read. sha256 and sizes are from the research folder MANIFEST.md and P1-STAGING.md (every archive re-verified 7/7 on 2026-12-06); raw data is never committed. Heights, surface and LST sources join in P2b-P2c.",
+ "note": "Raw inputs of every Hyderabad layer (terrain, context, canopy, buildings). sha256 and sizes are from the research folder MANIFEST.md and P1-STAGING.md (every archive re-verified 7/7 on 2026-12-06); raw data is never committed. Surface and LST sources join in P2c.",
  "sources": [
   {
    "id": "overture-water",
@@ -29,7 +29,7 @@
   },
   {
    "id": "overture-buildings",
-   "role": "footprints (P2b; not read in P2a)",
+   "role": "footprints (buildings layer, clipped by centroid per area)",
    "name": "Overture Maps buildings/building",
    "release": "2026-11-18.0",
    "archive": "overture-buildings-2026-11-18.0.parquet",
@@ -91,7 +91,7 @@
   },
   {
    "id": "open-buildings-2.5d",
-   "role": "building heights (P2b; staged, not read in P2a)",
+   "role": "building heights: the median of band 2 over positive pixels in each footprint (buildings layer; ladder rungs ob25d / ob25d-unverified)",
    "name": "Open Buildings 2.5D Temporal, 2023, EPSG:32644",
    "files": [
     {
@@ -109,11 +109,39 @@
   },
   {
    "id": "utglobus",
-   "role": "independent height cross-check only (P2b; never blended)",
+   "role": "independent height cross-check only (hCheck; never blended into h)",
    "name": "UT-GLOBUS, Asia/Hyderabad",
    "file": "Hyderabad.gpkg",
    "sha256": "eb5c7e38803d3e1fbc3bba707d260dd5362b7487ffb6f5b56c53c6b769b74c2c",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "bytes": 374214656
+  },
+  {
+   "id": "height-rule",
+   "role": "the pre-registered Open Buildings median rule (r = 1.0, 80 % band -6.22 / +7.05 m valid up to 40 m, flag max > 1.5 x median); a committed copy of the research folder's height-rule/rule.json",
+   "file": "height-rule.json",
+   "sha256": "20a8585285d782f16825b8aa15bba19b8285112b2922a797b5f6d691f05c10c9",
+   "committed": "data/cities/hyderabad/height-rule.json"
+  },
+  {
+   "id": "landmark-heights-v2",
+   "role": "published and floors-based anchors (ladder rungs published / floors)",
+   "file": "landmark-heights-all-nocomment.csv",
+   "sha256": "5cbde22dca5c201a85ec35e832acec48937620a812df4dbcfb2883efb493bd9c",
+   "note": "Rows with best_height_basis published (high|medium) or floors estimate (high|medium), not under construction or proposed; filed/EC values and the HEIGHTS-STATEMENT claim-8 names are excluded. Per-row source URLs travel in each building's hRef."
+  },
+  {
+   "id": "towers-audited",
+   "role": "published tower heights (ladder rung published)",
+   "file": "towers-audited.csv",
+   "sha256": "dc00cbe9a38fd398fe817df197041b224a822e7d9955e76c36f462e9e7bffe5c",
+   "note": "Group 'A published', used in the audited stats, footprint match ok, confidence high or medium, status completed, no audit flag."
+  },
+  {
+   "id": "ob-stats-oracle",
+   "role": "parity oracle only: the research run's per-footprint Open Buildings median/max; every footprint the build shares with it must reproduce it to 1e-6 m",
+   "file": "ob_stats.csv",
+   "sha256": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"
   }
  ]
 }

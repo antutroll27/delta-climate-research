@@ -15,7 +15,8 @@ processed JSON goes to `data/cities/<city>/` and is committed.
 
 HYDERABAD (P2a): terrain is `_src_glo30` (the staged Copernicus GLO-30 surface model), context is clipped from the sha-verified LOCAL Overture
 archive (never S3: the release leaves the bucket in January 2027), canopy is the shared CHM reader with a two-tile mosaic for the one square
-that straddles a seam. `buildings` is P2b (`_src_obheights`) and refuses to run for Hyderabad until then.
+that straddles a seam. `buildings` (P2b-2) is `_src_obheights`: Overture footprints from the archive, the five-rung heights ladder
+(published > floors > Open Buildings 2.5D median > the same median above 40 m > fill) and the UT-GLOBUS cross-check. Run it before `canopy`.
 
 Kolkata and Bengaluru have their own frozen pipelines (`fetch-buildings.py`,
 `fetch-bangalore.py`) and are not touched by this script.
@@ -37,6 +38,7 @@ import _src_dem as dem                                 # noqa: E402
 import _src_glo30 as glo30                             # noqa: E402
 import _src_overture as ovt                            # noqa: E402
 import _src_canopy as canopy                           # noqa: E402
+import _src_obheights as obh                           # noqa: E402
 from _city import Area, CityBuilding, CityBuildingsFile, CityTerrainFile   # noqa: E402
 
 TODAY = datetime.date.today().isoformat()
@@ -59,7 +61,29 @@ def write_json(path: str, doc: object) -> None:
 
 # ── buildings ──────────────────────────────────────────────────────────────
 
+def fetch_buildings_hyderabad(area: Area) -> None:
+    raw = _city.raw_dir(area.city)
+    rule = obh.load_rule(os.path.join(_city.data_dir(area.city), "height-rule.json"))
+    anchors = obh.read_anchors(os.path.join(raw, "heights", "landmark-heights-all-nocomment.csv"), os.path.join(raw, "heights", "towers-audited.csv"))
+    doc, rep = obh.build_area(area, raw, TODAY, rule, anchors)
+    problems = validate_buildings_file(area, doc)
+    assert not problems, problems
+    write_json(out_path(area, "buildings"), doc)
+    hs = [r["h"] for r in doc["b"]]
+    p50, p95 = bag.percentiles(hs, (50.0, 95.0))
+    print(f"\nwrote {out_path(area, 'buildings')} ({os.path.getsize(out_path(area, 'buildings')) / 1e6:.1f} MB)")
+    print(f"  Overture footprints in the square {rep.footprints}   rows {rep.rows}   split multipolygons {rep.split_multi}   slivers dropped {rep.dropped_small}")
+    print(f"  rungs {rep.tiers}   fill fraction {rep.fill_fraction:.4f}")
+    print(f"  OB median accepted {rep.ob_accepted}   UT-GLOBUS matched {rep.ut_matched}   flagged (|h - hCheck| > {float(_city.DISAGREE_M):g} m) {rep.flagged}")
+    print(f"  INTERNAL QA, OB max > 1.5 x median: {rep.qa_max_over_median}")
+    print(f"  parity with ob_stats.csv: {rep.parity_compared} footprints compared, {rep.parity_mismatches} mismatches")
+    print(f"  h p50 {p50:.2f} m  p95 {p95:.2f} m  max {max(hs):.2f} m")
+
+
 def fetch_buildings(area: Area) -> None:
+    if area.city == "hyderabad":
+        fetch_buildings_hyderabad(area)
+        return
     raw = os.path.join(_city.raw_dir(area.city), "3dbag")
     tiles = bag.list_tiles(area, raw)
     print(f"{len(tiles)} tiles of 3D BAG {bag.RELEASE} touch the box + {bag.TILE_PAD_M:.0f} m "
@@ -192,20 +216,8 @@ def read_doc(area: Area, layer: str) -> object:
 
 def fetch_canopy(area: Area) -> None:
     ctx = cast(_city.CityContextFile, read_doc(area, "context"))
-    if area.city == "hyderabad" and not os.path.isfile(out_path(area, "buildings")):
-        # No buildings layer until P2b. Trees are placed from the CHM and dropped only inside roads; the file says so and P2b re-runs this.
-        bdoc = CityBuildingsFile(city=area.city, area=area.id, name=area.name, centre=[area.centre.lat, area.centre.lon], sizeM=float(area.size_m),
-                                 release="", retrieved=TODAY, count=0, source="", heightSource="", heightNote="", fillFraction=0.0,
-                                 heightTiers={}, pointCloudMix={}, crossCheck="", b=[])
-        print("  PROVISIONAL: no buildings file yet (P2b), so no tree is dropped for standing inside a building")
-        provisional = True
-    else:
-        bdoc = cast(CityBuildingsFile, read_doc(area, "buildings"))
-        provisional = False
+    bdoc = cast(CityBuildingsFile, read_doc(area, "buildings"))
     doc, path = canopy.build_canopy(area, ctx, bdoc, vrt_dir=os.path.join(_city.raw_dir(area.city), "chm"))
-    if provisional:
-        doc["method"] += (" PROVISIONAL: written before the buildings layer existed, so no tree is dropped for standing inside a building "
-                          "(droppedInBuildings is 0 by construction); re-run after the buildings are written.")
     write_json(out_path(area, "canopy"), doc)
     print(f"\nwrote {out_path(area, 'canopy')} ({os.path.getsize(out_path(area, 'canopy')) / 1e6:.2f} MB)")
     print(f"  CHM tile {path}")
@@ -221,9 +233,12 @@ def fetch_canopy(area: Area) -> None:
 # ── self-test (offline) ────────────────────────────────────────────────────
 
 def validate_buildings_file(area: Area, doc: CityBuildingsFile) -> list[str]:
-    """Contract checks on a written buildings file: shape, h >= 0, every p inside the box + 50 m."""
+    """Contract checks on a written buildings file: shape, h >= 0, every p inside the box + 50 m (Hyderabad: + 150 m)."""
     bad: list[str] = []
-    lim = area.size_m / 2.0 + 50.0
+    hyd = area.city == "hyderabad"
+    allowed = ("published", "floors", "ob25d", "ob25d-unverified", "fill") if hyd else ("3dbag-p70", "3dbag-p70-ahn4-ground", "fill")
+    # A footprint is clipped by centroid, so a long building on the edge reaches past the square (Hyderabad: one runs 63 m over).
+    lim = area.size_m / 2.0 + (150.0 if hyd else 50.0)
     if doc["count"] != len(doc["b"]):
         bad.append(f"count {doc['count']} != len(b) {len(doc['b'])}")
     for i, b in enumerate(doc["b"]):
@@ -239,11 +254,21 @@ def validate_buildings_file(area: Area, doc: CityBuildingsFile) -> list[str]:
         if max(abs(v) for v in b["p"]) > lim:
             bad.append(f"row {i}: vertex outside +-{lim:.0f} m")
             break
-        if b["hSource"] not in ("3dbag-p70", "3dbag-p70-ahn4-ground", "fill"):
+        if b["hSource"] not in allowed:
             bad.append(f"row {i}: hSource {b['hSource']}")
+            break
+        if hyd and (("hb" in b) != (b["hSource"] == "ob25d") or ("hRef" in b) != (b["hSource"] in ("published", "floors"))):
+            bad.append(f"row {i}: hb / hRef do not match hSource {b['hSource']}")
+            break
+        if "hb" in b and not 0.0 <= b["hb"][0] <= b["h"] <= b["hb"][1]:
+            bad.append(f"row {i}: band {b['hb']} does not bracket h {b['h']} from 0")
             break
     if sum(doc["heightTiers"].values()) != doc["count"]:
         bad.append("heightTiers do not sum to count")
+    if hyd and list(doc["heightTiers"]) != list(obh.HEIGHT_TIERS):
+        bad.append(f"heightTiers keys {list(doc['heightTiers'])} are not the ladder {list(obh.HEIGHT_TIERS)}")
+    if hyd and sum(1 for b in doc["b"] if b["hSource"] == "fill") != doc["heightTiers"].get("fill"):
+        bad.append("heightTiers.fill does not match the rows")
     return bad
 
 
@@ -340,12 +365,17 @@ def self_test() -> None:
         problems = ovt.validate_context_file(area, cdoc)
         assert not problems, problems
         note += f"; context file ({len(cdoc['water'])} water, {len(cdoc['green'])} green, {len(cdoc['roads'])} roads) satisfies the contract"
-    # Hyderabad's committed files, when present, pass their own contracts (terrain by `_src_glo30`, context by `_src_overture`).
+    # Hyderabad's committed files, when present, pass their own contracts (terrain by `_src_glo30`, context by `_src_overture`, buildings above).
     for ha in (a for a in _city.AREAS.values() if a.city == "hyderabad"):
         hp = out_path(ha, "terrain")
         if os.path.isfile(hp):
             with open(hp, encoding="utf-8") as fh:
                 problems = glo30.validate_terrain_file(ha, cast(CityTerrainFile, json.load(fh)))
+            assert not problems, (ha.id, problems)
+        hp = out_path(ha, "buildings")
+        if os.path.isfile(hp):
+            with open(hp, encoding="utf-8") as fh:
+                problems = validate_buildings_file(ha, cast(CityBuildingsFile, json.load(fh)))
             assert not problems, (ha.id, problems)
         hp = out_path(ha, "context")
         if os.path.isfile(hp):
@@ -356,6 +386,7 @@ def self_test() -> None:
     dem.self_test()
     glo30.self_test()
     ovt.self_test()
+    obh.self_test()
     canopy.self_test()
     print(f"fetch-city self-test: ok ({note}); RD->WGS84 '{op_desc}' accuracy {op_acc:g} m")
 
@@ -378,9 +409,6 @@ def main(argv: list[str]) -> int:
     asked = set(LAYERS) if args.layer == "all" else set(args.layer.split(","))
     if asked - set(LAYERS):
         ap.error(f"unknown layer(s) {sorted(asked - set(LAYERS))}; choose from {', '.join(LAYERS)}, all")
-    if args.city == "hyderabad" and "buildings" in asked:
-        raise SystemExit("--layer buildings for hyderabad is not implemented until P2b (_src_obheights and the heights ladder); "
-                         "run --layer terrain,context,canopy")
     for a in areas:
         if "buildings" in asked:
             fetch_buildings(a)
