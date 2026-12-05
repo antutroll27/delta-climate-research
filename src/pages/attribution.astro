@@ -17,7 +17,8 @@ const records = allWardRecords();
 /* Keyed by LAYER + DATASET, not by dataset alone. A licence attaches to how the
    data reaches us, not to the dataset in the abstract — Google Open Buildings
    supplies both our footprints (via Overture, so ODbL governs) and our heights
-   (direct from Earth Engine, so CC BY 4.0 governs). Collapsing those into one
+   (direct from Earth Engine, and we elect ODbL for them too, so ODbL governs both,
+   by different routes). Collapsing those into one
    row per dataset forced a single licence onto two different answers, and the
    published table was wrong because of it. */
 const shipped = new Map<string, {
@@ -64,10 +65,10 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Da
     </table></div>
     {differs.length > 0 && (
       <>
-        <p><strong>Where the two differ, and why it matters.</strong> Overture publishes its buildings theme as ODbL <em>as a whole</em>, so every footprint reaching us through it is governed by ODbL no matter what its contributor released it under.</p>
+        <p><strong>Where the two differ, and why it matters.</strong> Overture publishes its buildings theme as ODbL <em>as a whole</em>, so every footprint reaching us through it is governed by ODbL no matter what its contributor released it under. Where a source is dual-licensed and we take it direct, as with Google's building heights, we elect ODbL.</p>
         <ul>
           {differs.map((e) => (
-            <li><strong>{e.dataset}</strong> — <code>{e.sourceLicence}</code> at source, but <code>{e.governingLicence}</code> as we redistribute it, because the {e.layer} arrive via {e.via}.</li>
+            <li><strong>{e.dataset}</strong> — <code>{e.sourceLicence}</code> at source, but <code>{e.governingLicence}</code> as we redistribute it, {e.via ? <>because the {e.layer} arrive via {e.via}</> : <>because the source offers a choice of licences and we elect ODbL for the {e.layer}</>}.</li>
           ))}
         </ul>
         <p>This table previously showed only the source column. For Microsoft's footprints that read as <code>CDLA-Permissive-2.0</code> — a permissive licence with <em>no</em> share-alike — which would have led a reuser to the wrong obligation entirely. The governing column is the one to act on.</p>
@@ -93,7 +94,7 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Da
 
     <h2>Attribution notice</h2>
     <blockquote>
-      <p>Building footprints © OpenStreetMap contributors (ODbL), Google Open Buildings (CC BY 4.0) and Microsoft (CDLA-Permissive-2.0), via Overture Maps Foundation. Building heights from Google Open Buildings 2.5D Temporal (CC BY 4.0). Surface reflectance from Copernicus Sentinel-2. Canopy height © Meta / WRI (CC BY 4.0). Meteorological forcing from NASA POWER. Live ambient readings © Norwegian Meteorological Institute (NLOD / CC BY 4.0); airport observations (METAR) from the NOAA Aviation Weather Center, aviationweather.gov (US Government work, public domain); the Schiphol reports are KNMI's (bron: KNMI, CC BY 4.0), and KNMI is not involved in this derived product and does not necessarily endorse its purport. Thermal validation from NASA ECOSTRESS via LP DAAC; height validation from NASA ICESat-2. Data are used as-is for planning and research; each source's licence travels with it.</p>
+      <p>Building footprints © OpenStreetMap contributors (ODbL), Google Open Buildings (CC BY 4.0) and Microsoft (CDLA-Permissive-2.0), via Overture Maps Foundation. Building heights from Google Open Buildings 2.5D Temporal (ODbL; dual-licensed CC BY 4.0 / ODbL). Surface reflectance from Copernicus Sentinel-2. Canopy height © Meta / WRI (CC BY 4.0). Meteorological forcing from NASA POWER. Live ambient readings © Norwegian Meteorological Institute (NLOD / CC BY 4.0); airport observations (METAR) from the NOAA Aviation Weather Center, aviationweather.gov (US Government work, public domain); the Schiphol reports are KNMI's (bron: KNMI, CC BY 4.0), and KNMI is not involved in this derived product and does not necessarily endorse its purport. Thermal validation from NASA ECOSTRESS via LP DAAC; height validation from NASA ICESat-2. Data are used as-is for planning and research; each source's licence travels with it.</p>
     </blockquote>
 
     <h2>Share-alike: we take the stricter reading</h2>

@@ -70,7 +70,7 @@ export const LICENCES: Readonly<Record<string, { readonly licence: string; reado
   },
   'Google Open Buildings': {
     licence: 'CC-BY-4.0 OR ODbL-1.0', holder: 'Google Research', url: 'https://sites.research.google/gr/open-buildings/',
-    note: 'DUAL-LICENSED at source — Google offers CC BY 4.0 or ODbL v1.0 and lets the user elect. We elect ODbL for the footprints, which is what makes declaring the exports as ODbL Derivative Databases lawful rather than an unlawful downstream restriction on CC-BY material. Footprints reach us via Overture, so ODbL governs those as we redistribute them; heights are taken DIRECT from the 2.5D Temporal product (zonal p65) via Earth Engine and remain CC-BY-4.0.',
+    note: 'DUAL-LICENSED at source — Google offers CC BY 4.0 or ODbL v1.0 and lets the user elect. We elect ODbL for the footprints and the heights alike, which is what makes declaring the exports as ODbL Derivative Databases lawful rather than an unlawful downstream restriction on CC-BY material. Footprints reach us via Overture, so ODbL governs those as we redistribute them; heights are taken DIRECT from the 2.5D Temporal product (zonal p65) via Earth Engine, and we use them under ODbL too (founder election, 6 Dec 2026).',
   },
   'Microsoft ML Buildings': {
     licence: 'CDLA-Permissive-2.0', holder: 'Microsoft', url: 'https://github.com/microsoft/GlobalMLBuildingFootprints',
@@ -149,8 +149,8 @@ const VIA_OVERTURE = { via: 'Overture Maps buildings theme', governing: 'ODbL-1.
 /** The non-footprint layers every Kolkata ward carries. Footprint datasets come
  *  from the provenance file; these are the same for all three and are stated once. */
 const KOLKATA_LAYERS: readonly { readonly layer: string; readonly dataset: string; readonly governing?: string }[] = [
-  // dual-licensed at source; taken DIRECT (not via Overture), and we elect CC BY 4.0
-  { layer: 'building heights',            dataset: 'Google Open Buildings', governing: 'CC-BY-4.0' },
+  // dual-licensed at source; taken DIRECT (not via Overture), and we elect ODbL (founder, 6 Dec 2026)
+  { layer: 'building heights',            dataset: 'Google Open Buildings', governing: 'ODbL-1.0' },
   { layer: 'surface: vegetation + albedo', dataset: 'Sentinel-2 L2A' },
   { layer: 'canopy / trees',              dataset: 'Meta / WRI Canopy Height Map' },
   { layer: 'meteorological forcing',      dataset: 'NASA POWER' },

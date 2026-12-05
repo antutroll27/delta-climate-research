@@ -105,12 +105,12 @@ test.describe('@v2 merged', () => {
     await expect(page.locator('.brf-org')).toBeVisible();
     for (const sel of ['nav.rail', '.toolbar', '#v2Key', '.brf-acts']) await expect(page.locator(sel), sel).toBeHidden();
     /* FINAL (founder, 19 Oct): the printed brief carries the credits of what it shows, matching the on-screen sources and licences: the Copernicus Sentinel-2 notice (years from the
-       pipeline's provenance, data/dc-urs/sentinel.json), Overture footprints, Google heights CC BY 4.0, OpenStreetMap roads and water ODbL, and the ward boundary where one is drawn. */
+       pipeline's provenance, data/dc-urs/sentinel.json), Overture footprints, Google heights ODbL, OpenStreetMap roads and water ODbL, and the ward boundary where one is drawn. */
     const years = (JSON.parse(readFileSync('data/dc-urs/sentinel.json', 'utf8')) as { years_requested: number[] }).years_requested;
     const credits = page.locator('.brf-credits');
     await expect(credits, 'the credits are on the printed page').toBeVisible();
     const text = await credits.innerText();
-    for (const t of ['Overture Maps Foundation', 'Heights Google Open Buildings 2.5D', 'CC BY 4.0', 'Roads \u00a9 OpenStreetMap', 'Water \u00a9 OpenStreetMap', 'ODbL',
+    for (const t of ['Overture Maps Foundation', 'Heights Google Open Buildings 2.5D', 'Roads \u00a9 OpenStreetMap', 'Water \u00a9 OpenStreetMap', 'ODbL',
       `Contains modified Copernicus Sentinel data ${years[0]}\u2013${years[years.length - 1]}`]) expect(text, t).toContain(t);
     await expect(credits.locator('a[href*="Sentinel_Data_Legal_Notice"]'), 'the Copernicus legal notice is linked, and its address is printed after the link').toHaveCount(1);
     expect(await credits.locator('a[href*="Sentinel_Data_Legal_Notice"]').evaluate((e) => getComputedStyle(e, '::after').content)).toContain('Sentinel_Data_Legal_Notice');
