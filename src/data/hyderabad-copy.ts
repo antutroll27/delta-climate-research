@@ -1,16 +1,19 @@
 /**
  * Hyderabad's user-visible words about heights and wards, in ONE file so they can be audited against their sources.
  *
- * EVERY HEIGHTS SENTENCE COMES FROM /Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md (post-audit, 2026-12-05),
- * used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
+ * EVERY HEIGHTS SENTENCE COMES FROM /Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md (post-audit, 2026-12-05,
+ * with Amendment 1 of 2026-12-06, which supersedes its scope sentence), used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
  * dataset "over-reads" offices, never blames the terrain for the low bias, never gives a per-building precision, never calls a
  * tall-building or Gachibowli height "validated", and never quotes CTBUH. A test (tests/unit/hyderabad-copy.test.mjs) pins
  * the forbidden phrases out and the badge rule in.
  *
- * THE BADGE. Heights are "Checked" for Banjara-Jubilee ONLY (conclusive laser check: 60 buildings, 51 with ground measured
- * without bridging gaps over 200 m). HITEC-Madhapur is "Planned": its gap-capped run is UNDERPOWERED (26 buildings), and it flips
- * only if a capped re-run reaches n >= 30 (P0-AUDIT change 13). Gachibowli-IIIT is "Planned": 11 crossings. The badge never says
- * Validated or Calibrated (founder 2026-11-09; tests/unit/accuracy-tier-gate.test.mjs).
+ * THE BADGE. Heights are "Checked" for Banjara-Jubilee ONLY (conclusive laser check: 61 buildings under 40 m, 52 with ground
+ * measured without bridging gaps over 200 m; Amendment 1). HITEC-Madhapur is "Planned": not yet enough laser crossings once long
+ * bridged ground gaps are excluded (23 buildings under 40 m), and it flips only if a capped re-run reaches n >= 30 (P0-AUDIT change
+ * 13). Gachibowli-IIIT is "Planned": 9 crossings without bridged ground, 11 in all. The badge never says Validated or Calibrated
+ * (founder 2026-11-09; tests/unit/accuracy-tier-gate.test.mjs).
+ *
+ * THE AREA NAME in sentence text is "Jubilee Hills" (founder D5; the same square as "Banjara-Jubilee Hills"). The ids stay.
  *
  * PURE: no fs, no DOM, so a plain-node test can import it.
  */
@@ -27,17 +30,17 @@ export const HEIGHT_BADGE: Readonly<Record<HyderabadAreaId, HeightBadge>> = Obje
   'gachibowli-iiit': 'Planned',
 });
 
-/** HEIGHTS-STATEMENT.md "Primary sentence", verbatim. */
+/** HEIGHTS-STATEMENT.md "Primary sentence", verbatim, with Amendment 1's area name ("Jubilee Hills"). */
 export const HEIGHTS_PRIMARY = 'Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 '
-  + 'buildings (116 in Banjara-Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the '
+  + 'buildings (116 in Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the '
   + 'median difference is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset '
   + 'cannot show heights above about 98 m, so towers taller than that use published heights.';
 
-/** HEIGHTS-STATEMENT.md "Scope sentence", split by area (the sentence is one clause per area). */
+/** HEIGHTS-STATEMENT.md Amendment 1 "Scope sentence", verbatim: one sentence per area. */
 export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.freeze({
-  'banjara-jubilee': 'The laser check is conclusive for Banjara-Jubilee Hills (60 buildings; 51 with ground measured without bridging over gaps).',
-  'hitec-madhapur': 'The laser check is consistent but not statistically powered for HITEC City-Madhapur once long bridged ground gaps are excluded (26 buildings).',
-  'gachibowli-iiit': 'The Gachibowli-IIIT area had too few laser crossings (11) to be assessed.',
+  'banjara-jubilee': 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).',
+  'hitec-madhapur': 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).',
+  'gachibowli-iiit': 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.',
 });
 
 /** HEIGHTS-STATEMENT.md "Towers sentence", verbatim. */

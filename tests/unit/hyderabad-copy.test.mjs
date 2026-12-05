@@ -28,12 +28,15 @@ test('the badge: Checked for Banjara-Jubilee ONLY; HITEC-Madhapur and Gachibowli
 });
 
 test('the statement is HEIGHTS-STATEMENT.md\'s: the numbers the file supports, in its words', () => {
-  assert.match(HEIGHTS_PRIMARY, /on 127 buildings \(116 in Banjara-Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT\)/);
+  assert.match(HEIGHTS_PRIMARY, /on 127 buildings \(116 in Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT\)/);
+  assert.ok(!/Banjara/.test(HEIGHTS_PRIMARY + Object.values(HEIGHTS_SCOPE).join(' ')), 'the area is named Jubilee Hills in sentence text (D5)');
   assert.match(HEIGHTS_PRIMARY, /median difference is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m/);
   assert.match(HEIGHTS_PRIMARY, /cannot show heights above about 98 m, so towers taller than that use published heights/);
-  assert.match(HEIGHTS_SCOPE['banjara-jubilee'], /conclusive .* \(60 buildings; 51 with ground measured without bridging over gaps\)/);
-  assert.match(HEIGHTS_SCOPE['hitec-madhapur'], /consistent but not statistically powered .* \(26 buildings\)/);
-  assert.match(HEIGHTS_SCOPE['gachibowli-iiit'], /too few laser crossings \(11\) to be assessed/);
+  /* HEIGHTS-STATEMENT.md Amendment 1, verbatim (it supersedes the original scope sentence) */
+  assert.equal(HEIGHTS_SCOPE['banjara-jubilee'], 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).');
+  assert.equal(HEIGHTS_SCOPE['hitec-madhapur'], 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).');
+  assert.equal(HEIGHTS_SCOPE['gachibowli-iiit'], 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.');
+  assert.ok(!/consistent but|statistically powered/.test(Object.values(HEIGHTS_SCOPE).join(' ')), 'Amendment 1 drops "consistent but" for HITEC');
   assert.match(HEIGHTS_TOWERS, /under-reads and tops out near 98 m \(the 153 m Lodha towers read about 98 m\)/);
   assert.match(HEIGHTS_LANDMARKS, /not individually laser-verified/);
 });
@@ -43,7 +46,7 @@ test('none of HEIGHTS-STATEMENT.md\'s eleven forbidden claims, in any visible he
     ...Object.values(SOURCE_WORDING).flatMap((w) => [w.label, w.detail])].join('\n');
   assert.ok(!/over-?reads?/i.test(all), '1: "Open Buildings over-reads" (an artefact of the max statistic)');
   assert.ok(!/20-30 m|20.30 m/.test(all), '1: the 20-30 m');
-  assert.ok(!/hill|slope|terrain/i.test(all.replace(/Banjara-Jubilee Hills/g, '')), '2: no terrain explanation for the low bias');
+  assert.ok(!/hill|slope|terrain/i.test(all.replace(/Jubilee Hills/g, '')), '2: no terrain explanation for the low bias');
   assert.ok(!/typically within 3-5 m|within 3-5 m/.test(all), '3: the conflated "3-5 m" line');
   assert.ok(!/each building (was|is) checked|every building/i.test(all), '4: no per-building precision');
   assert.ok(!/decimet/i.test(all), '9: no decimetre precision');
@@ -60,7 +63,7 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
   assert.ok(h.startsWith('Heights: Planned. '));
   assert.ok(g.startsWith('Heights: Planned. '));
   assert.ok(b.includes('conclusive') && !b.includes('too few laser crossings'));
-  assert.ok(h.includes('not statistically powered') && !h.includes('conclusive'));
+  assert.ok(h.includes('not yet enough laser crossings') && !h.includes('conclusive'));
   assert.ok(g.includes('too few laser crossings') && !g.includes('conclusive'));
   for (const n of [b, h, g]) assert.ok(n.endsWith(HEIGHTS_TOWERS));
   assert.equal(hyderabadHeightsNote('in/kolkata/ballygunge'), null);
