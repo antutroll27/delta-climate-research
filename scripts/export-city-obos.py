@@ -31,8 +31,7 @@ import argparse
 import json
 import os
 import sys
-from dataclasses import dataclass
-from typing import Any, Final, cast
+from typing import Any, Final, NamedTuple, cast
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _city                                             # noqa: E402
@@ -71,9 +70,9 @@ GLO30_LICENCE_URI: Final = ("https://documentation.dataspace.copernicus.eu/APIs/
                             "License-COPDEM-30.pdf")
 
 
-@dataclass(frozen=True, slots=True)
-class Contract:
-    """What a city's browser files carry beyond the shared shape."""
+class Contract(NamedTuple):
+    """What a city's browser files carry beyond the shared shape. A NamedTuple, not a dataclass: check-city-frame.py (G8) loads
+    this file through importlib without registering it in sys.modules, where a postponed-annotation dataclass cannot resolve."""
     #: hs / hb / ordered heightTiers on the buildings file
     provenance: bool
     #: the ODbL LICENCE_BLOCK on the Overture-derived files
