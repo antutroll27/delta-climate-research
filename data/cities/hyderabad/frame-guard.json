@@ -2,13 +2,13 @@
  "city": "hyderabad",
  "measuredAt": "2026-12-06",
  "inputs": {
-  "jubilee-hills-buildings.json": "b197c00c176c67deabb3bccfcca099d4ac6673221dd2decb616cb60f15d36813",
-  "jubilee-hills-canopy.json": "a056303147cafe0dd51544c1d6a9c8d5c53866d2e9645fedc1e512d439ec409c",
-  "hitec-madhapur-buildings.json": "c9c5e940d9f1eb2601c0d9e3792e2c9ff153a83ea23d08a21a847b8e31ea7743",
+  "jubilee-hills-buildings.json": "d6f8d1c3fe3cd0fbcc1f88a38c3b0a5628a31b0fbf6bbcbc9d92bee0b1c21394",
+  "jubilee-hills-canopy.json": "25c3547cd2ced7fa23419cd66cbd10e0571a56cc68620c7613924582334a6e7b",
+  "hitec-madhapur-buildings.json": "3d98c1600f3054fee4124fca79b04c42229abdee0254069fd9a2e84593e9ae15",
   "hitec-madhapur-canopy.json": "3c01767e37fe7e9efbe224a90673dca981210682550e0a76b503bf4533681ae1",
   "gachibowli-iiit-buildings.json": "10c1e82496782ef3f1773028395180bafd53a11c991331c337e297f85e6a62b6",
   "gachibowli-iiit-canopy.json": "bbfe360ac0c27bb6f34d3019f8a11b89bad034cba37103d623d76aceb425bc82",
-  "icesat2-roofs.json": "74ea8e0c983b8c87d266c8b06dda87ff1b803f2c459e02a27fe1730fcb2e3b21"
+  "icesat2-roofs.json": "e07e545a03fbc9b185df97ca43004d8d424073e2bedfad436dd0d7fb3d8c5103"
  },
  "guards": [
   {
