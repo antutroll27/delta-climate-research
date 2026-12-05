@@ -23,6 +23,8 @@
  * Gilgit-Baltistan province lines (inside India's official territory) cannot be told from Indian state lines by tag;
  * a `within` filter drops all of them inside the windows. That costs the Himalayan state lines, which no OBOS area uses.
  *
+ * PLACE LABELS: no country/state/province label inside the parts of India held by Pakistan or China (`placeLabelFilter`).
+ *
  * THREE.JS-FREE and erasable-syntax only: scripts/build-map-style.mjs imports this file under Node's type stripping.
  */
 import type { LayerSpecification, Map as MlMap, StyleSpecification } from 'maplibre-gl';
@@ -49,6 +51,17 @@ const HIMALAYAN_WINDOWS = {
   coordinates: WINDOWS.map(([w, s, e, n]) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]]),
 } as const;
 
+/**
+ * INDIA'S TERRITORY HELD BY PAKISTAN OR CHINA, for the place-label rule below: PoK and Gilgit-Baltistan with the Shaksgam
+ * tract, and Aksai Chin. Natural Earth 10m admin-0, India POV `IND` polygon intersected with the default (de facto) POV
+ * `PAK` and `CHN` polygons, parts over 500 km^2 (the two that exist; the rest are sub-km^2 digitising slivers), buffered
+ * 8 km, simplified 6 km, rounded to 0.01 deg (EPSG:7755; 78 vertices). It covers the exact parts; of the 176 country/state
+ * label points in the tiles over the Himalaya it contains only "Gilgit-Baltistan" and "Azad Kashmir" (the nearest Indian
+ * state label points, Jammu and Kashmir and Ladakh, lie 88 and 94 km from the exact parts). Generator and measurements:
+ * /Volumes/OBOSLab/research/india-boundary/REPORT.md ("Independent audit").
+ */
+const HELD_ELSEWHERE = {"type":"MultiPolygon","coordinates":[[[[77.74,35.43],[77.73,35.56],[78.05,35.62],[78.63,35.92],[79.1,35.91],[79.31,36.05],[79.77,35.87],[80.05,35.9],[80.37,35.64],[80.41,35.45],[80.12,34.64],[79.92,34.59],[79.76,34.36],[79.62,34.34],[79.63,34.19],[79.45,33.96],[78.98,33.93],[79.1,33.64],[78.98,33.55],[79.0,33.28],[78.72,33.46],[78.63,33.99],[78.66,34.12],[78.9,34.28],[78.23,34.58],[77.93,35.37],[77.74,35.43]]],[[[72.46,35.85],[72.5,36.28],[72.98,36.59],[73.03,36.76],[73.66,36.78],[73.68,36.96],[74.02,36.89],[74.67,37.13],[74.89,37.04],[75.15,37.06],[75.41,36.97],[75.49,36.82],[75.78,36.78],[76.05,36.51],[76.78,36.21],[76.88,35.92],[77.53,35.7],[77.61,35.46],[77.4,35.4],[76.94,35.51],[77.14,35.12],[77.08,34.94],[76.84,34.87],[76.67,34.67],[76.06,34.6],[75.82,34.44],[74.35,34.7],[74.01,34.6],[73.88,34.38],[74.08,34.22],[73.98,34.08],[74.26,34.08],[74.36,33.97],[74.05,33.69],[74.24,33.5],[74.08,33.22],[74.41,32.99],[74.41,32.82],[74.31,32.75],[73.55,33.09],[73.49,33.89],[73.31,34.37],[73.38,34.61],[73.95,34.94],[73.99,35.08],[73.66,35.16],[73.66,35.47],[73.37,35.49],[73.07,35.67],[73.04,35.78],[72.46,35.85]]]]} as const;
+
 export type BoundaryRole = 'country' | 'subnational' | 'not-boundary';
 
 // ── reading a style filter ──────────────────────────────────────────────────────────────────────────────────
@@ -57,34 +70,37 @@ type Props = Readonly<Record<string, number | string | undefined>>;
 const UNKNOWN = Symbol('unknown');
 type Val = boolean | number | string | null | typeof UNKNOWN;
 
-/** Evaluates the subset of MapLibre filter expressions OpenMapTiles styles use. Anything else is UNKNOWN, never a guess. */
-function ev(e: unknown, p: Props): Val {
+/**
+ * Evaluates the subset of MapLibre filter expressions OpenMapTiles styles use. Anything else is UNKNOWN, never a guess.
+ * `open`: a property the probe does not name is UNKNOWN rather than absent (the label probes name only `class`).
+ */
+function ev(e: unknown, p: Props, open = false): Val {
   if (typeof e === 'boolean' || typeof e === 'number' || typeof e === 'string') return e;
   if (e === null) return null;
   if (!Array.isArray(e) || typeof e[0] !== 'string') return UNKNOWN;
   const [op, ...args] = e as [string, ...unknown[]];
   switch (op) {
     case 'all': {
-      const vs = args.map((a) => ev(a, p));
+      const vs = args.map((a) => ev(a, p, open));
       return vs.includes(false) ? false : vs.includes(UNKNOWN) ? UNKNOWN : true;
     }
     case 'any': {
-      const vs = args.map((a) => ev(a, p));
+      const vs = args.map((a) => ev(a, p, open));
       return vs.includes(true) ? true : vs.includes(UNKNOWN) ? UNKNOWN : false;
     }
     case '!': {
-      const v = ev(args[0], p);
+      const v = ev(args[0], p, open);
       return v === UNKNOWN ? UNKNOWN : !v;
     }
-    case 'get': return typeof args[0] === 'string' ? (p[args[0]] ?? null) : UNKNOWN;
-    case 'has': return typeof args[0] === 'string' ? p[args[0]] !== undefined : UNKNOWN;
+    case 'get': return typeof args[0] !== 'string' || (open && !(args[0] in p)) ? UNKNOWN : (p[args[0]] ?? null);
+    case 'has': return typeof args[0] !== 'string' || (open && !(args[0] in p)) ? UNKNOWN : p[args[0]] !== undefined;
     case 'literal': return args[0] as Val;
     case 'typeof': {
-      const v = ev(args[0], p);
+      const v = ev(args[0], p, open);
       return v === UNKNOWN ? UNKNOWN : typeof v === 'number' ? 'number' : typeof v === 'string' ? 'string' : 'null';
     }
     case '==': case '!=': case '>=': case '<=': case '>': case '<': {
-      const a = ev(args[0], p); const b = ev(args[1], p);
+      const a = ev(args[0], p, open); const b = ev(args[1], p, open);
       if (a === UNKNOWN || b === UNKNOWN) return UNKNOWN;
       if (op === '==') return a === b;
       if (op === '!=') return a !== b;
@@ -126,6 +142,29 @@ export function subnationalFilter(filter: unknown): unknown[] {
 }
 
 /**
+ * PLACE LABELS. OpenMapTiles carries OSM `place=state` points for the Pakistani-administered "Azad Kashmir" and
+ * "Gilgit-Baltistan"; Slate/Dusk/Petrol draw `place_state` up to z12, so at the zoom floor they would print a Pakistani
+ * province name across India's official territory. A country, state or province label is therefore never drawn inside
+ * HELD_ELSEWHERE. City, town and village names there stay (Gilgit, Skardu, Muzaffarabad: Survey of India maps name them).
+ * Labels are points, so `within` is exact here, unlike for lines that a tile clips.
+ */
+const LABEL_CLAUSE = ['!', ['all', ['match', ['get', 'class'], ['country', 'state', 'province'], true, false], ['within', HELD_ELSEWHERE]]] as const;
+
+const SOVEREIGN_PROBES: readonly Props[] = ['country', 'state', 'province'].map((c) => ({ class: c }));
+
+/** A `place` label layer whose filter can match a country, state or province point (unreadable counts as can). */
+export function isPlaceLabelLayer(layer: LayerLike): boolean {
+  if (layer.type !== 'symbol' || layer['source-layer'] !== 'place') return false;
+  return layer.filter === undefined || SOVEREIGN_PROBES.some((p) => ev(layer.filter, p, true) !== false);
+}
+
+/** The filter a place-label layer must carry. Idempotent, like `subnationalFilter`. */
+export function placeLabelFilter(filter: unknown): unknown[] {
+  if (Array.isArray(filter) && JSON.stringify(filter.slice(-1)[0]) === JSON.stringify(LABEL_CLAUSE)) return filter as unknown[];
+  return filter === undefined ? ['all', LABEL_CLAUSE] : ['all', filter, LABEL_CLAUSE];
+}
+
+/**
  * The style with every country-line layer hidden and every sub-national layer scrubbed. Applied to the vendored
  * styles at build time (scripts/build-map-style.mjs) and to every `setStyle` through `transformStyle`.
  */
@@ -139,6 +178,9 @@ export function scrubBoundaries(style: StyleSpecification): StyleSpecification {
       }
       if (role === 'subnational') {
         return { ...layer, filter: subnationalFilter((layer as { filter?: unknown }).filter) } as LayerSpecification;
+      }
+      if (isPlaceLabelLayer(layer as LayerLike)) {
+        return { ...layer, filter: placeLabelFilter((layer as { filter?: unknown }).filter) } as LayerSpecification;
       }
       return layer;
     }),
@@ -164,6 +206,9 @@ export function applyBoundaryPolicy(map: MlMap): void {
       if (map.getLayoutProperty(layer.id, 'visibility') !== 'none') map.setLayoutProperty(layer.id, 'visibility', 'none');
     } else if (role === 'subnational') {
       const next = subnationalFilter((layer as { filter?: unknown }).filter);
+      if (next !== (layer as { filter?: unknown }).filter) map.setFilter(layer.id, next as never);
+    } else if (isPlaceLabelLayer(layer as LayerLike)) {
+      const next = placeLabelFilter((layer as { filter?: unknown }).filter);
       if (next !== (layer as { filter?: unknown }).filter) map.setFilter(layer.id, next as never);
     }
   }

@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 
 import {
-  MAP_MIN_ZOOM, NATIONAL_LINES_LAYER, applyBoundaryPolicy, boundaryRole, nationalLinesLayer, scrubBoundaries, subnationalFilter,
+  MAP_MIN_ZOOM, NATIONAL_LINES_LAYER, applyBoundaryPolicy, boundaryRole, isPlaceLabelLayer, nationalLinesLayer, placeLabelFilter, scrubBoundaries,
+  subnationalFilter,
 } from '../../src/scripts/climate-engine/basemap-boundaries.ts';
 
 /**
@@ -119,6 +120,80 @@ test('runtime policy on a live map: hides country layers, scrubs the rest, and a
   assert.ok(filters.has('boundary_3'), 'the sub-national layer was scrubbed');
   const first = calls; applyBoundaryPolicy(map);
   assert.equal(calls, first, 'idempotent: nothing re-set');
+});
+
+/* A point feature as MapLibre's worker sees it: tile-local coordinates at EXTENT 8192 plus the canonical tile id, which is
+   what `within` needs. */
+function pointAt(lon, lat, z, properties) {
+  const n = 2 ** z; const fx = (lon + 180) / 360 * n;
+  const fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+  const x = Math.floor(fx); const y = Math.floor(fy);
+  return { canonical: { z, x, y }, feature: { type: 1, properties, geometry: [[{ x: Math.round((fx - x) * 8192), y: Math.round((fy - y) * 8192) }]] } };
+}
+/** The place-label layers of a style that would draw this point at camera zoom >= `fromZoom`, at tile zooms 5-12. */
+function labelLayersDrawing(style, lon, lat, properties, fromZoom = MAP_MIN_ZOOM) {
+  const out = new Set();
+  style.layers.forEach((layer, i) => {
+    if (layer.type !== 'symbol' || layer['source-layer'] !== 'place' || layer.layout?.visibility === 'none') return;
+    if ((layer.maxzoom ?? 99) <= fromZoom) return;
+    const f = layer.filter === undefined ? null : featureFilter(layer.filter, `layers[${i}].filter`);
+    for (let z = 5; z <= 12; z++) {
+      const { canonical, feature } = pointAt(lon, lat, z, properties);
+      if (f === null || f.filter({ zoom: z }, feature, canonical)) out.add(layer.id);
+    }
+  });
+  return [...out];
+}
+/* OSM place=state points OpenMapTiles carries inside India's official territory, as decoded from the OpenFreeMap planet
+   tiles (2026-12-06), and probes for a country or province label in Aksai Chin and the Shaksgam tract. */
+const HELD_ELSEWHERE_LABELS = [
+  [75.0, 36.0, { class: 'state', name: 'Gilgit-Baltistan', rank: 2 }],
+  [73.8, 33.84, { class: 'state', name: 'Azad Kashmir', rank: 2 }],
+  [79.3, 35.0, { class: 'country', name: 'China', rank: 1, iso_a2: 'CN' }],
+  [76.5, 36.0, { class: 'province', name: 'Xinjiang', rank: 2 }],
+  [74.3, 35.9, { class: 'country', name: 'Pakistan', rank: 2, iso_a2: 'PK' }],
+];
+
+test('the label guard has teeth: unmodified Slate draws "Gilgit-Baltistan" and "Azad Kashmir" at the zoom floor', () => {
+  const upstream = read('data/basemap/openfreemap-dark.json');
+  for (const [lon, lat, p] of HELD_ELSEWHERE_LABELS.slice(0, 2)) {
+    assert.deepEqual(labelLayersDrawing(upstream, lon, lat, p), ['place_state'], `${p.name} drawn by upstream dark at z>=9`);
+  }
+});
+
+test('label guard: no country, state or province label inside India held by Pakistan or China, in any style; Indian ones stay', () => {
+  const styles = [
+    ...STYLE_FILES.map((f) => [f, read(f)]),
+    ['dark upstream through the runtime policy', scrubBoundaries(read('data/basemap/openfreemap-dark.json'))],
+    ['positron through the runtime policy', scrubBoundaries(read('data/basemap/openfreemap-positron.json'))],
+  ];
+  for (const [name, style] of styles) {
+    for (const [lon, lat, p] of HELD_ELSEWHERE_LABELS) {
+      assert.deepEqual(labelLayersDrawing(style, lon, lat, p, 0), [], `${name}: "${p.name}" (${p.class}) is drawn at ${lon},${lat}`);
+    }
+    // the same points as a town name still draw (only sovereignty-bearing classes are withheld)
+    assert.ok(labelLayersDrawing(style, 74.31, 35.92, { class: 'town', name: 'Gilgit', rank: 10 }, 0).length > 0, `${name}: the town Gilgit is still named`);
+    for (const [lon, lat, nm] of [[77.66, 33.95, 'Ladakh'], [75.16, 33.66, 'Jammu and Kashmir'], [94.59, 28.09, 'Arunachal Pradesh']]) {
+      assert.ok(labelLayersDrawing(style, lon, lat, { class: 'state', name: nm, rank: 2 }, 0).length > 0, `${name}: the Indian state label ${nm} is gone`);
+    }
+  }
+});
+
+test('place-label rule: found by what the layer can draw, idempotent, and applied on a live map', () => {
+  assert.equal(isPlaceLabelLayer({ id: 'a', type: 'symbol', 'source-layer': 'place', filter: ['==', ['get', 'class'], 'city'] }), false, 'a city-only layer is left alone');
+  assert.equal(isPlaceLabelLayer({ id: 'b', type: 'symbol', 'source-layer': 'place', filter: ['all', ['==', ['get', 'class'], 'country'], ['>=', ['get', 'rank'], 3]] }), true);
+  assert.equal(isPlaceLabelLayer({ id: 'c', type: 'symbol', 'source-layer': 'place' }), true, 'no filter: every class');
+  assert.equal(isPlaceLabelLayer({ id: 'd', type: 'symbol', 'source-layer': 'water_name' }), false);
+  const once = placeLabelFilter(['==', ['get', 'class'], 'state']);
+  assert.deepEqual(placeLabelFilter(once), once, 'idempotent');
+  const style = read('data/basemap/openfreemap-dark.json'); const filters = new Map();
+  const map = {
+    getStyle: () => ({ layers: style.layers.map((l) => ({ ...l, ...(filters.has(l.id) ? { filter: filters.get(l.id) } : {}) })) }),
+    getLayoutProperty: () => undefined, setLayoutProperty: () => {}, setFilter: (id, f) => filters.set(id, f),
+  };
+  applyBoundaryPolicy(map);
+  assert.ok(filters.has('place_state') && JSON.stringify(filters.get('place_state')).includes('"within"'), 'place_state scrubbed on style.load');
+  assert.ok(!filters.has('place_city'), 'city labels untouched');
 });
 
 test('our national lines are drawn in the same subdued style the old country lines used, in both themes', () => {
