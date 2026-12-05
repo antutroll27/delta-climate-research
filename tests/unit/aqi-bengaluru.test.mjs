@@ -90,7 +90,8 @@ test('the hourly record tracks every rung of every ladder, each once, and reads 
   const h = hourOf(FEED);
   assert.deepEqual(h.stations['Hombegowda Nagar, Bengaluru - KSPCB'], { pm25: 33, pm10: 49 });
   assert.deepEqual(h.stations['Kasturi Nagar, Bengaluru - KSPCB'], { pm25: null, pm10: null });
-  assert.ok(JSON.stringify(hourOf(LIVE)).length < 2200, 'one hour stays small (22 stations since Hyderabad\'s ladders joined: it was 9 under 1200)');
+  /* a per-station bound, so it scales with TRACKED and stays tight: today 1,266 bytes for 23 stations (about 55 each) */
+  assert.ok(JSON.stringify(hourOf(LIVE)).length < TRACKED.length * 60 + 100, 'one hour stays small (60 bytes a tracked station plus 100)');
 });
 
 /* THE LADDER, DERIVED: after the nearest monitor, every other Bengaluru station in either
