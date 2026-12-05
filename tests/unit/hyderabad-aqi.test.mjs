@@ -10,7 +10,7 @@ import { allWards } from '../../src/data/cities.ts';
 import { cityAqi, cityFor } from '../../src/lib/aqi/city.ts';
 import { parseFeed, pickServed } from '../../src/lib/aqi/cpcb-feed.ts';
 import { TRACKED } from '../../src/lib/aqi/hourly-history.ts';
-import { AREAS, candidatesFor, FALLBACKS, isAirArea, isAirCity, isCpcbAirCity, MAX_SERVE_M, stationFor, stationPayload } from '../../src/lib/aqi/stations.ts';
+import { candidatesFor, FALLBACKS, isAirArea, isAirCity, isCpcbAirCity, MAX_SERVE_M, stationFor, stationPayload } from '../../src/lib/aqi/stations.ts';
 
 const FEED = parseFeed(gunzipSync(readFileSync(new URL('../fixtures/aqi/cpcb-feed-2026-12-04T2000IST.xml.gz', import.meta.url))).toString('utf8'));
 const IDS = ['banjara-jubilee', 'hitec-madhapur', 'gachibowli-iiit'];
