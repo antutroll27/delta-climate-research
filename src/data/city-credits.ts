@@ -148,25 +148,28 @@ const AMSTERDAM_STACK: readonly CreditEntry[] = Object.freeze([
  */
 const GLO30_NOTICE = 'produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 '
   + 'provided under COPERNICUS by the European Union and ESA; all rights reserved';
+/* ODbL s.4.3 notice for a database that contains Overture data (P4-LICENCE-AUDIT, final credit line 2). */
+const OVERTURE_ODBL_NOTICE = 'Contains information from Overture Maps Foundation, which is made available here under the Open Database License (ODbL).';
 const GODL = Object.freeze({ text: 'GODL-India', href: 'https://data.gov.in/government-open-data-license-india' });
 
 const HYDERABAD_STACK: readonly CreditEntry[] = Object.freeze([
   BASEMAP,
-  line(['Footprints © ', link('Overture Maps Foundation', 'https://overturemaps.org'), ', release 2026-11-18.0'], ODBL,
+  line(['Footprints © OpenStreetMap contributors, ', link('Overture Maps Foundation', 'https://overturemaps.org'),
+    ', release 2026-11-18.0; includes Google Open Buildings and Microsoft Global ML Building Footprints. ' + OVERTURE_ODBL_NOTICE], ODBL,
     'clipped to the study area, simplified to 0.5 m'),
-  line(['Heights: ', link('Google Open Buildings 2.5D Temporal', 'https://sites.research.google/open-buildings/'), ' (2023)'], CC_BY_4,
+  line(['Heights: ', link('Google Open Buildings 2.5D Temporal', 'https://sites.research.google/gr/open-buildings/temporal/'), ' (2023)'], ODBL,
     'median over each footprint'),
   line(['Published heights and floor counts: public filings and reference sources, each cited per building in the committed data']),
   line(['Height cross-check only: ', link('UT-GLOBUS', 'https://zenodo.org/records/11156602'), ' (Zenodo 11156602)'], CC_BY_4,
     'values clipped to 0–150 m and used to flag disagreement, never blended into a height'),
   line(['Water, green and roads © OpenStreetMap contributors via ', link('Overture Maps', 'https://overturemaps.org')], ODBL),
-  line(['Canopy © Meta / WRI'], CC_BY_4),
+  line(['Canopy height: Meta and World Resources Institute, CHMv2 (2026); source imagery © 2016 Vantor'], CC_BY_4),
   SENTINEL,
-  line(['Ground: Copernicus GLO-30, ' + GLO30_NOTICE + ', ', { slotId: 'terrLab', text: 'indicative' }], null,
+  line(['Ground: ' + GLO30_NOTICE + ', ', { slotId: 'terrLab', text: 'indicative' }], null,
     'a surface model (roofs and canopy included), averaged onto the model grid'),
-  line(['Air-temperature normals: IMD Hyderabad (Begumpet) 43128, 1991–2020, IMD Climatological Tables (National Data Centre, Pune)']),
+  line(['Air-temperature normals: India Meteorological Department, Climatological Tables of Observatories in India 1991–2020 (National Data Centre, Pune), Hyderabad (Begumpet) 43128, pp. 158–159']),
   line(['Airport observations (METAR), Begumpet and Rajiv Gandhi airports: India Meteorological Department, relayed by the NOAA Aviation Weather Center']),
-  line(['Air quality: Source: CPCB (stations operated by the Telangana State Pollution Control Board)'], GODL),
+  line(['Air quality: Source: CPCB (stations operated by TGPCB). Published under the Government Open Data License – India.'], GODL),
   WEATHER,
 ]);
 

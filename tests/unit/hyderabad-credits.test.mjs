@@ -18,13 +18,15 @@ test('Hyderabad has its own list, not the India one, and says nothing false abou
   for (const stale of ['SRTM', '3DBAG', 'AHN', 'KNMI', 'Schiphol']) assert.ok(!text.includes(stale), `Hyderabad must not carry "${stale}"`);
 });
 
-test('footprints: Overture, ODbL, with the release and the modification', () => {
-  assert.match(html, /Footprints © <a href="https:\/\/overturemaps\.org"[^>]*>Overture Maps Foundation<\/a>, release 2026-11-18\.0<small>ODbL/);
+test('footprints: OSM contributors and Overture, ODbL, the release, the ODbL 4.3 notice and the modification', () => {
+  assert.match(html, /Footprints © OpenStreetMap contributors, <a href="https:\/\/overturemaps\.org"[^>]*>Overture Maps Foundation<\/a>, release 2026-11-18\.0; includes Google Open Buildings and Microsoft Global ML Building Footprints\. /);
+  assert.match(html, /Contains information from Overture Maps Foundation, which is made available here under the Open Database License \(ODbL\)\.<small>ODbL/);
   assert.match(html, /Modified: clipped to the study area, simplified to 0\.5 m/);
 });
 
-test('heights: Open Buildings 2.5D (CC BY 4.0), the MEDIAN over each footprint, never the maximum', () => {
-  assert.match(html, /Heights: <a [^>]*>Google Open Buildings 2\.5D Temporal<\/a> \(2023\)<small><a [^>]*>CC BY 4\.0/);
+test('heights: Open Buildings 2.5D under ODbL (founder decision E1), the MEDIAN over each footprint, never the maximum', () => {
+  assert.match(html, /Heights: <a href="https:\/\/sites\.research\.google\/gr\/open-buildings\/temporal\/"[^>]*>Google Open Buildings 2\.5D Temporal<\/a> \(2023\)<small>ODbL<\/small>/);
+  assert.ok(!/Open Buildings 2\.5D Temporal<\/a> \(2023\)<small><a [^>]*>CC BY/.test(html), 'the heights chip is no longer CC BY 4.0');
   assert.match(html, /Modified: median over each footprint/);
   assert.ok(!/maxim/i.test(text), 'the maximum is not the statistic (P0-AUDIT change 9)');
 });
@@ -37,17 +39,17 @@ test('UT-GLOBUS is credited as a cross-check only, CC BY 4.0, never as a height 
 test('ground: Copernicus GLO-30 with the licence\'s own modified-data wording, verbatim, and one #terrLab slot', () => {
   assert.ok(text.includes('produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 '
     + 'provided under COPERNICUS by the European Union and ESA; all rights reserved'));
-  assert.match(html, /Ground: Copernicus GLO-30, produced using Copernicus WorldDEM-30/);
+  assert.match(html, /Ground: produced using Copernicus WorldDEM-30/);
   assert.equal((html.match(/id="terrLab"/g) ?? []).length, 1);
   assert.match(html, /a surface model \(roofs and canopy included\)/);
 });
 
 test('canopy, Sentinel, airport observations, normals and the regulator are all credited', () => {
-  assert.match(html, /Canopy © Meta \/ WRI<small><a [^>]*>CC BY 4\.0/);
+  assert.match(html, /Canopy height: Meta and World Resources Institute, CHMv2 \(2026\); source imagery © 2016 Vantor<small><a [^>]*>CC BY 4\.0/);
   assert.match(html, /Copernicus Sentinel/);
   assert.match(text, /Airport observations \(METAR\), Begumpet and Rajiv Gandhi airports: India Meteorological Department, relayed by the NOAA Aviation Weather Center/);
-  assert.match(text, /Air-temperature normals: IMD Hyderabad \(Begumpet\) 43128, 1991–2020/);
-  assert.match(html, /Air quality: Source: CPCB \(stations operated by the Telangana State Pollution Control Board\)<small><a href="https:\/\/data\.gov\.in\/government-open-data-license-india"[^>]*>GODL-India/);
+  assert.match(text, /Air-temperature normals: India Meteorological Department, Climatological Tables of Observatories in India 1991–2020 \(National Data Centre, Pune\), Hyderabad \(Begumpet\) 43128, pp\. 158–159/);
+  assert.match(html, /Air quality: Source: CPCB \(stations operated by TGPCB\)\. Published under the Government Open Data License – India\.<small><a href="https:\/\/data\.gov\.in\/government-open-data-license-india"[^>]*>GODL-India/);
   assert.match(html, /Live weather © Met Norway/);
   assert.match(html, /Basemap ©/);
   assert.match(html, /OpenStreetMap contributors via .*Overture Maps.*<small>ODbL/);
@@ -72,5 +74,5 @@ test('the chip lead, the phone credit and the provenance line', () => {
 test('the credits panel renders for a Hyderabad area without throwing', () => {
   const panel = creditsPanelHtml('hyderabad', SENTINEL_CREDIT);
   assert.equal(typeof panel, 'string');
-  assert.match(panel, /Copernicus GLO-30/);
+  assert.match(panel, /Copernicus WorldDEM-30/);
 });
