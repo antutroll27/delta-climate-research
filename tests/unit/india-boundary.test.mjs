@@ -203,10 +203,12 @@ test('label guard: no country, state or province label inside India held by Paki
   }
 });
 
-test('place-label rule: found by what the layer can draw, idempotent, and applied on a live map', () => {
-  assert.equal(isPlaceLabelLayer({ id: 'a', type: 'symbol', 'source-layer': 'place', filter: ['==', ['get', 'class'], 'city'] }), false, 'a city-only layer is left alone');
-  assert.equal(isPlaceLabelLayer({ id: 'b', type: 'symbol', 'source-layer': 'place', filter: ['all', ['==', ['get', 'class'], 'country'], ['>=', ['get', 'rank'], 3]] }), true);
-  assert.equal(isPlaceLabelLayer({ id: 'c', type: 'symbol', 'source-layer': 'place' }), true, 'no filter: every class');
+test('place-label rule: sovereign clause only where a layer can draw one, Aksai Chin clause everywhere, idempotent, live', () => {
+  const city = placeLabelFilter(['==', ['get', 'class'], 'city']);
+  assert.ok(!JSON.stringify(city).includes('"province"') && JSON.stringify(city).includes('"within"'), 'a city-only layer: Aksai Chin clause only');
+  const country = placeLabelFilter(['all', ['==', ['get', 'class'], 'country'], ['>=', ['get', 'rank'], 3]]);
+  assert.ok(JSON.stringify(country).includes('"province"'), 'a country layer also gets the sovereign clause');
+  assert.ok(JSON.stringify(placeLabelFilter(undefined)).includes('"province"'), 'no filter: every class');
   assert.equal(isPlaceLabelLayer({ id: 'd', type: 'symbol', 'source-layer': 'water_name' }), false);
   const once = placeLabelFilter(['==', ['get', 'class'], 'state']);
   assert.deepEqual(placeLabelFilter(once), once, 'idempotent');
@@ -216,8 +218,19 @@ test('place-label rule: found by what the layer can draw, idempotent, and applie
     getLayoutProperty: () => undefined, setLayoutProperty: () => {}, setFilter: (id, f) => filters.set(id, f),
   };
   applyBoundaryPolicy(map);
-  assert.ok(filters.has('place_state') && JSON.stringify(filters.get('place_state')).includes('"within"'), 'place_state scrubbed on style.load');
-  assert.ok(!filters.has('place_city'), 'city labels untouched');
+  assert.ok(filters.has('place_state') && JSON.stringify(filters.get('place_state')).includes('"province"'), 'place_state scrubbed on style.load');
+  const n = filters.size; applyBoundaryPolicy(map);
+  assert.equal(filters.size, n);
+  assert.deepEqual(filters.get('place_state'), placeLabelFilter(filters.get('place_state')), 'idempotent on a live map');
+});
+
+test('Aksai Chin: no settlement label at all (Chinese-script village names); PoK/GB town and village names stay', () => {
+  for (const [name, style] of [['slate', read(STYLE_FILES[0])], ['positron', scrubBoundaries(read('data/basemap/openfreemap-positron.json'))]]) {
+    for (const cls of ['village', 'town', 'city']) {
+      assert.deepEqual(labelLayersDrawing(style, 79.2, 35.3, { class: cls, name: '昆玉村', rank: 10 }, 0), [], `${name}: ${cls} label in Aksai Chin`);
+      assert.ok(labelLayersDrawing(style, 75.63, 35.3, { class: cls, name: 'Skardu', rank: 10 }, 0).length > 0, `${name}: ${cls} label in Baltistan kept`);
+    }
+  }
 });
 
 test('our national lines are drawn in the same subdued style the old country lines used, in both themes', () => {

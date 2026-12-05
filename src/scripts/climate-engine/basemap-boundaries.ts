@@ -23,7 +23,8 @@
  * Gilgit-Baltistan province lines (inside India's official territory) cannot be told from Indian state lines by tag;
  * a `within` filter drops all of them inside the windows. That costs the Himalayan state lines, which no OBOS area uses.
  *
- * PLACE LABELS: no country/state/province label inside the parts of India held by Pakistan or China (`placeLabelFilter`).
+ * PLACE LABELS: no country/state/province label inside the parts of India held by Pakistan or China, and no Chinese
+ * settlement label in Aksai Chin (`placeLabelFilter`).
  *
  * THREE.JS-FREE and erasable-syntax only: scripts/build-map-style.mjs imports this file under Node's type stripping.
  */
@@ -169,28 +170,40 @@ export function subnationalFilter(filter: unknown): unknown[] {
   return filter === undefined ? ['all', ...clean] : ['all', filter, ...clean];
 }
 
+/** The Aksai Chin part of HELD_ELSEWHERE (same derivation). */
+const AKSAI_CHIN = {"type":"Polygon","coordinates":[[[77.74,35.43],[77.73,35.56],[78.05,35.62],[78.63,35.92],[79.1,35.91],[79.31,36.05],[79.77,35.87],[80.05,35.9],[80.37,35.64],[80.41,35.45],[80.12,34.64],[79.92,34.59],[79.76,34.36],[79.62,34.34],[79.63,34.19],[79.45,33.96],[78.98,33.93],[79.1,33.64],[78.98,33.55],[79.0,33.28],[78.72,33.46],[78.63,33.99],[78.66,34.12],[78.9,34.28],[78.23,34.58],[77.93,35.37],[77.74,35.43]]]} as const;
+
 /**
  * PLACE LABELS. OpenMapTiles carries OSM `place=state` points for the Pakistani-administered "Azad Kashmir" and
  * "Gilgit-Baltistan"; Slate/Dusk/Petrol draw `place_state` up to z12, so at the zoom floor they would print a Pakistani
- * province name across India's official territory. A country, state or province label is therefore never drawn inside
- * HELD_ELSEWHERE. City, town and village names there stay (Gilgit, Skardu, Muzaffarabad: Survey of India maps name them).
- * Labels are points, so `within` is exact here, unlike for lines that a tile clips.
+ * province name across India's official territory. Two rules, as filter clauses (labels are points, so `within` is exact
+ * here, unlike for lines that a tile clips):
+ *  1. no country, state or province label inside HELD_ELSEWHERE (on the layers that can draw one);
+ *  2. no place label at all inside Aksai Chin, whose ~90 settlement labels are Chinese-script names of Chinese
+ *     administrative villages (e.g. 昆玉村). In PoK and Gilgit-Baltistan city, town and village names stay: Survey of
+ *     India maps name Gilgit, Skardu and Muzaffarabad.
  */
-const LABEL_CLAUSE = ['!', ['all', ['match', ['get', 'class'], ['country', 'state', 'province'], true, false], ['within', HELD_ELSEWHERE]]] as const;
+const SOVEREIGN_CLAUSE = ['!', ['all', ['match', ['get', 'class'], ['country', 'state', 'province'], true, false], ['within', HELD_ELSEWHERE]]] as const;
+const AKSAI_CHIN_CLAUSE = ['!', ['within', AKSAI_CHIN]] as const;
+
+/** Every label layer of the `place` source-layer. */
+export function isPlaceLabelLayer(layer: LayerLike): boolean {
+  return layer.type === 'symbol' && layer['source-layer'] === 'place';
+}
 
 const SOVEREIGN_PROBES: readonly Props[] = ['country', 'state', 'province'].map((c) => ({ class: c }));
 
-/** A `place` label layer whose filter can match a country, state or province point (unreadable counts as can). */
-export function isPlaceLabelLayer(layer: LayerLike): boolean {
-  if (layer.type !== 'symbol' || layer['source-layer'] !== 'place') return false;
-  if (layer.filter === undefined || !isExpressionFilter(layer.filter)) return true;   // legacy: unreadable, so it can
-  return SOVEREIGN_PROBES.some((p) => ev(layer.filter, p, true) !== false);
+/** Whether a place-label filter can match a country, state or province point (unreadable or absent counts as can). */
+function canLabelSovereign(filter: unknown): boolean {
+  if (filter === undefined || !isExpressionFilter(filter)) return true;
+  return SOVEREIGN_PROBES.some((p) => ev(filter, p, true) !== false);
 }
 
 /** The filter a place-label layer must carry. Idempotent, like `subnationalFilter`. */
 export function placeLabelFilter(filter: unknown): unknown[] {
-  if (Array.isArray(filter) && JSON.stringify(filter.slice(-1)[0]) === JSON.stringify(LABEL_CLAUSE)) return filter as unknown[];
-  return filter === undefined ? ['all', LABEL_CLAUSE] : ['all', filter, LABEL_CLAUSE];
+  if (Array.isArray(filter) && JSON.stringify(filter.slice(-1)[0]) === JSON.stringify(AKSAI_CHIN_CLAUSE)) return filter as unknown[];
+  const clauses = canLabelSovereign(filter) ? [SOVEREIGN_CLAUSE, AKSAI_CHIN_CLAUSE] : [AKSAI_CHIN_CLAUSE];
+  return filter === undefined ? ['all', ...clauses] : ['all', filter, ...clauses];
 }
 
 /**
