@@ -11,6 +11,8 @@ SOURCE. CHM v2 (`dinov3_global_chm_v2_ml3`, CC BY 4.0), a COG in EPSG:3857 on a 
 bucket, read anonymously with a WINDOWED read: the 100 MB tile is never downloaded.
 `chm_path` refuses an area whose box touches a second zoom-10 tile (it would need a
 mosaic); the Amsterdam square sits wholly inside tile 1202021101 (all four corners checked).
+An area that DOES straddle two tiles opts in with `Area.chm_mosaic` (Hyderabad's banjara-jubilee: 1233013312 | 1233013313)
+and `chm_mosaic_vrt` writes a VRT over exactly those two /vsis3/ COGs: still windowed, still nothing downloaded.
 
 AMSTERDAM IS NOT A GRID-ALIGNED PROBLEM. The CHM is ~1.19 m native; the 10 m placement
 grid is a block mean of a 1 m resample, exactly as Bengaluru does it.
@@ -30,6 +32,7 @@ import numpy.typing as npt
 
 import _city
 import _src_overture as ovt
+import _vrt
 from _city import Area, CityBuildingsFile, CityCanopyFile, CityContextFile, CityTree
 
 F32 = npt.NDArray[np.float32]
@@ -70,13 +73,37 @@ def kolkata_rule() -> KolkataRule:
         bucket=str(mod.CHM_BUCKET), prefix=str(mod.CHM_PREFIX), zoom=int(mod.CHM_ZOOM))
 
 
+def chm_tile_keys(area: Area, rule: KolkataRule) -> list[str]:
+    """The zoom-10 QuadKeys of the box's four corners, sorted and distinct."""
+    w, s, e, n = _city.bounds(area)
+    return sorted({rule.quadkey(la, lo, rule.zoom) for la in (s, n) for lo in (w, e)})
+
+
+def _vsis3(rule: KolkataRule, key: str) -> str:
+    return f"/vsis3/{rule.bucket}/{rule.prefix}/chm/{key}.tif"
+
+
 def chm_path(area: Area, rule: KolkataRule) -> str:
     """/vsis3/ path of the one tile that holds the whole square; refuses a straddle."""
-    w, s, e, n = _city.bounds(area)
-    keys = {rule.quadkey(la, lo, rule.zoom) for la in (s, n) for lo in (w, e)}
+    keys = chm_tile_keys(area, rule)
     if len(keys) != 1:
-        raise SystemExit(f"{area.id}: the box touches CHM tiles {sorted(keys)}; this adapter reads one tile, mosaic it first")
-    return f"/vsis3/{rule.bucket}/{rule.prefix}/chm/{keys.pop()}.tif"
+        raise SystemExit(f"{area.id}: the box touches CHM tiles {keys}; this adapter reads one tile, mosaic it first")
+    return _vsis3(rule, keys[0])
+
+
+def chm_mosaic_vrt(area: Area, rule: KolkataRule, vrt_dir: str) -> tuple[str, list[str]]:
+    """(path of a VRT over the area's two CHM tiles, their keys). Only for an area that set `chm_mosaic`, and only when its box
+    really touches exactly two tiles: an area that opted in and does not straddle (or straddles four) is a mistake, not a mosaic.
+    The VRT is rewritten each call (a header read per tile); `_vrt` refuses tiles that are not on one pixel lattice."""
+    if not area.chm_mosaic:
+        raise SystemExit(f"{area.id}: has not opted in to a two-tile CHM mosaic (Area.chm_mosaic)")
+    keys = chm_tile_keys(area, rule)
+    if len(keys) != 2:
+        raise SystemExit(f"{area.id}: chm_mosaic is set but the box touches {len(keys)} CHM tile(s) {keys}, not two")
+    os.environ.setdefault("AWS_NO_SIGN_REQUEST", "YES")
+    vrt = os.path.join(vrt_dir, f"chm-{'-'.join(keys)}.vrt")
+    _vrt.write_mosaic_vrt(vrt, [_vsis3(rule, k) for k in keys])
+    return vrt, keys
 
 
 def read_chm_metre(area: Area, path: str, boundless: bool = False) -> F32:
@@ -182,12 +209,22 @@ def drop_in_buildings(trees: list[CityTree], bdoc: CityBuildingsFile) -> tuple[l
 
 
 def build_canopy(area: Area, ctx: CityContextFile, bdoc: CityBuildingsFile, chm_override: str | None = None,
-                 boundless: bool = False) -> tuple[CityCanopyFile, str]:
+                 boundless: bool = False, vrt_dir: str | None = None) -> tuple[CityCanopyFile, str]:
     """`chm_override` is a raster path that already holds the whole box (a VRT over both cached CHM COGs, audit S3); without
-    it the one tile that holds the square is read over /vsis3, and a box that straddles two tiles is refused. `boundless` is the legacy,
-    biased read (see `read_chm_metre`)."""
+    it the one tile that holds the square is read over /vsis3, and a box that straddles two tiles is refused, unless the area set
+    `chm_mosaic`: then a VRT over its two tiles is written into `vrt_dir` and read. `boundless` is the legacy, biased read
+    (see `read_chm_metre`)."""
     rule = kolkata_rule()
-    path = chm_path(area, rule) if chm_override is None else chm_override
+    tiles: str | None = None
+    if chm_override is not None:
+        path = chm_override
+    elif area.chm_mosaic:
+        if vrt_dir is None:
+            raise SystemExit(f"{area.id}: a two-tile CHM mosaic needs a directory for its VRT")
+        path, keys = chm_mosaic_vrt(area, rule, vrt_dir)
+        tiles = "+".join(keys)
+    else:
+        path = chm_path(area, rule)
     chm = read_chm_metre(area, path, bool(boundless))
     cover = float((chm >= COVER_H).mean())
     grid = block_mean(chm, CELL_M)
@@ -198,7 +235,7 @@ def build_canopy(area: Area, ctx: CityContextFile, bdoc: CityBuildingsFile, chm_
     doc = CityCanopyFile(
         city=area.city, area=area.id, sizeM=float(area.size_m), grid=int(grid.shape[0]),
         source=f"Meta/WRI global canopy height model v2 ({rule.prefix}), CC BY 4.0, "
-               f"tile {path.rsplit('/', 1)[1].removesuffix('.tif')}",
+               f"tile {tiles or path.rsplit('/', 1)[1].removesuffix('.tif')}",
         method="Kolkata fetch-canopy.py _generate: 10 m cells, 0..4 instances per cell scaling with "
                "height against a fixed 30 m reference, deterministic jitter. Tree COUNT is a display "
                "scaling, not a measurement; canopy HEIGHT is measured. Species is a display label, not a "
@@ -277,4 +314,72 @@ def self_test() -> None:
         assert abs(float(got.mean()) - float(native.mean())) < 0.01 * float(native.mean()) + 0.02, (got.mean(), native.mean())
         assert abs(float((got == 0).mean()) - float((native == 0).mean())) < 0.03, "bare pixels must stay at 0"
         assert float((got == 1.0).mean()) < 0.02 + float((native == 1).mean()), "a bare pixel must not be nudged to 1.0"
-    print("_src_canopy self-test: ok (place_trees == fetch-canopy._generate on 19,600 cells)")
+    _mosaic_self_test(rule)
+    print("_src_canopy self-test: ok (place_trees == fetch-canopy._generate on 19,600 cells; single-tile refusal kept; two-tile mosaic opt-in)")
+
+
+def _mosaic_self_test(rule: KolkataRule) -> None:
+    """The single-tile refusal is unchanged; the two-tile mosaic is opt-in, exact at the seam, and refuses a misuse."""
+    import dataclasses
+    import tempfile
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform_bounds
+
+    # Amsterdam: one tile, the very path it always read.
+    ams = _city.AREAS["canal-ring"]
+    assert not ams.chm_mosaic and chm_path(ams, rule) == f"/vsis3/{rule.bucket}/{rule.prefix}/chm/1202021101.tif"
+    # Banjara-Jubilee straddles two tiles: refused without the opt-in, from both entry points.
+    banjara = _city.AREAS["banjara-jubilee"]
+    assert chm_tile_keys(banjara, rule) == ["1233013312", "1233013313"]
+    plain = dataclasses.replace(banjara, chm_mosaic=False)
+    for call in (lambda: chm_path(plain, rule), lambda: chm_path(banjara, rule), lambda: chm_mosaic_vrt(plain, rule, "unused"),
+                 lambda: build_canopy(plain, CityContextFile(city="hyderabad", area=plain.id, sizeM=2800.0, release="", source="", water=[], green=[], roads=[]),
+                                      CityBuildingsFile(city="hyderabad", area=plain.id, name="", centre=[], sizeM=2800.0, release="", retrieved="", count=0,
+                                                        source="", heightSource="", heightNote="", fillFraction=0.0, heightTiers={}, pointCloudMix={},
+                                                        crossCheck="", b=[]))):
+        try:
+            call()
+        except SystemExit as err:
+            assert "mosaic" in str(err)
+        else:
+            raise AssertionError("a straddling area without the opt-in must be refused")
+    # Opted in but not straddling, and opted in with no directory for the VRT: both are mistakes.
+    hitec = dataclasses.replace(_city.AREAS["hitec-madhapur"], chm_mosaic=True)
+    for call in (lambda: chm_mosaic_vrt(hitec, rule, "unused"), lambda: build_canopy(banjara, cast(CityContextFile, {}), cast(CityBuildingsFile, {}))):
+        try:
+            call()
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError("a mosaic opt-in that does not straddle two tiles must be refused")
+
+    # The seam: a synthetic CHM split into two COGs on one lattice, read through a VRT, equals the same CHM read whole.
+    w, s, e, n = _city.bounds(banjara)
+    l, b, r, t = transform_bounds("EPSG:4326", "EPSG:3857", w, s, e, n)
+    res = 1.1943
+    x0, y1 = l - 60.0, t + 60.0
+    cols, rows = int((r - l + 120.0) / res) + 1, int((t - b + 120.0) / res) + 1
+    rng = np.random.default_rng(11)
+    chm = np.zeros((rows, cols), dtype=np.uint8)
+    for _ in range(400):
+        r0, c0 = int(rng.integers(0, rows - 60)), int(rng.integers(0, cols - 60))
+        chm[r0:r0 + int(rng.integers(5, 60)), c0:c0 + int(rng.integers(5, 60))] = int(rng.integers(3, 30))
+    cut = int(cols * 0.3)
+
+    def write(path: str, a: npt.NDArray[np.uint8], left: float) -> None:
+        with rasterio.open(path, "w", driver="GTiff", height=a.shape[0], width=a.shape[1], count=1, dtype="uint8", crs="EPSG:3857",
+                           transform=from_origin(left, y1, res, res), tiled=True, blockxsize=512, blockysize=512, compress="deflate") as dst:
+            dst.write(a, 1)
+
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+        west, east, whole, vrt = (os.path.join(td, f) for f in ("west.tif", "east.tif", "whole.tif", "m.vrt"))
+        write(west, chm[:, :cut], x0)
+        write(east, chm[:, cut:], x0 + cut * res)
+        write(whole, chm, x0)
+        _vrt.write_mosaic_vrt(vrt, [west, east])
+        seam = read_chm_metre(banjara, vrt)
+        assert np.array_equal(seam, read_chm_metre(banjara, whole)), "the VRT mosaic must read exactly what the whole raster reads"
+        cut_col = (x0 + cut * res - l) / (r - l) * 2800.0
+        assert 0 < cut_col < 2800 and seam[:, : int(cut_col) - 2].max() > 0 and seam[:, int(cut_col) + 2:].max() > 0, "the box must span the seam"
+    print("  mosaic seam: VRT over two tiles == the whole raster, bit for bit")

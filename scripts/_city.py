@@ -138,6 +138,9 @@ class Area:
     #: The Overture release this area's context is built from. None = the module constant `OVERTURE_RELEASE`, which is
     #: what Amsterdam has always read, so its cache paths and bytes do not move.
     overture_release: str | None = None
+    #: True for an area whose box straddles TWO CHM zoom-10 tiles: `_src_canopy` then reads a VRT mosaic of exactly those two. Opt-in, because
+    #: the single-tile read refuses a straddle on purpose (a box that touches a second tile by accident should stop the run).
+    chm_mosaic: bool = False
 
     def release(self) -> str:
         """The Overture release this area reads: its own if set, else `OVERTURE_RELEASE`."""
@@ -163,7 +166,9 @@ AREAS: dict[str, Area] = {
     # Koppen MEASURED (Beck et al. 2023, 1 km, 1991-2020; P0-AUDIT d): Aw at all 15 points of the three squares, so the tropical draw
     # applies and no `tree_species` is set. Hyderabad sits on an Aw/BSh edge: measure a new area, never copy.
     "banjara-jubilee": Area("banjara-jubilee", "hyderabad", "Banjara-Jubilee", LatLon(17.4300, 78.4100), 2800, 32644, "Aw",
-                            overture_release=OVERTURE_RELEASE_HYDERABAD),
+                            overture_release=OVERTURE_RELEASE_HYDERABAD,
+                            # Straddles CHM v2 zoom-10 tiles 1233013312 and 1233013313 (seam at lon 78.39844; P1 measured).
+                            chm_mosaic=True),
     "hitec-madhapur": Area("hitec-madhapur", "hyderabad", "HITEC-Madhapur", LatLon(17.4435, 78.3772), 2800, 32644, "Aw",
                            overture_release=OVERTURE_RELEASE_HYDERABAD),
     "gachibowli-iiit": Area("gachibowli-iiit", "hyderabad", "Gachibowli-IIIT", LatLon(17.4480, 78.3420), 2800, 32644, "Aw",
