@@ -88,7 +88,7 @@ import { costBasisFor } from './solar-cost.ts';
 import { CITY_MAP_CREDIT, joinMapCredits } from '../../data/city-credits.ts';
 import { wardRoi, roofMaxKw, MIN_SYSTEM_KW, tariffOk } from './solar-roi.ts';
 import { mountPaybackSheet, type PaybackSheet } from './solar-payback-sheet.ts';
-import { areaPath, paths, cityPaths, wardMaskPath, type AreaPaths } from './scope/paths.ts';
+import { areaPath, declaresOptional, paths, cityPaths, wardMaskPath, type AreaPaths } from './scope/paths.ts';
 import { asWardMask, buildingInWard, fieldHistogram, fieldStats, wardRows, type WardMask } from './ward-mask.ts';
 import { areaRefusal } from './scope/reachability.ts';
 import { isAreaKey, splitKey, type AreaKey } from './scope/registry.ts';
@@ -2652,12 +2652,16 @@ export function mountHeatMap(): () => void {
           ? Promise.resolve(roadsCache[name])
           : optional(fetch(P.roads, { signal: token.signal })
             .then(async (r) => r.ok ? await r.json() as M.RoadsData : { ways: [] }), { ways: [] }),
+        /* An optional file the area does not declare (scope/paths.ts `declaresOptional`, QA M10) resolves to its absent value
+           without a request; every area that declares nothing fetches all of them, as before. */
         labelCache[name]
           ? Promise.resolve(labelCache[name])
+          : !declaresOptional(name, 'labels') ? Promise.resolve(EMPTY_LABELS)
           : optional(fetch(P.labels, { signal: token.signal })
             .then(async (r) => r.ok ? await r.json() : EMPTY_LABELS), EMPTY_LABELS),
         provCache[name] !== undefined
           ? Promise.resolve(provCache[name])
+          : !declaresOptional(name, 'provenance') ? Promise.resolve(null)
           : optional(fetch(P.provenance, { signal: token.signal })
             .then(async (r) => r.ok ? await r.json() as { src: string[]; confidence: number[] } : null), null),
         canopyCache[name] !== undefined
@@ -2669,6 +2673,7 @@ export function mountHeatMap(): () => void {
             .then(async (r) => (r.ok ? asTreesFile(await r.json()) : null)), null),
         pvCache[name] !== undefined
           ? Promise.resolve(pvCache[name] as unknown)
+          : !declaresOptional(name, 'pv') ? Promise.resolve(null as unknown)
           : optional(fetch(P.pv, { signal: token.signal })
             .then(async (r) => (r.ok ? await r.json() as unknown : null)), null as unknown),
         /* NOT `optional`. An area that DECLARES a boundary and cannot load it must

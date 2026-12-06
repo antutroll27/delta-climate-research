@@ -18,6 +18,8 @@ export const SECTIONS: readonly Section[] = Object.freeze([
   { id: 'scenarios', label: 'Scenarios', side: 'explore', openPane: 'scenarios', needsData: true },
   { id: 'methods', label: 'Data & methods', side: null, openPane: 'reports', needsData: false },
 ]);
+/** The Solar item's tooltip on an area that declares no rooftop-solar file (scope/paths.ts `declaresOptional`, QA M5). */
+export const NO_SOLAR_REASON = 'No rooftop-solar screen for this city yet';
 export const COMPARE_ITEM = Object.freeze({ id: 'compare', label: 'Analysis · Compare', href: '/heat-map/compare/' } as const);
 export const RAIL_ORDER: readonly RailId[] = Object.freeze(['overview', 'heat', 'air', 'solar', 'weather', 'scenarios', 'compare', 'methods']);
 

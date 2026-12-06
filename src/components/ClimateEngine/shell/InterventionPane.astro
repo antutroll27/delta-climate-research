@@ -68,6 +68,7 @@
  */
 import { type ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import { RESILIENCE_SCORE_LIVE } from '../../../scripts/climate-engine/dc-urs.ts';
+import { cityPaths } from '../../../scripts/climate-engine/scope/paths.ts';
 
 /**
  * The scope, unchanged from what the stage already had.
@@ -84,13 +85,20 @@ interface Props {
 }
 
 const { scope } = Astro.props;
+/* QA M6: with no heatwave artefact (`data.heatwave: null`) the Heatwave button did nothing (selectPhase returns null), so it is
+   DISABLED with its reason as tooltip and accessible description. Hyderabad only: Bengaluru and Amsterdam have the same null and
+   the same dead button, but their pages are frozen; dropping the city test extends this to them. Kolkata ships the file. */
+const HEATWAVE_OFF = 'No heatwave scenario for this city yet';
+const heatwaveOff = scope.city.id === 'hyderabad' && cityPaths(scope.key).heatwave === null;
 ---
 <aside class="panel left">
       <div class="h">Green Infrastructure Toolbox</div>
       <div class="ctl"><label>Tree canopy corridors <span class="v" id="v1">0</span></label><input type="range" id="ivTrees" min="0" max="50" value="0" aria-label="Tree canopy corridors"></div>
       <div class="ctl"><label>Cool-roof albedo <span class="v" id="v2">0%</span></label><input type="range" id="ivRoof" min="0" max="100" value="0" step="5" aria-label="Cool-roof albedo, percent of roofs treated"></div>
       <div class="ctl"><label>Vertical green facades <span class="v" id="v4">0</span></label><input type="range" id="ivFacades" min="0" max="15" value="0" aria-label="Vertical green facades"></div>
-      <div class="ctl"><label style="margin-bottom:.35rem">Diurnal phase</label><div class="seg" id="segPhase"><button class="on" data-p="now">Now</button><button data-p="peak">13:00 Peak</button><button data-p="night">22:00 Retained</button><button data-p="heatwave">Heatwave</button></div></div>
+      <div class="ctl"><label style="margin-bottom:.35rem">Diurnal phase</label><div class="seg" id="segPhase"><button class="on" data-p="now">Now</button><button data-p="peak">13:00 Peak</button><button data-p="night">22:00 Retained</button>{heatwaveOff
+        ? <button data-p="heatwave" disabled title={HEATWAVE_OFF} aria-describedby="segPhaseHwWhy">Heatwave</button>
+        : <button data-p="heatwave">Heatwave</button>}</div>{heatwaveOff && <span class="sr-only" id="segPhaseHwWhy">{HEATWAVE_OFF}</span>}</div>
       {/* THE BUTTONS ARE THE SCOPE'S TABLE, DRAWN. Three were written out here -
           data-p="2025" | "ssp245" | "ssp585" - under a title citing an Indian paper,
           while `pathwayDelta` in heat-map-model.ts fails closed against whatever

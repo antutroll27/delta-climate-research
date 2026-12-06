@@ -53,7 +53,7 @@
  * module exists to remove.
  */
 
-import { paths, cityPaths } from './scope/paths.ts';
+import { optionalUrl, paths, cityPaths } from './scope/paths.ts';
 import { splitKey, type AreaKey } from './scope/registry.ts';
 import { SURFACE_META } from './scope/paths.ts';
 
@@ -486,9 +486,11 @@ export async function loadCanopyRaster(key: AreaKey, signal?: AbortSignal): Prom
   /* Null in, null out — see loadSurfaceRaster. A miss here degrades to no
      vegetation layer at all, which is the quietest absence on the page. */
   const p = paths(key);
-  if (p === null) return null;
+  /* An area that does not declare a canopy raster (scope/paths.ts `declaresOptional`) is null without a request. */
+  const url = p === null ? null : optionalUrl(key, p, 'canopy');
+  if (url === null) return null;
   try {
-    const response = await fetch(p.canopy, { signal });
+    const response = await fetch(url, { signal });
     if (!response.ok) return null;
     const bitmap = await createImageBitmap(await response.blob());
     const n = bitmap.width;

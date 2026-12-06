@@ -6,6 +6,8 @@
 // this). Brand tokens are scoped to .stage so nothing leaks to :root; Mona Sans /
 // Noplato Mono come from global.css.
 import RailV2 from './RailV2.astro';
+import { declaresOptional } from '../../../scripts/climate-engine/scope/paths.ts';
+import { NO_SOLAR_REASON } from '../../../scripts/climate-engine/v2/sections.ts';
 import ToolbarV2 from './ToolbarV2.astro';
 import ExploreSide from './ExploreSide.astro';
 import SolarSide from './SolarSide.astro';
@@ -163,7 +165,7 @@ const newCity = scope.area.hasData
   {scope.area.hasData && <div id="mlmap"></div>}
   {scope.area.hasData && <MapChips scope={scope} />}
   <PhoneChrome sheet={scope.area.hasData} />
-  <RailV2 current="overview" hasData={scope.area.hasData} areaName={scope.area.name} />
+  <RailV2 current="overview" hasData={scope.area.hasData} areaName={scope.area.name} unavailable={declaresOptional(scope.key, 'pv') ? undefined : { solar: NO_SOLAR_REASON }} />
   <ToolbarV2 />
   <aside class="side-panel" id="v2Side" data-hud aria-label="Section panel">
     <ExploreSide scope={scope} />

@@ -9,7 +9,7 @@
  * lineage / ISO 19157 quality).
  */
 
-import { paths } from './scope/paths.ts';
+import { optionalUrl, paths } from './scope/paths.ts';
 import type { AreaKey } from './scope/registry.ts';
 
 export type LayerKind = 'measured' | 'modelled' | 'derived' | 'reference';
@@ -87,9 +87,11 @@ export function loadLayerManifest(key: AreaKey): Promise<LayerManifest | null> {
   let pending = cache.get(key);
   if (!pending) {
     const p = paths(key);
-    pending = p === null
+    /* An area that does not declare a layers manifest (scope/paths.ts `declaresOptional`) is null without a request, as above. */
+    const url = p === null ? null : optionalUrl(key, p, 'layers');
+    pending = url === null
       ? Promise.resolve(null)
-      : fetch(p.layers)
+      : fetch(url)
         .then((response) => (response.ok ? (response.json() as Promise<unknown>) : null))
         .then((json) => asLayerManifest(json))
         .catch(() => null);
