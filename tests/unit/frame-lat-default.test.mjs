@@ -27,6 +27,8 @@ const STREAMED = new Set([
   ...AMSTERDAM_AREA_WARDS.map((w) => w.id),
   /* Hyderabad's three (P3a) are registered and nameable but not drawable: no artefact exists yet, and the golden is of the wards that existed before frameLat. */
   'jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit',
+  /* ... and the five of wave 2, likewise */
+  'moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district',
 ]);
 
 function compute() {

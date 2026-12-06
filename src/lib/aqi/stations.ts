@@ -1,6 +1,6 @@
 // src/lib/aqi/stations.ts
 /**
- * The OBOS areas with an Air card (Kolkata's three, Bengaluru's three, Hyderabad's three) and their
+ * The OBOS areas with an Air card (Kolkata's three, Bengaluru's three, Hyderabad's eight) and their
  * government monitors. Kolkata's positions verified Positions verified
  * 2026-09-26 (register AQI-R20, R21). Units come from a per-sensor table, never
  * from OpenAQ's labels, which are wrong (AQI-R31): Ballygunge's are verified against
@@ -119,6 +119,15 @@ export const AREAS: Readonly<Record<string, StationEntry | null>> = {
   'in/hyderabad/jubilee-hills': hyd(SANATHNAGAR, 3793, 'in Sanathnagar, north-east of Jubilee Hills'),
   'in/hyderabad/hitec-madhapur': hyd(CENTRAL_UNIVERSITY, 4905, 'at Central University, west-north-west of HITEC Madhapur'),
   'in/hyderabad/gachibowli-iiit': hyd(CENTRAL_UNIVERSITY, 1571, null),
+  /* HYDERABAD WAVE 2 (same feed, same rule). Moosapet-Erragadda (Sanathnagar, 1.4 km) and Kokapet-Neopolis (Kokapet, 0.2 km) have a
+     monitor inside the window; Ameerpet-Punjagutta and Hussain Sagar show Somajiguda as the nearest, outside it. The Financial District's
+     nearest is Kokapet, 3.2 km from its centre in the square to the south: it is labelled the NEIGHBOURING station, with its distance
+     (founder decision 9), never the district's own air. */
+  'in/hyderabad/moosapet-erragadda': hyd(SANATHNAGAR, 1354, null),
+  'in/hyderabad/ameerpet-punjagutta': hyd(SOMAJIGUDA, 2352, 'in Somajiguda, south-south-east of Ameerpet'),
+  'in/hyderabad/hussain-sagar': hyd(SOMAJIGUDA, 2012, 'in Somajiguda, west-south-west of Hussain Sagar'),
+  'in/hyderabad/kokapet-neopolis': hyd(KOKAPET, 215, null),
+  'in/hyderabad/financial-district': hyd(KOKAPET, 3203, 'at the neighbouring Kokapet station, south of the Financial District'),
 };
 
 /**
@@ -203,6 +212,64 @@ export const FALLBACKS: Readonly<Record<string, readonly StationEntry[]>> = {
     hyd(PASHAMYLARAM, 16029, 'in IDA Pashamylaram, north-west of Gachibowli'),
     hyd(KOMPALLY, 18772, 'at Kompally Municipal Office, north-east of Gachibowli'),
     hyd(NEW_MALAKPET, 19594, 'in New Malakpet, east-south-east of Gachibowli'),
+  ],
+  /* Wave 2: the same 20 km ladder, derived from the same feed (tests/unit/hyderabad-aqi.test.mjs). */
+  'in/hyderabad/moosapet-erragadda': [
+    hyd(SOMAJIGUDA, 5920, 'in Somajiguda, south-east of Moosapet'),
+    hyd(BOLLARAM, 7863, 'in Bollaram Industrial Area, north-north-west of Moosapet'),
+    hyd(CENTRAL_UNIVERSITY, 9144, 'at Central University, west of Moosapet'),
+    hyd(KOKAPET, 11143, 'in Kokapet, south-west of Moosapet'),
+    hyd(KOMPALLY, 12049, 'at Kompally Municipal Office, north-east of Moosapet'),
+    hyd(ZOO_PARK, 12375, 'at Zoo Park, south-south-east of Moosapet'),
+    hyd(NEW_MALAKPET, 13291, 'in New Malakpet, south-east of Moosapet'),
+    hyd(ECIL_KAPRA, 15606, 'in ECIL Kapra, east of Moosapet'),
+    hyd(NACHARAM, 16086, 'in Nacharam TSIIC IALA, east of Moosapet'),
+    hyd(RAMACHANDRAPURAM, 16314, 'in Ramachandrapuram, west-north-west of Moosapet'),
+    hyd(ICRISAT, 16508, 'at ICRISAT Patancheru, west-north-west of Moosapet'),
+  ],
+  'in/hyderabad/ameerpet-punjagutta': [
+    hyd(SANATHNAGAR, 2686, 'in Sanathnagar, north-west of Ameerpet'),
+    hyd(ZOO_PARK, 9606, 'at Zoo Park, south of Ameerpet'),
+    hyd(NEW_MALAKPET, 9625, 'in New Malakpet, south-east of Ameerpet'),
+    hyd(BOLLARAM, 11399, 'in Bollaram Industrial Area, north-west of Ameerpet'),
+    hyd(CENTRAL_UNIVERSITY, 12297, 'at Central University, west-north-west of Ameerpet'),
+    hyd(KOKAPET, 12422, 'in Kokapet, west-south-west of Ameerpet'),
+    hyd(KOMPALLY, 12811, 'at Kompally Municipal Office, north-north-east of Ameerpet'),
+    hyd(NACHARAM, 12948, 'in Nacharam TSIIC IALA, east of Ameerpet'),
+    hyd(ECIL_KAPRA, 13237, 'in ECIL Kapra, east-north-east of Ameerpet'),
+    hyd(RAMACHANDRAPURAM, 19964, 'in Ramachandrapuram, west-north-west of Ameerpet'),
+  ],
+  'in/hyderabad/hussain-sagar': [
+    hyd(SANATHNAGAR, 5570, 'in Sanathnagar, north-west of Hussain Sagar'),
+    hyd(NEW_MALAKPET, 6912, 'in New Malakpet, south-south-east of Hussain Sagar'),
+    hyd(ZOO_PARK, 8724, 'at Zoo Park, south-south-west of Hussain Sagar'),
+    hyd(NACHARAM, 10075, 'in Nacharam TSIIC IALA, east of Hussain Sagar'),
+    hyd(ECIL_KAPRA, 11032, 'in ECIL Kapra, east-north-east of Hussain Sagar'),
+    hyd(KOMPALLY, 13397, 'at Kompally Municipal Office, north of Hussain Sagar'),
+    hyd(BOLLARAM, 14182, 'in Bollaram Industrial Area, north-west of Hussain Sagar'),
+    hyd(KOKAPET, 14776, 'in Kokapet, west-south-west of Hussain Sagar'),
+    hyd(CENTRAL_UNIVERSITY, 15370, 'at Central University, west-north-west of Hussain Sagar'),
+  ],
+  'in/hyderabad/kokapet-neopolis': [
+    hyd(CENTRAL_UNIVERSITY, 7583, 'at Central University, north of Kokapet–Neopolis'),
+    hyd(SANATHNAGAR, 12353, 'in Sanathnagar, north-east of Kokapet–Neopolis'),
+    hyd(ZOO_PARK, 12925, 'at Zoo Park, east-south-east of Kokapet–Neopolis'),
+    hyd(SOMAJIGUDA, 12976, 'in Somajiguda, east-north-east of Kokapet–Neopolis'),
+    hyd(BOLLARAM, 14801, 'in Bollaram Industrial Area, north-north-east of Kokapet–Neopolis'),
+    hyd(ICRISAT, 15395, 'at ICRISAT Patancheru, north-north-west of Kokapet–Neopolis'),
+    hyd(RAMACHANDRAPURAM, 16147, 'in Ramachandrapuram, north-north-west of Kokapet–Neopolis'),
+    hyd(NEW_MALAKPET, 18243, 'in New Malakpet, east of Kokapet–Neopolis'),
+  ],
+  'in/hyderabad/financial-district': [
+    hyd(CENTRAL_UNIVERSITY, 4359, 'at Central University, north-north-west of the Financial District'),
+    hyd(SANATHNAGAR, 10189, 'in Sanathnagar, east-north-east of the Financial District'),
+    hyd(BOLLARAM, 11448, 'in Bollaram Industrial Area, north-north-east of the Financial District'),
+    hyd(SOMAJIGUDA, 12048, 'in Somajiguda, east of the Financial District'),
+    hyd(ICRISAT, 12758, 'at ICRISAT Patancheru, north-north-west of the Financial District'),
+    hyd(RAMACHANDRAPURAM, 13340, 'in Ramachandrapuram, north-north-west of the Financial District'),
+    hyd(ZOO_PARK, 13951, 'at Zoo Park, south-east of the Financial District'),
+    hyd(PASHAMYLARAM, 18020, 'in IDA Pashamylaram, north-west of the Financial District'),
+    hyd(NEW_MALAKPET, 18331, 'in New Malakpet, east-south-east of the Financial District'),
   ],
 };
 

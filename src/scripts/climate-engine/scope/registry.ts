@@ -250,6 +250,12 @@ export const REGISTRY = {
           'jubilee-hills': { shipsData: false, drawable: false },
           'hitec-madhapur': { shipsData: false, drawable: false },
           'gachibowli-iiit': { shipsData: false, drawable: false },
+          /* wave 2 (founder-approved names, 6 Dec 2026): nameable, never routed, until their own release commit */
+          'moosapet-erragadda': { shipsData: false, drawable: false },
+          'ameerpet-punjagutta': { shipsData: false, drawable: false },
+          'hussain-sagar': { shipsData: false, drawable: false },
+          'kokapet-neopolis': { shipsData: false, drawable: false },
+          'financial-district': { shipsData: false, drawable: false },
         },
       },
     },

@@ -99,9 +99,15 @@ test('deriving the ward coordinate labels reproduces the shipped strings (six, p
     'jubilee-hills': '17.430° N · 78.410° E',
     'hitec-madhapur': '17.444° N · 78.377° E',
     'gachibowli-iiit': '17.448° N · 78.342° E',
+    // Hyderabad wave 2: the plan's centres.
+    'moosapet-erragadda': '17.457° N · 78.421° E',
+    'ameerpet-punjagutta': '17.436° N · 78.448° E',
+    'hussain-sagar': '17.425° N · 78.475° E',
+    'kokapet-neopolis': '17.392° N · 78.338° E',
+    'financial-district': '17.422° N · 78.344° E',
   };
   const wards = allWards();
-  assert.equal(wards.length, 7 + 31 + 3, 'every registry ward must be covered, published or not');
+  assert.equal(wards.length, 7 + 31 + 8, 'every registry ward must be covered, published or not');
   for (const w of wards) {
     if (shipped[w.id] === undefined) {
       /* the 31 streamed areas (P2c) have no shipped string; theirs must still be a plausible Amsterdam coordinate at the same three decimals */

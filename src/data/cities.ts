@@ -199,6 +199,30 @@ const HYDERABAD_WARDS: readonly WardRecord[] = [
     body: 'Hyderabad · 2016 GHMC wards 105–106 (Gachibowli, Serilingampally)',
     lat: 17.4480, lon: 78.3420, veg: 0.420, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#9fb98a,#6fcad6 58%,#093a3e)' },
+  /* WAVE 2 (founder-approved names and body lines, 6 Dec 2026; research next-areas/wave2/WAVE2-PLAN.md section 2). The body
+     lines name 2016 GHMC wards, MEASURED as for wave 1; Kokapet-Neopolis lies outside the 2016 limit and is named by its revenue
+     mandal, and the Financial District's south edge crosses into Gandipet mandal. `veg` is round(fvc_mean, 3) of surface-meta.json
+     (0.1757 / 0.2643 / 0.2035 / 0.2230 / 0.2869). Zones and swatches are neutral stand-ins for the founder's visual review. */
+  { id: 'moosapet-erragadda', name: 'Moosapet–<em>Erragadda</em>', zone: 'Dense Residential',
+    body: 'Hyderabad · 2016 GHMC wards 117, 101 (Moosapet, Erragadda) and 9 others',
+    lat: 17.4570, lon: 78.4205, veg: 0.176, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#8a9aa0,#6fcad6 58%,#093a3e)' },
+  { id: 'ameerpet-punjagutta', name: 'Ameerpet–<em>Punjagutta</em>', zone: 'Commercial Core',
+    body: 'Hyderabad · 2016 GHMC wards 98, 97 (Ameerpet, Somajiguda) and 9 others',
+    lat: 17.4360, lon: 78.4475, veg: 0.264, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#b08d57,#8a9aa0 55%,#093a3e)' },
+  { id: 'hussain-sagar', name: 'Hussain Sagar–<em>Necklace Road</em>', zone: 'Lakefront',
+    body: 'Hyderabad · 2016 GHMC ward 91 (Khairatabad) and 5 others',
+    lat: 17.4250, lon: 78.4745, veg: 0.204, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#6fcad6,#8a9aa0 55%,#093a3e)' },
+  { id: 'kokapet-neopolis', name: 'Kokapet–<em>Neopolis</em>', zone: 'Urban Edge',
+    body: 'Hyderabad · Gandipet mandal, Rangareddy · outside the 2016 GHMC limit',
+    lat: 17.3920, lon: 78.3380, veg: 0.223, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#9fb98a,#8a9aa0 58%,#093a3e)' },
+  { id: 'financial-district', name: 'Financial District–<em>Nanakramguda</em>', zone: 'Office District',
+    body: 'Hyderabad · 2016 GHMC ward 105 (Gachibowli) · south edge in Gandipet mandal, Rangareddy',
+    lat: 17.4220, lon: 78.3440, veg: 0.287, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#8a9aa0,#9fb98a 58%,#093a3e)' },
 ];
 
 /**
