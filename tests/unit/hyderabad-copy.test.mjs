@@ -12,7 +12,7 @@ import {
   heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
-  FILL_HEIGHT_M, H_SOURCES, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, bandWords, heightCardHtml, parseBuildingNames,
+  FILL_HEIGHT_M, H_SOURCES, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, bandWords, heightCardHtml, parseBuildingNames,
   parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
@@ -377,6 +377,19 @@ test('the Floors row: on a provenance file, shown ONLY on a floors row that expo
   assert.match(app, /floorsRow\.hidden = !showFloorsRow\(heightProv, b\.idx\);/);
   assert.match(app, /setText\('bcF', counted !== null \? String\(counted\) : b\.fill \? '—' : String\(Math\.max\(1, Math\.round\(b\.h \/ 3\.2\)\)\)\);/,
     'the exported count where there is one; the no-provenance value is unchanged');
+});
+
+test('the Floors header: "Floors" for a sourced count, "Floors ≈" for the estimate; cities without hFloors stay "Floors ≈"', () => {
+  assert.equal(floorsHeader(true), 'Floors');
+  assert.equal(floorsHeader(false), 'Floors ≈');
+  const none = parseHeightProvenance(FILE, 5);
+  for (let i = 0; i < 5; i++) assert.equal(floorsHeader(sourcedFloors(none, i) !== null), 'Floors ≈', 'no hFloors: estimate header');
+  const counted = parseHeightProvenance({ ...FILE, hFloors: { 1: 10 } }, 5);
+  assert.equal(floorsHeader(sourcedFloors(counted, 1) !== null), 'Floors');
+  assert.equal(floorsHeader(sourcedFloors(counted, 0) !== null), 'Floors ≈');
+  const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
+  assert.match(app, /floorsLabel\.textContent = floorsHeader\(counted !== null\);/);
+  assert.match(readFileSync('src/components/ClimateEngine/v2/BuildingCardV2.astro', 'utf8'), /<dt>Floors ≈<\/dt>/, 'static default unchanged');
 });
 
 test('hFloors: absent means an empty map; present-but-malformed THROWS, in hRefs\' strict style', () => {
