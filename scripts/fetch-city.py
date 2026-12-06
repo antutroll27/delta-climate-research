@@ -64,8 +64,12 @@ def write_json(path: str, doc: object) -> None:
 def fetch_buildings_hyderabad(area: Area) -> None:
     raw = _city.raw_dir(area.city)
     rule = obh.load_rule(os.path.join(_city.data_dir(area.city), "height-rule.json"))
-    anchors = obh.read_anchors(os.path.join(raw, "heights", "landmark-heights-all-nocomment.csv"), os.path.join(raw, "heights", "towers-audited.csv"))
-    anchors = obh.apply_overrides(anchors, obh.read_overrides(os.path.join(_city.data_dir(area.city), "anchor-overrides.json")))
+    held: dict[str, obh.StatusRefusal] = {}
+    unapplied: list[str] = []
+    anchors = obh.read_anchors(os.path.join(raw, "heights", "landmark-heights-all-nocomment.csv"), os.path.join(raw, "heights", "towers-audited.csv"),
+                               held=held)
+    anchors = obh.apply_overrides(anchors, obh.read_overrides(os.path.join(_city.data_dir(area.city), "anchor-overrides.json")), held, unapplied)
+    print(f"  completion gate held {len(held)} v1 rows {dict(sorted(held.items()))}; overrides not applied {unapplied}")
     if obh.is_wave2(area):
         skipped: dict[str, list[str]] = {}
         wave2 = obh.read_wave2_anchors([os.path.join(raw, "heights", n) for n in obh.WAVE2_CSVS], skipped=skipped)

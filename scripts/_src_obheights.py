@@ -75,7 +75,72 @@ UTGLOBUS_CLIP_M: Final = (0.0, 150.0)
 RASTER_PAD_M: Final = 300.0
 OB_FORBIDDEN_NAMES: Final = ("Vasavi GP Trends", "Phoenix Centaurus", "Prestige High Fields Tower 9", "Prestige High Fields Tower 10",
                              "Qualcomm Commerzone")                    # HEIGHTS-STATEMENT forbidden claim 8
-UNFINISHED: Final = frozenset({"under construction", "proposed"})
+
+# ── completion gate (HEIGHTS-STATEMENT Amendment 5: heights as in 2023, never raised to a planned height) ──
+StatusConfidence = Literal["high", "medium", "low"]
+StatusRefusal = Literal["not_built", "status_low", "built_after_2023"]
+#: The Open Buildings 2.5D Temporal epoch the shipped heights describe.
+STATUS_EPOCH_YEAR: Final = 2023
+#: Confidence of a status by the class of the source stating it. Listings and OSM are low (wave-2 heights/REPORT.md rule 9; My Home
+#: Tarkshya's "Ready to Occupy" was an unopened listing snippet), as is no source; a public record is high; any other class is medium.
+STATUS_CONF_BY_SOURCE: Final[dict[str, StatusConfidence]] = {"listing": "low", "osm": "low", "": "low", "government": "high", "rera": "high"}
+#: Listing hosts among the tables' urls (v1 has no source-type column, so its status source class is read from the url host).
+LISTING_HOSTS: Final = ("houssed.com", "squareyards.com", "roofandfloor.com", "99acres.com", "magicbricks.com", "housing.com",
+                        "nobroker.in", "myhq.in", "housiey.com", "gharpe.com", "hotels.com")
+
+
+@dataclass(frozen=True, slots=True)
+class StatusEvidence:
+    """What a row says of its building's state. An anchor applies only when the row says built, its status source is medium or better,
+    and nothing in the row puts completion after the 2023 epoch; otherwise the footprint falls to the Open Buildings rungs."""
+    built: bool
+    confidence: StatusConfidence
+    completion_year: int | None
+    post_epoch: bool
+
+    def refusal(self) -> StatusRefusal | None:
+        if not self.built:
+            return "not_built"
+        if self.confidence == "low":
+            return "status_low"
+        if self.post_epoch or (self.completion_year is not None and self.completion_year > STATUS_EPOCH_YEAR):
+            return "built_after_2023"
+        return None
+
+
+def _year(cell: str) -> int | None:
+    m = re.search(r"\b(?:19|20)\d{2}\b", cell)
+    return int(m.group()) if m else None
+
+
+def _on(host: str, hosts: Sequence[str]) -> bool:
+    return any(host == h or host.endswith("." + h) for h in hosts)
+
+
+def url_source_class(cell: str) -> str:
+    """The best status-source class among a cell's urls: "other" (anything not a listing or OSM) > "listing" > "osm" > "" (no url)."""
+    hosts = [(urlparse(u).hostname or "").lower() for u in re.split(r"[;\s]+", cell.strip()) if u.startswith("http")]
+    classes = {"osm" if _on(h, ("openstreetmap.org",)) else "listing" if _on(h, LISTING_HOSTS) else "other" for h in hosts}
+    return next((c for c in ("other", "listing", "osm") if c in classes), "")
+
+
+def status_conf(source_class: str) -> StatusConfidence:
+    return STATUS_CONF_BY_SOURCE.get(source_class.strip().lower(), "medium")
+
+
+def status_of_row(row: dict[str, str]) -> StatusEvidence:
+    """A landmark-table row (v1 or wave 2): `build_status`, `completion_year`, `post_2023_epoch`; the status source class is the row's
+    `source_type` where the table has one (wave 2), else read from `source_url` (v1)."""
+    src = row["source_type"] if "source_type" in row else url_source_class(row["source_url"])
+    return StatusEvidence(row["build_status"].strip() == "built", status_conf(src), _year(row["completion_year"]),
+                          row["post_2023_epoch"].strip().lower() == "yes")
+
+
+def status_of_tower(row: dict[str, str]) -> StatusEvidence:
+    """A towers-audited row: `status` exactly "completed", its audited confidence, its `year`."""
+    conf = row["confidence_audited"]
+    return StatusEvidence(row["status"] == "completed", cast(StatusConfidence, conf) if conf in get_args(StatusConfidence) else "low",
+                          _year(row["year"]), False)
 #: Rule L1 (heights-PREREG Amendment A): an accepted OB median below this is not a building height and takes the fill rung. It is the
 #: pre-existing fill height, chosen before any count; a median of exactly 2.5 m stays ob25d.
 OB_VALIDITY_FLOOR_M: Final = _city.FILL_HEIGHT_M
@@ -245,10 +310,12 @@ def primary_url(cell: str) -> str | None:
     return "; ".join(kept) if kept else None
 
 
-def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = SHA256, refused: list[str] | None = None) -> dict[str, Anchor]:
+def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = SHA256, refused: list[str] | None = None,
+                 held: dict[str, StatusRefusal] | None = None) -> dict[str, Anchor]:
     """overture id -> its best published / floors height. Landmark rows win a tie with a towers row; a published height beats a floors one.
 
-    Kept: landmark rows with basis `published (high|medium` / `floors estimate (high|medium`, not under construction or proposed;
+    Every kept row passes the completion gate (`StatusEvidence.refusal`, Amendment 5): `held` (when given) collects overture id -> reason
+    for each row the gate refuses. Kept: landmark rows with basis `published (high|medium` / `floors estimate (high|medium`;
     towers-audited rows of group "A published", used in the audited stats, footprint match ok, confidence high or medium, status exactly
     "completed", with no audit flag (the Lodha 153 m rows carry one: their cited page lacks the figure). Dropped: filed / EC values, the
     HEIGHTS-STATEMENT claim 8 names, rows with no Overture id or no positive height, floors rows whose use has no evidenced storey height
@@ -269,7 +336,11 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
                 continue
             fl = _num(row["floors_above_ground"])
             h = _num(row["best_height_m"]) if rung == "published" else None if fl is None else floors_height(fl, row["use_class"])
-            if not oid or h is None or row["build_status"] in UNFINISHED or _forbidden(row["name"]):
+            if not oid or h is None or _forbidden(row["name"]):
+                continue
+            if (why := status_of_row(row).refusal()) is not None:
+                if held is not None:
+                    held[oid] = why
                 continue
             url = primary_url(row["source_url"])
             if url is None:
@@ -285,6 +356,10 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
             if (row["stats_group_audited"] != "A published" or row["used_in_stats_audited"] != "yes" or row["footprint_match"] != "ok"
                     or row["confidence_audited"] not in ("high", "medium") or row["status"] != "completed" or row["audit_flag"].strip()
                     or not oid or h is None or _forbidden(row["name"])):
+                continue
+            if (why := status_of_tower(row).refusal()) is not None:
+                if held is not None:
+                    held[oid] = why
                 continue
             url = primary_url(row["source_url"])
             if url is None:
@@ -334,12 +409,19 @@ def read_overrides(path: str) -> list[UseOverride]:
     return out
 
 
-def apply_overrides(anchors: dict[str, Anchor], overrides: Sequence[UseOverride]) -> dict[str, Anchor]:
+def apply_overrides(anchors: dict[str, Anchor], overrides: Sequence[UseOverride], held: dict[str, StatusRefusal] | None = None,
+                    unapplied: list[str] | None = None) -> dict[str, Anchor]:
     """Each override's footprint must hold a floors anchor of exactly `was_m`, or no anchor when `was_m` is None (else refuse: the table
-    moved under it); it becomes floors x the use's storey height, cited to the override's own source."""
+    moved under it); it becomes floors x the use's storey height, cited to the override's own source. An override re-types a use, never a
+    completion: on a footprint whose table row the completion gate held (`held`, from `read_anchors`) and that no other row anchors, it is
+    not applied, the footprint keeps the Open Buildings rungs, and `unapplied` (when given) collects "overture id: reason"."""
     out = dict(anchors)
     for o in overrides:
         a = out.get(o.overture_id)
+        if a is None and held is not None and o.overture_id in held:
+            if unapplied is not None:
+                unapplied.append(f"{o.overture_id}: {held[o.overture_id]}")
+            continue
         if (a is not None or o.was_m is not None) and (a is None or a.rung != "floors" or a.height_m != o.was_m):
             raise SystemExit(f"anchor override {o.overture_id}: expected {'no anchor' if o.was_m is None else f'a floors anchor of {o.was_m} m'}, found {a}")
         h = floors_height(o.floors, o.use)
@@ -374,7 +456,7 @@ WAVE2_NOT_A_BUILDING: Final = frozenset({"e4ca15a1-153a-425a-a3b9-31276d99b48a"}
 #: Center, so a value whose only source is such a list is CTBUH-derived and never ships.
 WIKI_LIST_RE: Final = re.compile(r"wikipedia\.org/.*List_of_tallest", re.IGNORECASE)
 
-Wave2Skip = Literal["do_not_use", "e5", "basis", "unfinished", "lower_bound", "listing_osm", "unlocated", "outside", "unreliable",
+Wave2Skip = Literal["do_not_use", "e5", "basis", "not_built", "status_low", "built_after_2023", "lower_bound", "listing_osm", "unlocated", "outside", "unreliable",
                     "forbidden", "no_height", "no_storey", "part_floor"]
 
 
@@ -395,8 +477,8 @@ def wiki_list_only(url: str) -> bool:
 def wave2_skip(row: dict[str, str]) -> Wave2Skip | None:
     """Why a wave-2 row gives no anchor, or None. Every `do_not_use` reason of heights/REPORT.md is honoured: a row with any
     `do_not_use` cell, a CTBUH/Wikipedia-list-derived value (`e5_db_derived`), a basis below high/medium published or floors (so low
-    listing/OSM floors lose to the OB median), a not-yet-built row, a lower-bound floor count, a listing/OSM source, an unlocated row,
-    a row outside its square, a match the report calls unreliable, and the HEIGHTS-STATEMENT claim 8 names."""
+    listing/OSM floors lose to the OB median), a lower-bound floor count, a listing/OSM source, a row the completion gate holds (not
+    stated built, a low status source, or completed after 2023: Amendment 5), an unlocated row, a row outside its square, a match the report calls unreliable, and the HEIGHTS-STATEMENT claim 8 names."""
     basis = row["best_height_basis"]
     if row["do_not_use"].strip():
         return "do_not_use"
@@ -404,12 +486,12 @@ def wave2_skip(row: dict[str, str]) -> Wave2Skip | None:
         return "e5"
     if not basis.startswith(("published (high", "published (medium", "floors estimate (high", "floors estimate (medium")):
         return "basis"
-    if row["build_status"] in UNFINISHED:
-        return "unfinished"
     if row["floors_flag"].startswith("LOWER_BOUND"):
         return "lower_bound"
     if row["source_type"].strip().lower() in ("listing", "osm"):
         return "listing_osm"
+    if (held := status_of_row(row).refusal()) is not None:              # the completion gate (Amendment 5)
+        return held
     if not row["overture_id"].strip() or row["match_method"].startswith(("none", "no coordinat")):
         return "unlocated"
     if row["in_square"].startswith("no"):
@@ -977,25 +1059,30 @@ def self_test() -> None:
             rd.close()
 
         # anchors from synthetic tables: filed, under construction, low confidence, forbidden names, unflagged-only towers
-        lm_head = "name,best_height_m,best_height_basis,build_status,overture_id,source_url,floors_above_ground,use_class"
-        lm_rows = ["A,50,published (high),built,id-a,http://a,,", "B,60,filed (EC) (high),built,id-b,http://b,,",
-                   "C,70,published (medium),under construction,id-c,http://c,,", "D,24,floors estimate (medium; 4 m/storey),unknown,id-d,http://d,6,office/IT",
-                   "E,30,floors estimate (low; 4 m/storey),built,id-e,http://e,7.5,office/IT", "Qualcomm Commerzone (KRC),100,published (medium),built,id-f,http://f,,",
-                   "F,40,floors estimate (high; 4 m/storey),built,id-g,http://g,10,office/IT", "G,45,published (medium),proposed,id-h,http://h,,",
-                   "H,65,published (high),built,id-c1,https://www.skyscrapercenter.com/building/h/1,,", "I,66,floors estimate (high; 4 m/storey),built,id-c2,https://ctbuh.org/x,16.5,office/IT",
-                   "J,67,published (high),built,id-c3,https://www.skyscrapercenter.com/building/j/2; http://primary-j,,",
+        lm_head = "name,best_height_m,best_height_basis,build_status,overture_id,source_url,floors_above_ground,use_class,completion_year,post_2023_epoch"
+        lm_rows = ["A,50,published (high),built,id-a,http://a,,,,", "B,60,filed (EC) (high),built,id-b,http://b,,,,",
+                   "C,70,published (medium),under construction,id-c,http://c,,,,", "D,24,floors estimate (medium; 4 m/storey),built,id-d,http://d,6,office/IT,,",
+                   "E,30,floors estimate (low; 4 m/storey),built,id-e,http://e,7.5,office/IT,,", "Qualcomm Commerzone (KRC),100,published (medium),built,id-f,http://f,,,,",
+                   "F,40,floors estimate (high; 4 m/storey),built,id-g,http://g,10,office/IT,,", "G,45,published (medium),proposed,id-h,http://h,,,,",
+                   "H,65,published (high),built,id-c1,https://www.skyscrapercenter.com/building/h/1,,,,", "I,66,floors estimate (high; 4 m/storey),built,id-c2,https://ctbuh.org/x,16.5,office/IT,,",
+                   "J,67,published (high),built,id-c3,https://www.skyscrapercenter.com/building/j/2; http://primary-j,,,,",
                    # the table's residential 3.3 + 4 m height is never used; an unevidenced use ("other") has no floors rung; a hospital is 4.5 m
-                   "K,70,floors estimate (medium; 3.3 m/storey +4 m ground),built,id-k,http://k,20,residential",
-                   "L,8,floors estimate (medium; 4 m/storey),built,id-l,http://l,2,other", "M,36,floors estimate (medium; 4.5 m/storey),built,id-m,http://m,8,hospital/hotel",
+                   "K,70,floors estimate (medium; 3.3 m/storey +4 m ground),built,id-k,http://k,20,residential,,",
+                   "L,8,floors estimate (medium; 4 m/storey),built,id-l,http://l,2,other,,", "M,36,floors estimate (medium; 4.5 m/storey),built,id-m,http://m,8,hospital/hotel,,",
                    # Wikipedia's tallest-buildings list is CTBUH-derived: refused alone, dropped beside a primary url
-                   "W,105,published (medium),built,id-w1,https://en.wikipedia.org/w/index.php?title=List_of_tallest_buildings_in_Hyderabad&oldid=1179950927,25,residential",
-                   "X,101,published (medium),built,id-w2,https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Hyderabad; http://primary-x,,"]
+                   "W,105,published (medium),built,id-w1,https://en.wikipedia.org/w/index.php?title=List_of_tallest_buildings_in_Hyderabad&oldid=1179950927,25,residential,,",
+                   "X,101,published (medium),built,id-w2,https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Hyderabad; http://primary-x,,,,",
+                   # the completion gate (Amendment 5): a listing or OSM status source, a status other than built, a completion after 2023
+                   "N,50,published (high),built,id-n,https://houssed.com/x,,,,", "O,50,published (high),built,id-o,https://www.openstreetmap.org/way/1,,,,",
+                   "P,30,floors estimate (medium; 4 m/storey),built,id-p,http://p,7,office/IT,2025,", "Q,30,floors estimate (medium; 4 m/storey),built,id-q,http://q,7,office/IT,,yes",
+                   "R,30,floors estimate (medium; 4 m/storey),unknown,id-r,http://r,7,office/IT,,", "S,30,floors estimate (medium; 4 m/storey),built,id-s,https://houssed.com/s; http://dev-s,7,office/IT,2023,"]
         tw_head = ("name,height_m_published,status,source_url,footprint_match,overture_id,used_in_stats_audited,confidence_audited,"
-                   "audit_flag,stats_group_audited")
-        tw_rows = ["T1,101.05,completed,http://t1,ok,id-t1,yes,medium,,A published", "T2,153,completed,http://t2,ok,id-t2,yes,high,cited page lacks 153 m,A published",
-                   "T3,90,under construction,http://t3,ok,id-t3,yes,high,,A published", "T4,80,completed,http://t4,ok,id-t4,yes,low,,A published",
-                   "T5,70,completed,http://t5,ok,id-g,yes,high,,A published", "T6,60,completed,http://t6,ok,id-t6,yes,high,,B floors-only",
-                   "T7,65.5,completed,https://www.skyscrapercenter.com/building/t7/3,ok,id-c4,yes,high,,A published"]
+                   "audit_flag,stats_group_audited,year")
+        tw_rows = ["T1,101.05,completed,http://t1,ok,id-t1,yes,medium,,A published,", "T2,153,completed,http://t2,ok,id-t2,yes,high,cited page lacks 153 m,A published,",
+                   "T3,90,under construction,http://t3,ok,id-t3,yes,high,,A published,", "T4,80,completed,http://t4,ok,id-t4,yes,low,,A published,",
+                   "T5,70,completed,http://t5,ok,id-g,yes,high,,A published,", "T6,60,completed,http://t6,ok,id-t6,yes,high,,B floors-only,",
+                   "T7,65.5,completed,https://www.skyscrapercenter.com/building/t7/3,ok,id-c4,yes,high,,A published,",
+                   "T8,88,completed,http://t8,ok,id-t8,yes,high,,A published,2025", "T9,77,completed,http://t9,ok,id-t9,yes,medium,,A published,2014"]
         lmp, twp = os.path.join(td, "lm.csv"), os.path.join(td, "tw.csv")
         with open(lmp, "w", encoding="utf-8") as out:
             out.write("\n".join([lm_head, *lm_rows]) + "\n")
@@ -1003,8 +1090,15 @@ def self_test() -> None:
             out.write("\n".join([tw_head, *tw_rows]) + "\n")
         pins = {"lm.csv": hashlib.sha256(open(lmp, "rb").read()).hexdigest(), "tw.csv": hashlib.sha256(open(twp, "rb").read()).hexdigest()}
         dropped: list[str] = []
-        got = read_anchors(lmp, twp, pins, dropped)
-        assert sorted(got) == ["id-a", "id-c3", "id-d", "id-g", "id-k", "id-m", "id-t1", "id-w2"], sorted(got)
+        held: dict[str, StatusRefusal] = {}
+        got = read_anchors(lmp, twp, pins, dropped, held)
+        assert sorted(got) == ["id-a", "id-c3", "id-d", "id-g", "id-k", "id-m", "id-s", "id-t1", "id-t9", "id-w2"], sorted(got)
+        assert held == {"id-c": "not_built", "id-h": "not_built", "id-n": "status_low", "id-o": "status_low", "id-p": "built_after_2023",
+                        "id-q": "built_after_2023", "id-r": "not_built", "id-t8": "built_after_2023"}, held
+        # an override never supplies a completion: on a held footprint with no other anchor it is not applied, and says so
+        skipped_ov: list[str] = []
+        assert "id-n" not in apply_overrides(got, [UseOverride("id-n", "office/IT", 12, None, "http://dev-n", "q")], held, skipped_ov) \
+            and skipped_ov == ["id-n: status_low"], skipped_ov
         assert (got["id-k"].height_m, got["id-m"].height_m, got["id-d"].height_m) == (66.0, 36.0, 24.0), got
         assert floors_height(25, "residential") == 82.5 and floors_height(2, "other") is None and floors_height(2, "") is None
         # E5: CTBUH-only rows (either table, either rung) fall through; a primary url beside a CTBUH one is kept and cited alone
@@ -1033,19 +1127,37 @@ def self_test() -> None:
             else:
                 raise AssertionError(f"{bad} must refuse")
 
+    # the completion gate itself: built + medium passes; built + low, not built, and completed after 2023 are held
+    assert StatusEvidence(True, "medium", 2019, False).refusal() is None and StatusEvidence(True, "high", None, False).refusal() is None
+    assert StatusEvidence(True, "medium", 2023, False).refusal() is None, "completed in the epoch year: as measured"
+    assert StatusEvidence(True, "low", 2019, False).refusal() == "status_low"
+    assert StatusEvidence(False, "high", None, False).refusal() == "not_built"
+    assert StatusEvidence(True, "medium", 2024, False).refusal() == StatusEvidence(True, "medium", None, True).refusal() == "built_after_2023"
+    assert [status_conf(c) for c in ("listing", "OSM", "", "developer", "press", "RERA", "government")] == \
+        ["low", "low", "low", "medium", "medium", "high", "high"]
+    assert [url_source_class(c) for c in ("https://houssed.com/a", "https://www.openstreetmap.org/way/1", "", "(search summary)",
+                                          "https://houssed.com/a; https://dev.example/b", "https://www.squareyards.com/x")] == \
+        ["listing", "osm", "", "", "other", "listing"]
+    # My Home Tarkshya: developer floors, status not stated by the developer, "Ready to Occupy" only in an unopened listing snippet
+    tarkshya = {"build_status": "unknown", "source_type": "developer", "completion_year": "", "post_2023_epoch": ""}
+    assert status_of_row(tarkshya).refusal() == "not_built"
+    assert status_of_row(tarkshya | {"build_status": "built", "source_type": "listing"}).refusal() == "status_low"
+
     # wave 2: every do_not_use reason refuses; floors x the use's storey height, no ground allowance (ccbc38e0); "other" use: no floors rung
     def w2(**kw: str) -> dict[str, str]:
         base = {"name": "R", "best_height_m": "70", "best_height_basis": "floors estimate (medium; 3.3 m/storey)", "build_status": "built",
                 "floors_above_ground": "20", "use_class": "residential", "podium_stilt_above_ground": "", "ground_allowance_m": "0", "source_type": "press",
                 "overture_id": "id-r", "match_method": "hint (agent-identified footprint)", "in_square": "yes", "e5_db_derived": "",
-                "floors_flag": "", "do_not_use": "", "source_url": "http://r"}
+                "floors_flag": "", "do_not_use": "", "source_url": "http://r", "completion_year": "", "post_2023_epoch": ""}
         return base | kw
     assert wave2_skip(w2()) is None and wave2_height(w2()) == ("floors", 66.0), "never the table's height, never +4 m"
     assert wave2_height(w2(podium_stilt_above_ground="3")) == ("floors", 66.0) and wave2_height(w2(use_class="office/IT")) == ("floors", 80.0)
     assert wave2_height(w2(use_class="hospital/hotel", floors_above_ground="8")) == ("floors", 36.0) and wave2_height(w2(use_class="other")) is None
     assert wave2_height(w2(best_height_basis="published (medium)")) == ("published", 70.0)
     for kw, why in (({"do_not_use": "x"}, "do_not_use"), ({"e5_db_derived": "yes"}, "e5"), ({"best_height_basis": "floors estimate (low; 3.3"}, "basis"),
-                    ({"best_height_basis": "Open Buildings 2.5D median"}, "basis"), ({"build_status": "under construction"}, "unfinished"),
+                    ({"best_height_basis": "Open Buildings 2.5D median"}, "basis"), ({"build_status": "under construction"}, "not_built"),
+                    ({"build_status": "unknown", "source_type": "developer"}, "not_built"), ({"source_type": ""}, "status_low"),
+                    ({"completion_year": "2026"}, "built_after_2023"), ({"post_2023_epoch": "yes"}, "built_after_2023"),
                     ({"floors_flag": "LOWER_BOUND (not used)"}, "lower_bound"), ({"source_type": "listing"}, "listing_osm"),
                     ({"match_method": "none within 40 m"}, "unlocated"), ({"overture_id": ""}, "unlocated"), ({"in_square": "no (outside)"}, "outside"),
                     ({"name": "Prestige Tranquil (Towers 1-4)"}, "unreliable")):
