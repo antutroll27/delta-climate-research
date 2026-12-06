@@ -191,11 +191,16 @@ export const CITY_CHIP_LEAD: Readonly<Record<CityId, string>> = byCity<string>({
 
 /**
  * The short credit a PHONE keeps. The phone chip hides its lead (phone.css) and reads "© Credits"; a licence that requires a visible
- * credit cannot sit behind that button, so a city that has one prints it in a span the phone CSS does not hide (`.at-req`). Null for
- * Kolkata and Bengaluru: their chip renders nothing new. Founder-delegated decision (2026-11-06): "© 3DBAG" on the phone chip.
+ * credit cannot sit behind that button, so each city prints its short credit in a span the phone CSS does not hide (`.at-req`).
+ * Amsterdam: "© 3DBAG" (founder-delegated decision 2026-11-06), now followed by Natural Earth. Kolkata and Bengaluru: "Natural Earth" alone.
+ * Natural Earth is public domain and asks for no credit, but "Made with Natural Earth" is the customary one; the map's national lines are its India point-of-view layer on every
+ * city (NATURAL_EARTH above), so the phone chip names it too: "Natural Earth · Credits", "© 3DBAG · Natural Earth · Credits".
  */
+const NATURAL_EARTH_CHIP = 'Natural Earth';
 export const CITY_CHIP_REQUIRED: Readonly<Record<CityId, string | null>> = byCity<string | null>({
-  amsterdam: '© 3DBAG',
+  kolkata: NATURAL_EARTH_CHIP,
+  bengaluru: NATURAL_EARTH_CHIP,
+  amsterdam: `© 3DBAG · ${NATURAL_EARTH_CHIP}`,
 }, null);
 
 /**
