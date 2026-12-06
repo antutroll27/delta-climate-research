@@ -241,12 +241,13 @@ export type OptionalArtefact = (typeof OPTIONAL_ARTEFACTS)[number];
  * HYDERABAD'S OPTIONAL ARTEFACTS, per area: FLIP HERE AT MERGE. Each list names the optional files that area ships, so add
  * 'labels' ({area}-road-labels.geojson), 'provenance' ({area}-provenance.json) or 'canopy' ({area}-canopy.png) once the data
  * agent's files are on disk; 'pv' (pv-{area}.json) also turns the Solar pane and the card's payback wording back on, and 'layers'
- * ({area}-layers.json) the layer manifest. Empty: Hyderabad ships none of the five yet.
+ * ({area}-layers.json) the layer manifest. Every area ships its street names and footprint provenance; no canopy raster, layer
+ * manifest or PV screen yet.
  */
 export const HYDERABAD_OPTIONAL_ARTEFACTS: Readonly<Record<'jubilee-hills' | 'hitec-madhapur' | 'gachibowli-iiit', readonly OptionalArtefact[]>> = {
-  'jubilee-hills': [],
-  'hitec-madhapur': [],
-  'gachibowli-iiit': [],
+  'jubilee-hills': ['labels', 'provenance'],
+  'hitec-madhapur': ['labels', 'provenance'],
+  'gachibowli-iiit': ['labels', 'provenance'],
 };
 
 const DECLARED_OPTIONAL: ReadonlyMap<string, readonly OptionalArtefact[]> = new Map(

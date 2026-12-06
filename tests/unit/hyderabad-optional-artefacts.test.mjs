@@ -1,9 +1,9 @@
 // tests/unit/hyderabad-optional-artefacts.test.mjs
 // QA M10 (request side), M5 (Solar) and M6 (Heatwave): an area requests an optional artefact only when it declares it. Hyderabad
-// declares none (scope/paths.ts HYDERABAD_OPTIONAL_ARTEFACTS, the one constant flipped at merge); every other area declares all
-// five, so Kolkata, Bengaluru and Amsterdam keep exactly today's requests.
+// declares exactly 'labels' and 'provenance' per area (scope/paths.ts HYDERABAD_OPTIONAL_ARTEFACTS), never canopy, layers or pv;
+// every other area declares all five, so Kolkata, Bengaluru and Amsterdam keep exactly today's requests.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -25,12 +25,26 @@ const synth = (area) => {
     canopy: `${d}-canopy.png`, layers: `${d}-layers.json`, pv: `/heat-map/data/pv-${area}.json` };
 };
 
-test('the declaration: five optional artefacts; Hyderabad declares none, per area, in one constant', () => {
+const HYD_DECLARED = ['labels', 'provenance'];
+
+test('the declaration: five optional artefacts; Hyderabad declares exactly labels and provenance, per area, in one constant', () => {
   assert.deepEqual([...OPTIONAL_ARTEFACTS], ['labels', 'provenance', 'canopy', 'layers', 'pv']);
   assert.deepEqual(Object.keys(HYDERABAD_OPTIONAL_ARTEFACTS).sort(), Object.keys(REGISTRY.in.cities.hyderabad.areas).sort(),
     'one list per registered Hyderabad area');
-  for (const list of Object.values(HYDERABAD_OPTIONAL_ARTEFACTS)) assert.deepEqual(list, [], 'none ship yet');
-  for (const k of HYD) for (const a of OPTIONAL_ARTEFACTS) assert.equal(declaresOptional(k, a), false, `${k} ${a}`);
+  for (const list of Object.values(HYDERABAD_OPTIONAL_ARTEFACTS)) assert.deepEqual([...list], HYD_DECLARED, 'street names and provenance only');
+  for (const k of HYD) {
+    for (const a of OPTIONAL_ARTEFACTS) assert.equal(declaresOptional(k, a), HYD_DECLARED.includes(a), `${k} ${a}`);
+    for (const a of ['canopy', 'layers', 'pv']) assert.equal(declaresOptional(k, a), false, `${k} ${a}: not shipped`);
+  }
+});
+
+test('every file Hyderabad declares exists on disk, for every area', () => {
+  for (const k of HYD) {
+    const p = synth(k.split('/')[2]);
+    for (const a of HYDERABAD_OPTIONAL_ARTEFACTS[k.split('/')[2]]) {
+      assert.ok(existsSync(`public${p[a]}`), `${k} ${a}: public${p[a]} is missing`);
+    }
+  }
 });
 
 test('every frozen area declares all five, so its requests do not move', () => {
@@ -49,13 +63,14 @@ test('every frozen area declares all five, so its requests do not move', () => {
   }
 });
 
-test('Hyderabad requests no optional file, in a switch or in the neighbour prefetch', () => {
+test('Hyderabad requests its street names and provenance, and no other optional file, in a switch or in the neighbour prefetch', () => {
   for (const k of HYD) {
     const area = k.split('/')[2];
     const p = synth(area);
-    for (const a of OPTIONAL_ARTEFACTS) assert.equal(optionalUrl(k, p, a), null, `${k} ${a}`);
-    assert.deepEqual(wardFiles(k, p), [p.ward, p.terrain, p.water, p.roads, p.trees, p.surface], `${k}: the six the map needs, nothing else`);
-    assert.ok(!wardFiles(k, p).some((u) => /road-labels|provenance|canopy|layers|pv-/.test(u)), k);
+    for (const a of OPTIONAL_ARTEFACTS) assert.equal(optionalUrl(k, p, a), HYD_DECLARED.includes(a) ? p[a] : null, `${k} ${a}`);
+    assert.deepEqual(wardFiles(k, p), [p.ward, p.terrain, p.water, p.roads, p.labels, p.provenance, p.trees, p.surface],
+      `${k}: the six the map needs plus street names and provenance, nothing else`);
+    assert.ok(!wardFiles(k, p).some((u) => /canopy|layers|pv-/.test(u)), k);
   }
 });
 
