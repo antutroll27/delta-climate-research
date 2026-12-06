@@ -78,7 +78,7 @@ import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
-import { heightCardHtml, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, type HeightProvenance } from './scope/height-provenance.ts';
+import { heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
 import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
@@ -527,6 +527,9 @@ export function mountHeatMap(): () => void {
   /* The per-building height provenance of the OPEN area (`hs` / `hb`, scope/height-provenance.ts): null for every area whose file
      carries none, which is every area but Hyderabad's, and the card then prints what it always has. */
   let heightProv: HeightProvenance | null = null;
+  /* The OPEN area's building names (`bNames`, parseBuildingNames): empty for every file that carries none. */
+  const NO_NAMES: ReadonlyMap<number, string> = new Map();
+  let buildingNames: ReadonlyMap<number, string> = NO_NAMES;
   let selected: BuildingMeta | null = null;
   /* Guards the street-view thumbnail fetch in paintCard: #svThumb is a fixed
      DOM node reused across selections, so a stale nearestImage() response
@@ -845,7 +848,14 @@ export function mountHeatMap(): () => void {
     const alb = state.base ? state.base.albedo[i] : NaN;
     const wardMean = state.lastMean[state.ward];
 
-    setText('bcId', `#${b.idx}`);
+    /* A NAMED building (the area file's optional `bNames`, QA M3) shows its name in the title row, its index kept as the tooltip; every
+       other building, and every city whose file carries no names, prints "#825" exactly as before (the title and class are only ever
+       removed there, which is no change to an element that never had them). */
+    const bName = buildingNames.get(b.idx);
+    setText('bcId', bName ?? `#${b.idx}`);
+    const idCell = el('bcId');
+    if (bName !== undefined) idCell?.setAttribute('title', `#${b.idx}`); else idCell?.removeAttribute('title');
+    idCell?.classList.toggle('bc-named', bName !== undefined);
     /* The building's own coordinate, recovered by inverting the transform that
        created the local frame — so this IS the Overture centroid, not a value
        re-derived from the drawn position. `cz` is the row's northward y. */
@@ -898,7 +908,7 @@ export function mountHeatMap(): () => void {
     setHTML('bcH', provHtml ?? (b.fill
       ? '2.5 m<small>fill value · unmeasured</small>'
       : `${b.h.toFixed(1)} m`));
-    /* Hyderabad only: the area's height badge (Checked | Planned) is printed as a small label after the number (before the
+    /* Hyderabad only: the area's height badge (Checked | Not yet checked) is printed as a small label after the number (before the
        provenance line) ONLY on the `ob25d` rung, the population the laser check describes (AUDIT-final B2); the statement is the
        tooltip on every rung, opening with the badge only where the label is. The cell carries the printed word as data ('' for no
        label), which also marks it as Hyderabad's for the hand-back below. The label goes in after setHTML above, which rewrites the
@@ -924,11 +934,12 @@ export function mountHeatMap(): () => void {
       const own = heightsNote(resolve(state.ward).city.id);
       if (own !== null) hCell.setAttribute('title', own); else hCell.removeAttribute('title');
     }
-    setText('bcF', b.fill ? '—' : String(Math.max(1, Math.round(b.h / 3.2))));
-    /* Provenance cities (Hyderabad): the row is hidden for every rung, since h / 3.2 is not a counted floor number there (the
-       provenance line says "From floor count" where one was used). No `hidden` is ever set elsewhere. */
+    /* Provenance cities (Hyderabad): the row shows ONLY on a `floors` row whose file exports the count (`hFloors`), and prints that
+       count, never h / 3.2 (QA M3). Every other city prints h / 3.2 as it always has; no `hidden` is ever set there. */
+    const counted = heightProv ? sourcedFloors(heightProv, b.idx) : null;
+    setText('bcF', counted !== null ? String(counted) : b.fill ? '—' : String(Math.max(1, Math.round(b.h / 3.2))));
     const floorsRow = el('bcF')?.parentElement;
-    if (floorsRow) floorsRow.hidden = !showFloorsRow(heightProv);
+    if (floorsRow) floorsRow.hidden = !showFloorsRow(heightProv, b.idx);
     setText('bcA', `${Math.round(b.areaM2).toLocaleString()} m²`);
     setHTML('bcV', Number.isFinite(veg)
       ? `${Math.round(veg * 100)}%<small>measured · 10 m</small>` : '—');
@@ -2810,6 +2821,7 @@ export function mountHeatMap(): () => void {
     closeStreetView();
     /* A malformed provenance block is a data defect the artefact test refuses; at runtime it must not take the ward down. */
     try { heightProv = parseHeightProvenance(d, d.b.length); } catch (e) { console.warn(e); heightProv = null; }
+    try { buildingNames = parseBuildingNames(d, d.b.length); } catch (e) { console.warn(e); buildingNames = NO_NAMES; }
     registry = buildRegistry(d.b);
     paintSolarWard();
     paintAir();

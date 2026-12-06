@@ -7,6 +7,11 @@
  *   hb           per building, `[lo, hi]` metres (the 80 % band) or null
  *   hRefs        OPTIONAL and SPARSE: `{"<row index>": ["https://...", ...]}`, the citation URLs of a `published` or `floors` row,
  *                so the card links the source its line names (AUDIT-final M5); absent means no row has one
+ *   hFloors      OPTIONAL and SPARSE: `{"<row index>": <integer floors>}`, the sourced floor count of a `floors` row (QA M3), so
+ *                the card's Floors row prints the count that was counted, never round(h / 3.2); absent means no row has one
+ * and, read by `parseBuildingNames` because a name is not a height and needs no ladder:
+ *   bNames       OPTIONAL and SPARSE: `{"<row index>": "<name>"}`, the building's name (Overture `names.primary`, else the
+ *                landmark table's), printed in the card's title row instead of "#825" (QA M3); absent means no row has one
  * ABSENT MEANS TODAY'S BEHAVIOUR, byte for byte: `parseHeightProvenance` returns null and the card prints what it always printed,
  * so Kolkata, Bengaluru and Amsterdam do not move. PRESENT-BUT-MALFORMED THROWS: a guard that parses more loosely than the
  * contract it guards is worse than none, so a short `hs` array is a build-time failure and never a card that quietly says nothing.
@@ -20,7 +25,7 @@
  *   fill              no positive pixel: 2.5 m, the existing fill convention, carried openly
  * The wording says only what each rung is. It never gives a per-building precision (HEIGHTS-STATEMENT forbidden claim 4) and
  * never says "checked", "validated" or "calibrated" of a building or a band: the band is ONE pooled comparison over the three
- * squares (115 laser plus 7 floor-count heights), not an area-level check, and two of the squares are badged Planned (forbidden claim 5). The only form allowed is the
+ * squares (115 laser plus 7 floor-count heights), not an area-level check, and two of the squares are badged Not yet checked (forbidden claim 5). The only form allowed is the
  * negation "not laser-checked".
  */
 
@@ -50,10 +55,25 @@ export interface HeightProvenance {
   readonly hb: readonly (HeightBand | null)[];
   /** row index -> its citation URLs (published and floors rows only); empty when the file carries no `hRefs` */
   readonly refs: ReadonlyMap<number, readonly string[]>;
+  /** row index -> its sourced floor count (floors rows only); empty when the file carries no `hFloors` */
+  readonly floors: ReadonlyMap<number, number>;
 }
+
+/** The most floors a count may claim: above any building on Earth (163), so a unit slip (a height in metres) is refused. */
+export const MAX_FLOORS = 200;
+/** The longest name the title row takes; a longer string is a joined list or a description, not a name. */
+export const MAX_NAME_CHARS = 120;
 
 /** The rungs a citation may sit on. */
 const CITED: ReadonlySet<HSource> = new Set<HSource>(['published', 'floors']);
+
+/** A sparse block's key: a canonical row index below `count` (no sign, no leading zero, no fraction). */
+const rowIndex = (k: string, count: number): number | null => {
+  const idx = Number(k);
+  return /^(0|[1-9]\d*)$/.test(k) && idx < count ? idx : null;
+};
+
+const isPlainObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 const isHttps = (x: unknown): x is string => {
   if (typeof x !== 'string' || /["<>\s]/.test(x)) return false;
@@ -87,19 +107,54 @@ export function parseHeightProvenance(d: Readonly<Record<string, unknown>>, coun
     Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0) && x[0] <= x[1];
   if (!hb.every((x) => x === null || band(x))) throw new RangeError('height provenance: an hb entry is neither null nor [lo, hi] with 0 <= lo <= hi');
   const refs = new Map<number, readonly string[]>();
-  const { hRefs } = d;
+  const { hRefs, hFloors } = d;
   if (hRefs !== undefined) {
-    if (typeof hRefs !== 'object' || hRefs === null || Array.isArray(hRefs)) throw new RangeError('height provenance: hRefs must be an object');
+    if (!isPlainObject(hRefs)) throw new RangeError('height provenance: hRefs must be an object');
     for (const [k, v] of Object.entries(hRefs)) {
-      const idx = Number(k);
-      if (!/^(0|[1-9]\d*)$/.test(k) || idx >= count) throw new RangeError(`height provenance: hRefs key ${k} is not a row index`);
+      const idx = rowIndex(k, count);
+      if (idx === null) throw new RangeError(`height provenance: hRefs key ${k} is not a row index`);
       const tier = heightTiers[hs[idx] as number];
       if (tier === undefined || !CITED.has(tier)) throw new RangeError(`height provenance: hRefs on row ${k}, a ${String(tier)} row; only published and floors rows cite a source`);
       if (!Array.isArray(v) || v.length === 0 || !v.every(isHttps)) throw new RangeError(`height provenance: hRefs row ${k} is not a list of https URLs`);
       refs.set(idx, v);
     }
   }
-  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[], refs };
+  const floors = new Map<number, number>();
+  if (hFloors !== undefined) {
+    if (!isPlainObject(hFloors)) throw new RangeError('height provenance: hFloors must be an object');
+    for (const [k, v] of Object.entries(hFloors)) {
+      const idx = rowIndex(k, count);
+      if (idx === null) throw new RangeError(`height provenance: hFloors key ${k} is not a row index`);
+      const tier = heightTiers[hs[idx] as number];
+      if (tier !== 'floors') throw new RangeError(`height provenance: hFloors on row ${k}, a ${String(tier)} row; only floors rows carry a floor count`);
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > MAX_FLOORS) throw new RangeError(`height provenance: hFloors row ${k} is not an integer from 1 to ${MAX_FLOORS}`);
+      floors.set(idx, v);
+    }
+  }
+  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[], refs, floors };
+}
+
+/**
+ * Read the optional `bNames` block off a parsed area file: row index -> the building's name. EMPTY when the file carries none
+ * (every city today), so the card's title row prints "#825" as it always has. Independent of the height arrays: a name is not a
+ * height. PRESENT-BUT-MALFORMED THROWS, as `hRefs` does: a key that is not a row index below `count`, or a value that is not a
+ * trimmed, non-empty string of at most MAX_NAME_CHARS characters with no control character and no `<` or `>`.
+ */
+export function parseBuildingNames(d: Readonly<Record<string, unknown>>, count: number): ReadonlyMap<number, string> {
+  const names = new Map<number, string>();
+  const { bNames } = d;
+  if (bNames === undefined) return names;
+  if (!isPlainObject(bNames)) throw new RangeError('building names: bNames must be an object');
+  for (const [k, v] of Object.entries(bNames)) {
+    const idx = rowIndex(k, count);
+    if (idx === null) throw new RangeError(`building names: bNames key ${k} is not a row index`);
+    if (typeof v !== 'string' || v.length === 0 || v.length > MAX_NAME_CHARS || v.trim() !== v
+      || /[\u0000-\u001f\u007f<>]/.test(v)) {
+      throw new RangeError(`building names: bNames row ${k} is not a trimmed name of 1 to ${MAX_NAME_CHARS} characters`);
+    }
+    names.set(idx, v);
+  }
+  return names;
 }
 
 /** The source of building `idx`. */
@@ -124,9 +179,10 @@ export function shownBand(p: HeightProvenance, idx: number): HeightBand | null {
 }
 
 /**
- * The building card's Height cell for a building, as innerHTML: the number, then one small line. A band appears only on a
- * satellite estimate that has one ("likely 9–27 m", HEIGHTS-STATEMENT Amendment 3; what it means is the tooltip's and the methods
- * card's sentence), and a "source" link on a published or floors row whose file names one (`hRefs`). Null for an index the arrays
+ * The building card's Height cell for a building, as innerHTML: the number (in a span the stylesheet keeps on one line, its
+ * unit joined by a no-break space), then one small line. A band appears only on a satellite estimate that has one ("likely
+ * 9–27 m", HEIGHTS-STATEMENT Amendment 3, or "up to 9 m" under rule L2, `bandWords`; what it means is the tooltip's and the
+ * methods card's sentence), and a "source" link on a published or floors row whose file names one (`hRefs`). Null for an index the arrays
  * do not cover.
  */
 export function heightCardHtml(p: HeightProvenance, idx: number, h: number): string | null {
@@ -134,18 +190,41 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
   if (src === null) return null;
   const w = SOURCE_WORDING[src];
   const b = shownBand(p, idx);
-  const band = b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m` : '';
+  const band = b !== null ? ` · ${bandWords(b)}` : '';
   const refs = p.refs.get(idx);
   const links = refs !== undefined && CITED.has(src) ? sourceLinks(refs) : '';
-  return `${metres(h)} m<small>${w.label} · ${w.detail}${band}${links}</small>`;
+  return `<span class="bc-hv">${metres(h)}${NBSP}m</span><small>${w.label} · ${w.detail}${band}${links}</small>`;
+}
+
+/** The no-break space that keeps a number on the line of its unit ("13.5 m" never wraps to "13.5" / "m", QA M2). */
+export const NBSP = '\u00a0';
+
+/** The fill height (heights-PREREG Amendment A rule L1): no drawn building is lower, so a band reaching it has no lower end. */
+export const FILL_HEIGHT_M = 2.5;
+
+/**
+ * The band's words (heights-PREREG Amendment A rule L2; display only, the numbers are unchanged): "up to Y m" when the band's
+ * lower end is at or below the fill height, since "likely 0–9 m" reads as a building that may be 0 m tall; otherwise
+ * HEIGHTS-STATEMENT Amendment 3's "likely X–Y m".
+ */
+export function bandWords(b: HeightBand): string {
+  return b[0] <= FILL_HEIGHT_M
+    ? `up to ${Math.round(b[1])}${NBSP}m`
+    : `likely ${Math.round(b[0])}–${Math.round(b[1])}${NBSP}m`;
+}
+
+/** The sourced floor count of building `idx` (`hFloors`, on the `floors` rung only), or null. */
+export function sourcedFloors(p: HeightProvenance, idx: number): number | null {
+  return sourceOf(p, idx) === 'floors' ? p.floors.get(idx) ?? null : null;
 }
 
 /**
  * Whether the card's "Floors" row is shown. A file with no provenance (every city but Hyderabad) shows it, as it always has. A file
- * with provenance hides it for EVERY rung: the row prints `round(h / 3.2)`, a count nobody counted, and even on the `floors` rung
+ * with provenance shows it ONLY on a `floors` row whose file exports the count (`hFloors`), and then the row prints that count
+ * (`sourcedFloors`): everywhere else the row would print `round(h / 3.2)`, a count nobody counted, and even on the `floors` rung
  * `h` is floors times a use-based storey height (4.0 m office, 4.5 m hotel), so h / 3.2 is not the sourced count (The Skyview: 22
- * floors sourced, 28 printed). The provenance line already says "From floor count".
+ * floors sourced, 28 printed).
  */
-export function showFloorsRow(p: HeightProvenance | null): boolean {
-  return p === null;
+export function showFloorsRow(p: HeightProvenance | null, idx: number): boolean {
+  return p === null || sourcedFloors(p, idx) !== null;
 }
