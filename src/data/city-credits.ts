@@ -161,6 +161,7 @@ const GODL = Object.freeze({ text: 'GODL-India', href: 'https://data.gov.in/gove
 
 const HYDERABAD_STACK: readonly CreditEntry[] = Object.freeze([
   BASEMAP,
+  NATURAL_EARTH,
   line(['Footprints © OpenStreetMap contributors, ', link('Overture Maps Foundation', 'https://overturemaps.org'),
     ', release 2026-11-18.0; includes Google Open Buildings and Microsoft Global ML Building Footprints. ' + OVERTURE_ODBL_NOTICE], ODBL,
     'clipped to the study area, simplified to 0.5 m'),

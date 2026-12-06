@@ -60,6 +60,13 @@ test('canopy, Sentinel, airport observations, normals and the regulator are all 
   assert.match(html, /OpenStreetMap contributors via .*Overture Maps.*<small>ODbL/);
 });
 
+test('national boundaries: Natural Earth India point of view, right under the basemap line, as in every other city', () => {
+  assert.equal(CITY_CREDITS.hyderabad[0], CITY_CREDITS.kolkata[0], 'the basemap line comes first');
+  assert.equal(CITY_CREDITS.hyderabad[1], CITY_CREDITS.kolkata[1], 'the Natural Earth line is the same object, second, as in INDIA_STACK');
+  assert.equal(CITY_CREDITS.hyderabad[1], CITY_CREDITS.amsterdam[1]);
+  assert.match(html, /<li>National boundaries: Made with <a href="https:\/\/www\.naturalearthdata\.com\/"[^>]*>Natural Earth<\/a>, India point of view<small><a href="https:\/\/www\.naturalearthdata\.com\/about\/terms-of-use\/"[^>]*>Public domain<\/a><\/small><\/li>\s*<li>Footprints/);
+});
+
 test('the chip lead, the phone credit and the provenance line', () => {
   assert.equal(CITY_CHIP_LEAD.hyderabad, '© OpenStreetMap · OpenMapTiles · OpenFreeMap · Overture · Google Open Buildings · Copernicus · ');
   assert.equal(CITY_CHIP_REQUIRED.hyderabad, '© Overture · Google OB · OSM');
