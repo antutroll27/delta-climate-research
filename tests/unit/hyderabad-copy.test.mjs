@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import {
   HEIGHT_BADGE, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, WARD_NUMBERS_NOTE,
-  heightBadge, hyderabadHeightsNote, isHyderabadAreaId, wardsRow,
+  heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
   H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, showFloorsRow, sourceOf,
@@ -180,6 +180,35 @@ test('the heat-map app wires the card to the arrays and the tooltip to the area,
   assert.match(app, /hyderabadHeightsNote\(state\.ward\)/);
   assert.match(app, /heightsNote\(resolve\(state\.ward\)\.city\.id\)/, 'the per-city rule is still asked');
   assert.match(app, /provHtml \?\? \(b\.fill/, 'a file with no provenance falls through to the fill-value wording it always had');
+});
+
+test('the visible height badge: Checked for Jubilee Hills, Planned for the other two, nothing for any other city, drawn as a label', () => {
+  assert.deepEqual(KEYS.map(heightBadgeLabel), [
+    { text: 'Checked', name: 'Heights: Checked' },
+    { text: 'Planned', name: 'Heights: Planned' },
+    { text: 'Planned', name: 'Heights: Planned' },
+  ]);
+  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', 'in/hyderabad/nowhere', '']) assert.equal(heightBadgeLabel(k), null, k);
+  for (const l of KEYS.map(heightBadgeLabel)) assert.ok(!/validated|calibrated/i.test(`${l.text} ${l.name}`), l.name);
+  /* the app prints it in #bcH after the number, before the provenance line, only inside the Hyderabad branch, with its name */
+  const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
+  const branch = app.slice(app.indexOf('if (hyHeightsNote !== null) {'), app.indexOf("} else if (hCell?.hasAttribute('data-heights-badge'))"));
+  assert.ok(branch.length > 0, 'the Hyderabad branch is where it was');
+  assert.match(branch, /const badgeLabel = heightBadgeLabel\(state\.ward\);/);
+  assert.match(branch, /tag\.className = 'bc-hbadge';/);
+  assert.match(branch, /tag\.setAttribute\('aria-label', badgeLabel\.name\);/);
+  assert.match(branch, /tag\.textContent = badgeLabel\.text;/);
+  assert.match(branch, /hCell\.insertBefore\(tag, hCell\.querySelector\('small'\)\);/);
+  assert.equal((app.match(/bc-hbadge/g) ?? []).length, 1, 'created in one place only');
+  assert.ok(app.indexOf("setHTML('bcH'") < app.indexOf('const badgeLabel'), 'set after the cell is rewritten, so another area never keeps it');
+  assert.ok(app.includes("hCell?.setAttribute('title', hyHeightsNote);"), 'the tooltip stays');
+  /* editorial, not a chip: the card's label type, no box of any kind, and never hidden behind hover */
+  const css = readFileSync('src/styles/obos-v2/screens/building.css', 'utf8');
+  const rules = css.split('\n').filter((l) => l.includes('bc-hbadge'));
+  assert.equal(rules.length, 1, 'one rule');
+  assert.match(rules[0], /font: 600 10px\/1\.35 var\(--sans\); letter-spacing: 0\.06em; text-transform: uppercase; color: var\(--ink-2\);/);
+  assert.ok(!/border|radius|background|box-shadow|outline|::?before|::?after|:hover|display: none|visibility|opacity/.test(rules[0]), rules[0]);
+  assert.ok(!/bc-hbadge/.test(readFileSync('src/styles/obos-v2/phone.css', 'utf8')), 'nothing hides it on a phone');
 });
 
 test('the Floors row: hidden for EVERY rung when a file carries provenance; always shown when it carries none', () => {

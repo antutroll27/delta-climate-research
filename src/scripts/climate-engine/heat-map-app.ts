@@ -76,7 +76,7 @@ import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
 import { heightCardHtml, parseHeightProvenance, showFloorsRow, type HeightProvenance } from './scope/height-provenance.ts';
-import { heightBadge, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
+import { heightBadge, heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
@@ -890,13 +890,23 @@ export function mountHeatMap(): () => void {
     setHTML('bcH', provHtml ?? (b.fill
       ? '2.5 m<small>fill value · unmeasured</small>'
       : `${b.h.toFixed(1)} m`));
-    /* Hyderabad only: the area's height badge (Checked | Planned) rides on the cell as data for the card to style, and its
-       statement is the tooltip. Kolkata's tooltip is set once at start-up above and is not touched. */
+    /* Hyderabad only: the area's height badge (Checked | Planned) rides on the cell as data, is printed as a small label after the
+       number (before the provenance line), and its statement is the tooltip. The label goes in after setHTML above, which rewrites
+       the cell on every paint, so no other area ever keeps one. Kolkata's tooltip is set once at start-up above and is not touched. */
     const hyHeightsNote = hyderabadHeightsNote(state.ward);
     const hCell = el('bcH');
     if (hyHeightsNote !== null) {
       hCell?.setAttribute('title', hyHeightsNote);
       hCell?.setAttribute('data-heights-badge', heightBadge(state.ward) ?? '');
+      const badgeLabel = heightBadgeLabel(state.ward);
+      if (hCell && badgeLabel !== null) {
+        const tag = document.createElement('span');
+        tag.className = 'bc-hbadge';
+        tag.setAttribute('role', 'note');
+        tag.setAttribute('aria-label', badgeLabel.name);
+        tag.textContent = badgeLabel.text;
+        hCell.insertBefore(tag, hCell.querySelector('small'));
+      }
     } else if (hCell?.hasAttribute('data-heights-badge')) {
       /* Came from a Hyderabad area: hand the cell back to the start-up rule (Kolkata's sentence, or none). */
       hCell.removeAttribute('data-heights-badge');

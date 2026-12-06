@@ -75,6 +75,15 @@ export function heightBadge(areaKey: string): HeightBadge | null {
 }
 
 /**
+ * The building card's VISIBLE height badge for an area key: the word printed beside the height (`text`) and the label's accessible
+ * name (`name`, e.g. "Heights: Checked"), so a phone, which has no tooltip, still shows it. Null for any area that is not Hyderabad's.
+ */
+export function heightBadgeLabel(areaKey: string): { readonly text: HeightBadge; readonly name: string } | null {
+  const badge = heightBadge(areaKey);
+  return badge === null ? null : { text: badge, name: `Heights: ${badge}` };
+}
+
+/**
  * The height tooltip for a Hyderabad area: the badge, the statement, THIS area's scope clause and the towers sentence. Null for
  * any other area, so it can never reach Kolkata's tooltip (accuracy-claim.ts `heightsNote` stays Kolkata-only).
  */
