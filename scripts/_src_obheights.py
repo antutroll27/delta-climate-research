@@ -358,12 +358,13 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
             if (why := status_of_row(row).refusal()) is not None:
                 _note(gate, oid, why)
                 continue
-            _note(gate, oid, None)
             url = primary_url(row["source_url"])
-            if url is None:
+            if url is None:     # E5: a CTBUH-only row gives no value, and no completion date either (it is the same source)
+                _note(gate, oid, "completion_undated")
                 if refused is not None:
                     refused.append(f"landmark-heights-v2:{oid}")
                 continue
+            _note(gate, oid, None)
             found.append((HEIGHT_TIERS.index(rung), 0, oid, Anchor(rung, Metres(h), {"id": f"landmark-heights-v2:{oid}", "url": url},
                                                                     fl if rung == "floors" else None, row["name"].strip())))
     with open(verify(towers_csv, pinned), encoding="utf-8", newline="") as fh:
@@ -377,12 +378,13 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
             if (why := status_of_tower(row).refusal()) is not None:
                 _note(gate, oid, why)
                 continue
-            _note(gate, oid, None)
             url = primary_url(row["source_url"])
             if url is None:
+                _note(gate, oid, "completion_undated")
                 if refused is not None:
                     refused.append(f"towers-audited:{oid}")
                 continue
+            _note(gate, oid, None)
             found.append((0, 1, oid, Anchor("published", Metres(h), {"id": f"towers-audited:{oid}", "url": url}, None, row["name"].strip())))
     out: dict[str, Anchor] = {}
     for _, _, oid, a in sorted(found, key=lambda t: (t[0], t[1])):
@@ -944,8 +946,16 @@ CARD_NAMES_OFF: Final = frozenset({"hussain-sagar"})
 CARD_NAME_BANNED: Final = re.compile(r"secretariat", re.IGNORECASE)
 
 
+#: A name that is only a generic part of a building ("Building 11", "B Block", "Block-C", "Tower 3", "Wing A", "Phase II"): a title that names
+#: nothing, so the card falls back to no name. Exactly {Building|Block|Tower|Wing|Phase} + a number / one letter / a roman numeral, either order,
+#: and nothing else: "Himalaya Academic Block", "Hostel Block 1" and "Salapuria Sattva Knowledge Park Tower 1" are real names and stay.
+_GENERIC_PART: Final = r"(?:\d{1,3}[A-Za-z]?|[A-Za-z]|[IVXivx]{2,4})"
+_GENERIC_WORD: Final = r"(?:Building|Block|Tower|Wing|Phase)"
+CARD_NAME_GENERIC: Final = re.compile(rf"^(?:{_GENERIC_WORD}[\s\-]*{_GENERIC_PART}|{_GENERIC_PART}[\s\-]*{_GENERIC_WORD})$", re.IGNORECASE)
+
+
 def card_name(area_id: str, name: str | None) -> str | None:
-    return None if name is None or area_id in CARD_NAMES_OFF or CARD_NAME_BANNED.search(name) else name
+    return None if name is None or area_id in CARD_NAMES_OFF or CARD_NAME_BANNED.search(name) or CARD_NAME_GENERIC.match(name) else name
 
 
 def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor]) -> CardsFile:
@@ -961,7 +971,7 @@ def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, 
         oid = r["src_id"].split("#")[0]
         primary, dataset, c = meta[oid]
         a = anchors.get(oid) if r["hSource"] in ("published", "floors") else None
-        if (name := card_name(area.id, clean_name(primary) or (clean_name(a.name) if a is not None else None))) is not None:
+        if (name := card_name(area.id, clean_name(primary)) or (card_name(area.id, clean_name(a.name)) if a is not None else None)) is not None:
             names[r["src_id"]] = name
         if r["hSource"] == "floors":
             if a is None or a.floors is None or not float(a.floors).is_integer() or a.floors <= 0:
@@ -1024,6 +1034,11 @@ def self_test() -> None:
     assert clean_name("  My Home\tTwitza \n") == "My Home Twitza" and clean_name(" ") is None and clean_name(None) is None
     assert card_name("hussain-sagar", "Prasads") is None and card_name("ameerpet-punjagutta", "Telangana State Secretariat") is None
     assert card_name("jubilee-hills", "My Home Twitza") == "My Home Twitza" and card_name("moosapet-erragadda", None) is None
+    for generic in ("Building 11", "Block 8", "B Block", "Tower 3", "Wing A", "Block-C", "Block - A", "building 12C", "A block", "BLOCK 4", "Phase II", "Tower-A", "Block 1A"):
+        assert card_name("hitec-madhapur", generic) is None, generic
+    for real in ("Salapuria Sattva Knowledge Park Tower 1", "Himalaya Academic Block", "Hostel Block 1", "Microsoft Building 2", "Oracle Campus Phase 1",
+                 "Aqua (A Block)", "B Block, JOC", "SV3- A Block", "Mantri Celestia: Block - A B C", "Tower One", "Melange Tower", "Block Rd", "Wing Commander Tower 2"):
+        assert card_name("hitec-madhapur", real) == real, real
     for markup in ("<b>x</b>", "a > b"):
         try:
             clean_name(markup)
@@ -1104,7 +1119,7 @@ def self_test() -> None:
                    "T5,70,completed,http://t5,ok,id-g,yes,high,,A published,2016", "T6,60,completed,http://t6,ok,id-t6,yes,high,,B floors-only,",
                    "T7,65.5,completed,https://www.skyscrapercenter.com/building/t7/3,ok,id-c4,yes,high,,A published,2012",
                    "T8,88,completed,http://t8,ok,id-t8,yes,high,,A published,2025", "T9,77,completed,http://t9,ok,id-t9,yes,medium,,A published,2014",
-                   # completed with no year: undated. On id-w1 the landmark row's 2023 still dates the footprint (Galaxy)
+                   # completed with no year: undated (on id-w1, Galaxy, the landmark row's 2023 is CTBUH-derived and dates nothing)
                    "T10,105,completed,http://t10,ok,id-w1,yes,medium,,A published,", "T11,90,completed,http://t11,ok,id-t11,yes,high,,A published,"]
         lmp, twp = os.path.join(td, "lm.csv"), os.path.join(td, "tw.csv")
         with open(lmp, "w", encoding="utf-8") as out:
@@ -1119,14 +1134,15 @@ def self_test() -> None:
         held = {k: v for k, v in gate.items() if v is not None}
         assert held == {"id-c": "not_built", "id-h": "not_built", "id-n": "status_low", "id-o": "status_low", "id-p": "built_after_2023",
                         "id-q": "built_after_2023", "id-r": "not_built", "id-t8": "built_after_2023", "id-u": "completion_undated",
-                        "id-v": "completion_undated", "id-t11": "completion_undated"}, held
-        assert gate["id-w1"] is None and gate["id-g"] is None and gate["id-d"] is None, "one dated row dates the footprint"
+                        "id-v": "completion_undated", "id-t11": "completion_undated", "id-c1": "completion_undated", "id-c2": "completion_undated",
+                        "id-c4": "completion_undated", "id-w1": "completion_undated"}, held
+        assert gate["id-g"] is None and gate["id-d"] is None and gate["id-c3"] is None, "one dated row dates the footprint; a CTBUH-only row (id-w1, Galaxy) dates nothing (E5)"
         # an override never supplies a completion: on a footprint with no other anchor it applies only where a table row dates it by 2023
         skipped_ov: list[str] = []
         kept_ov = apply_overrides(got, [UseOverride(i, "office/IT", 25, None, "http://dev", "q") for i in ("id-n", "id-u", "id-zz", "id-w1")],
                                   gate, skipped_ov)
-        assert skipped_ov == ["id-n: status_low", "id-u: completion_undated", "id-zz: completion_undated"], skipped_ov
-        assert [i for i in ("id-n", "id-u", "id-zz") if i in kept_ov] == [] and kept_ov["id-w1"].height_m == 100.0, "Galaxy: dated 2023, kept"
+        assert skipped_ov == ["id-n: status_low", "id-u: completion_undated", "id-zz: completion_undated", "id-w1: completion_undated"], skipped_ov
+        assert [i for i in ("id-n", "id-u", "id-zz", "id-w1") if i in kept_ov] == [], "Galaxy: its 2023 comes only from the CTBUH-derived list, so no anchor"
         assert (got["id-k"].height_m, got["id-m"].height_m, got["id-d"].height_m) == (66.0, 36.0, 24.0), got
         assert floors_height(25, "residential") == 82.5 and floors_height(2, "other") is None and floors_height(2, "") is None
         # E5: CTBUH-only rows (either table, either rung) fall through; a primary url beside a CTBUH one is kept and cited alone

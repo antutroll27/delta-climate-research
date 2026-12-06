@@ -129,13 +129,13 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
     }
     assert.equal(parse(d, d.b.length).refs.size, Object.keys(want).length, `${id}: the browser reads every citation`);
   }
-  /* wave 1: four floor-count rows of HITEC-Madhapur; wave 2: Moosapet 13 (Rainbow Vistas), Ameerpet 3, Kokapet 0, Financial District 7
+  /* wave 1: three floor-count rows of HITEC-Madhapur (Galaxy by Auro Realty left: its only completion date was the CTBUH-derived list, E5); wave 2: Moosapet 13 (Rainbow Vistas), Ameerpet 3, Kokapet 0, Financial District 7
      (round 3: Meenakshi Technova 12.5 and Microsoft Building 4 6.5 floors leave, part floors). The completion gate (Amendment 5) took
      My Home Twitza and The Skyview (low status source) and Tarkshya and Regalia (status not stated built) to the Open Buildings median;
      its positive-evidence rule (a completion year <= 2023, a built status dated <= 2023, or post_2023_epoch "no") then took Ameerpet's two
      HMDA complexes (built as of 2026, no year) and the Financial District's Vamsiram SD and Sattva Knowledge Capital (built as of 2025, no
-     year): Ameerpet 3 -> 1, Financial District 7 -> 5. A change here is a data change to look at. */
-  assert.equal(cited, 4 + 19, 'cited rows: 4 in wave 1, 19 in wave 2');
+     year): Ameerpet 3 -> 1, Financial District 7 -> 5. A CTBUH-only row dates nothing either (Galaxy, HITEC-Madhapur 4 -> 3). A change here is a data change to look at. */
+  assert.equal(cited, 3 + 19, 'cited rows: 3 in wave 1, 19 in wave 2');
 });
 
 /* QA M3: the card's Landmark and Floors rows. SPARSE, keyed by exported row index, written only when non-empty. bNames: normalised text
@@ -349,4 +349,12 @@ test('the ground figure is frame-guard.json\'s measured offset, rounded to 0.5 m
     assert.equal(GROUND_ABOVE_LASER_M[id], String(half), `${id}: copy says ${GROUND_ABOVE_LASER_M[id]}, frame-guard.json measures ${x} m`);
     assert.ok(pub(id, '-terrain').note.includes(`here it sits about ${half} m above laser-measured ground.`), id);
   }
+});
+
+/* A card title that names nothing ("Building 11", "B Block", "Tower 3", "Wing A", "Block-C") is no title: scripts/_src_obheights.py card_name drops it. */
+test('buildings: no card name is only a generic part of a building', () => {
+  const generic = /^(?:(?:Building|Block|Tower|Wing|Phase)[\s-]*(?:\d{1,3}[A-Za-z]?|[A-Za-z]|[IVXivx]{2,4})|(?:\d{1,3}[A-Za-z]?|[A-Za-z]|[IVXivx]{2,4})[\s-]*(?:Building|Block|Tower|Wing|Phase))$/i;
+  let named = 0;
+  for (const id of AREAS) for (const n of Object.values(pub(id).bNames ?? {})) { named += 1; assert.ok(!generic.test(n), `${id}: ${n}`); }
+  assert.ok(named > 400, `${named} named rows`);
 });
