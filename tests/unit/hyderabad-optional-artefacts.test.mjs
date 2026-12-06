@@ -88,7 +88,7 @@ test('M6: Heatwave is disabled, with its reason, for Hyderabad (no heatwave arte
   const src = readFileSync('src/components/ClimateEngine/shell/InterventionPane.astro', 'utf8');
   assert.match(src, /const HEATWAVE_OFF = 'No heatwave scenario for this city yet';/);
   assert.match(src, /const heatwaveOff = scope\.city\.id === 'hyderabad' && cityPaths\(scope\.key\)\.heatwave === null;/);
-  assert.match(src, /<button data-p="heatwave" disabled title=\{HEATWAVE_OFF\} aria-describedby="segPhaseHwWhy">Heatwave<\/button>/);
+  assert.match(src, /<button data-p="heatwave" disabled title=\{HEATWAVE_OFF\}>Heatwave<\/button>/, 'the title is the tooltip and, the name being the text, the accessible description');
   assert.match(src, /: <button data-p="heatwave">Heatwave<\/button>\}/, 'every other city: the button exactly as before');
   assert.equal(REGISTRY.in.cities.hyderabad.data.heatwave, null);
   assert.notEqual(REGISTRY.in.cities.kolkata.data.heatwave, null);
