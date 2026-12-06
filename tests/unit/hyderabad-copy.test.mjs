@@ -3,12 +3,13 @@
 // eleven forbidden claims of that file are pinned OUT, and the badge rule (Checked for Jubilee Hills only, Not yet checked for the
 // other two: Amendment 4) is pinned IN.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
   BADGE_SCOPE, HEIGHT_BADGE, HEIGHTS_BAND, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, TERRAIN_NOTE, WARD_NUMBERS_NOTE,
-  BADGED_SOURCE, HEIGHTS_AS_MEASURED, asMeasuredRow, bandRow, heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
+  WARD_NUMBERS_NOTE_WAVE2, WAVE2_AREAS, GROUND_ABOVE_LASER_M, terrainNote, BADGED_SOURCE, HEIGHTS_AS_MEASURED, asMeasuredRow, bandRow,
+  heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
   FILL_HEIGHT_M, H_SOURCES, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, bandWords, heightCardHtml, parseBuildingNames,
@@ -20,13 +21,18 @@ import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
 import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 
 const KEYS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'].map((i) => `in/hyderabad/${i}`);
+const WAVE2 = ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'];
+const KEYS2 = WAVE2.map((i) => `in/hyderabad/${i}`);
+const ALL_KEYS = [...KEYS, ...KEYS2];
 const RUNGS = ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'];
-/** Every tooltip the card can show: each area on each rung, with and without a band, and with no provenance at all. */
-const ALL_NOTES = KEYS.flatMap((k) => [...RUNGS, null].flatMap((r) => [false, true].map((band) => hyderabadHeightsNote(k, r, band))));
+/** Every tooltip the card can show: each of the eight areas on each rung, with and without a band, and with no provenance at all. */
+const ALL_NOTES = ALL_KEYS.flatMap((k) => [...RUNGS, null].flatMap((r) => [false, true].map((band) => hyderabadHeightsNote(k, r, band))));
 
-test('the badge: Checked for Jubilee Hills ONLY; HITEC-Madhapur and Gachibowli-IIIT are Not yet checked; no other word, no other city', () => {
-  assert.deepEqual(HEIGHT_BADGE, { 'jubilee-hills': 'Checked', 'hitec-madhapur': 'Not yet checked', 'gachibowli-iiit': 'Not yet checked' });
-  assert.deepEqual(KEYS.map(heightBadge), ['Checked', 'Not yet checked', 'Not yet checked']);
+test('the badge: Checked for Jubilee Hills ONLY; HITEC-Madhapur, Gachibowli-IIIT and the five of wave 2 are Not yet checked; no other word, no other city', () => {
+  const N = 'Not yet checked';
+  assert.deepEqual(HEIGHT_BADGE, { 'jubilee-hills': 'Checked', 'hitec-madhapur': N, 'gachibowli-iiit': N,
+    'moosapet-erragadda': N, 'ameerpet-punjagutta': N, 'hussain-sagar': N, 'kokapet-neopolis': N, 'financial-district': N });
+  assert.deepEqual(ALL_KEYS.map(heightBadge), ['Checked', N, N, N, N, N, N, N]);
   for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', 'in/hyderabad/nowhere', 'us/hyderabad/jubilee-hills', '']) assert.equal(heightBadge(k), null, k);
   assert.ok(Object.values(HEIGHT_BADGE).every((b) => b === 'Checked' || b === 'Not yet checked'));
   assert.ok(!Object.values(HEIGHT_BADGE).some((b) => /Planned|validated|calibrated/i.test(b)), 'Amendment 4: never Planned, Validated or Calibrated');
@@ -78,7 +84,7 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
   assert.ok(g.includes('too few laser crossings') && !g.includes('conclusive'));
   for (const n of [b, h, g]) assert.ok(n.endsWith(HEIGHTS_TOWERS));
   /* off the badged rung the tooltip is the same area-level statement WITHOUT the badge: it never sits under a label that is not there */
-  for (const k of KEYS) for (const r of [...RUNGS.filter((x) => x !== 'ob25d'), null]) {
+  for (const k of ALL_KEYS) for (const r of [...RUNGS.filter((x) => x !== 'ob25d'), null]) {
     const n = hyderabadHeightsNote(k, r, false);
     assert.equal(n, hyderabadHeightsNote(k, 'ob25d', false).replace(/^Heights: (Checked|Not yet checked)\. /, '').replace(`${BADGE_SCOPE} `, ''), `${k} ${r}`);
     assert.equal(hyderabadHeightsNote(k, r, true), n, `${k} ${r}: no band sentence off the ob25d rung, whatever the flag`);
@@ -92,7 +98,7 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
 
 test('Amendment 3: the band sentence, verbatim, follows the badge in the tooltip only where the card shows a band', () => {
   assert.equal(HEIGHTS_BAND, '8 in 10 similar buildings fall in this range — from checking satellite heights against NASA laser measurements and published floor counts, buildings under 40 m.');
-  for (const k of KEYS) {
+  for (const k of ALL_KEYS) {
     const withBand = hyderabadHeightsNote(k, 'ob25d', true);
     const without = hyderabadHeightsNote(k, 'ob25d', false);
     assert.ok(withBand.startsWith(`Heights: ${HEIGHT_BADGE[k.split('/')[2]]}. ${BADGE_SCOPE} 8 in 10 similar buildings fall in this range — `), k);
@@ -159,6 +165,42 @@ test('HeatCards prints the band, ground and wards rows for a Hyderabad scope wha
   assert.ok(render > bandClose, 'the wards row must sit after (outside) the band conditional');
   assert.equal((src.match(/data-hyderabad-notes/g) ?? []).length, 1, 'printed once');
   assert.equal((src.match(/bandRow\(|asMeasuredRow\(|terrainRow\(|wardsRow\(/g) ?? []).length, 4, 'each row asked for once');
+});
+
+/* WAVE 2: five areas, all "Not yet checked" (the lead's Amendment 4); their scope sentences are HEIGHTS-STATEMENT Amendment 4's, verbatim; the ground sentence states each
+   area's own figure from frame-guard.json; the methods sentence explains 2016 wards against the unpublished 2025-26 boundaries. */
+test('wave 2: Not yet checked badges, the wave-2 scope sentences verbatim, own ground figure, 2016-wards methods sentence', () => {
+  assert.deepEqual([...WAVE2_AREAS], WAVE2);
+  assert.deepEqual(KEYS2.map(heightBadge), WAVE2.map(() => 'Not yet checked'));
+  assert.deepEqual(Object.fromEntries(WAVE2.map((i) => [i, HEIGHTS_SCOPE[i]])), {
+    'moosapet-erragadda': 'The Moosapet–Erragadda area had too few laser crossings (3 buildings under 40 m without bridged ground) to be assessed.',
+    'ameerpet-punjagutta': 'For Ameerpet–Punjagutta there are not yet enough laser crossings once long bridged ground gaps are excluded (22 buildings under 40 m).',
+    'hussain-sagar': 'The Hussain Sagar–Necklace Road area had too few laser crossings (5 buildings under 40 m without bridged ground) to be assessed.',
+    'kokapet-neopolis': 'For Kokapet–Neopolis there are not yet enough laser crossings to assess (19 buildings under 40 m without bridged ground).',
+    'financial-district': 'For Financial District–Nanakramguda there are not yet enough laser crossings to assess (22 buildings under 40 m without bridged ground).',
+  });
+  /* the research file lives outside the repo: checked where it exists (the lead's machine), skipped in CI */
+  const STATEMENT = '/Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md';
+  if (existsSync(STATEMENT)) {
+    const statement = readFileSync(STATEMENT, 'utf8');
+    for (const id of WAVE2) assert.ok(statement.includes(HEIGHTS_SCOPE[id]), `${id}: the scope sentence is not HEIGHTS-STATEMENT text`);
+  }
+  for (const k of KEYS2) {
+    const n = hyderabadHeightsNote(k, 'ob25d', false);
+    assert.ok(n.startsWith(`Heights: Not yet checked. ${BADGE_SCOPE} `) && n.includes(HEIGHTS_SCOPE[k.split('/')[2]]) && n.endsWith(HEIGHTS_TOWERS), k);
+    assert.ok(!/conclusive/.test(n), `${k}: never "conclusive"`);
+  }
+  assert.deepEqual({ ...GROUND_ABOVE_LASER_M }, { 'moosapet-erragadda': '1.5', 'ameerpet-punjagutta': '4.5', 'hussain-sagar': '3', 'kokapet-neopolis': '0.5', 'financial-district': '0.5' });
+  for (const id of WAVE2) {
+    assert.equal(terrainNote(id), `Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about ${GROUND_ABOVE_LASER_M[id]} m above laser-measured ground.`);
+    assert.deepEqual(terrainRow(id), { k: 'Ground', v: terrainNote(id).replace(` ${GROUND_ABOVE_LASER_M[id]} m`, ` ${GROUND_ABOVE_LASER_M[id]}\u00a0m`) }, `${id}: figure and unit never wrap apart`);
+    assert.deepEqual(bandRow(id), { k: 'Height range', v: HEIGHTS_BAND }, id);
+    assert.deepEqual(wardsRow(id), { k: 'Wards', v: WARD_NUMBERS_NOTE_WAVE2 }, id);
+  }
+  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.equal(terrainNote(id), TERRAIN_NOTE, `${id}: wave 1 keeps D8 as shipped`);
+  assert.match(WARD_NUMBERS_NOTE_WAVE2, /^Ward numbers are from GHMC's 2016 150-ward map; areas outside it are named by revenue mandal\. /);
+  assert.match(WARD_NUMBERS_NOTE_WAVE2, /2025 merger .* 2026 reorganisation .* no published boundary file yet\.$/);
+  assert.ok(!/Cyberabad|Malkajgiri|300 wards|177/.test(WARD_NUMBERS_NOTE_WAVE2), 'names no 2026 corporation and no unpublished ward count');
 });
 
 /* ── provenance arrays and the card ───────────────────────────────────────────────────────────────────────────────────── */

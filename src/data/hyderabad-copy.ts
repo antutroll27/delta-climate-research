@@ -16,6 +16,9 @@
  * (founder 2026-11-09; tests/unit/accuracy-tier-gate.test.mjs). It is printed ONLY beside a building on the `ob25d` rung, the
  * population the check describes (AUDIT-final B2): never beside a fill value, an unverified (> 40 m), published or floor-count height.
  *
+ * WAVE 2 (Moosapet-Erragadda, Ameerpet-Punjagutta, Hussain Sagar-Necklace Road, Kokapet-Neopolis, Financial District-Nanakramguda) is
+ * "Not yet checked" throughout: the capped laser run judged none of the five (HEIGHTS-STATEMENT "Amendment 4 (wave 2)", whose scope sentences are used verbatim; the label is the lead's Amendment 4).
+ *
  * THE AREA NAME is "Jubilee Hills" (founder D5), id `jubilee-hills`; the same square was "Banjara-Jubilee Hills" before D5.
  *
  * PURE: no fs, no DOM, so a plain-node test can import it.
@@ -27,12 +30,24 @@ import type { HSource } from '../scripts/climate-engine/scope/height-provenance.
 export type HeightBadge = 'Checked' | 'Not yet checked';
 
 /** The Hyderabad areas, by bare id (the keys of `REGISTRY.in.cities.hyderabad.areas`). */
-export type HyderabadAreaId = 'jubilee-hills' | 'hitec-madhapur' | 'gachibowli-iiit';
+export type HyderabadAreaId = 'jubilee-hills' | 'hitec-madhapur' | 'gachibowli-iiit'
+  | 'moosapet-erragadda' | 'ameerpet-punjagutta' | 'hussain-sagar' | 'kokapet-neopolis' | 'financial-district';
+
+/** Wave 2 (founder-approved 6 Dec 2026): the five areas after the first three. */
+export const WAVE2_AREAS: readonly HyderabadAreaId[] = Object.freeze(
+  ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'] as const);
 
 export const HEIGHT_BADGE: Readonly<Record<HyderabadAreaId, HeightBadge>> = Object.freeze({
   'jubilee-hills': 'Checked',
   'hitec-madhapur': 'Not yet checked',
   'gachibowli-iiit': 'Not yet checked',
+  /* Wave 2: all "Not yet checked" (Amendment 4, lead). The capped ICESat-2 run (next-areas/wave2/icesat2/RESULT.md) judged none of the
+     five (n under 40 m without bridged ground: 3, 22, 5, 19, 22; statistics are withheld below 30). */
+  'moosapet-erragadda': 'Not yet checked',
+  'ameerpet-punjagutta': 'Not yet checked',
+  'hussain-sagar': 'Not yet checked',
+  'kokapet-neopolis': 'Not yet checked',
+  'financial-district': 'Not yet checked',
 });
 
 /** HEIGHTS-STATEMENT.md "Primary sentence", verbatim, with Amendment 1's area name ("Jubilee Hills"). */
@@ -41,11 +56,17 @@ export const HEIGHTS_PRIMARY = 'Building heights from Google Open Buildings 2.5D
   + 'median difference is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset '
   + 'cannot show heights above about 98 m, so towers taller than that use published heights.';
 
-/** HEIGHTS-STATEMENT.md Amendment 1 "Scope sentence", verbatim: one sentence per area. */
+/** HEIGHTS-STATEMENT.md Amendment 1 "Scope sentence", verbatim: one sentence per area; the wave-2 sentences are "Amendment 4 (wave 2)"'s, verbatim
+ *  (scripts/_src_obheights.py `_SCOPE` writes the same words into each buildings file's heightNote). */
 export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.freeze({
   'jubilee-hills': 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).',
   'hitec-madhapur': 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).',
   'gachibowli-iiit': 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.',
+  'moosapet-erragadda': 'The Moosapet–Erragadda area had too few laser crossings (3 buildings under 40 m without bridged ground) to be assessed.',
+  'ameerpet-punjagutta': 'For Ameerpet–Punjagutta there are not yet enough laser crossings once long bridged ground gaps are excluded (22 buildings under 40 m).',
+  'hussain-sagar': 'The Hussain Sagar–Necklace Road area had too few laser crossings (5 buildings under 40 m without bridged ground) to be assessed.',
+  'kokapet-neopolis': 'For Kokapet–Neopolis there are not yet enough laser crossings to assess (19 buildings under 40 m without bridged ground).',
+  'financial-district': 'For Financial District–Nanakramguda there are not yet enough laser crossings to assess (22 buildings under 40 m without bridged ground).',
 });
 
 /** HEIGHTS-STATEMENT.md "Towers sentence" as Amendment 2 ships it, verbatim: no CTBUH-only figure (E5), so no "153 m Lodha" parenthetical. */
@@ -80,9 +101,34 @@ export const HEIGHTS_AS_MEASURED = 'Heights are as measured in 2023; buildings u
 export const TERRAIN_NOTE = 'Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits '
   + 'about 1–3 m above laser-measured ground.';
 
+/**
+ * Wave 2: the same sentence with the area's own figure (founder: "X per area from frame-guard.json"). X is frame-guard.json
+ * `groundAboveLaserM` (the median height of the GLO-30 mesh above the ICESat-2 ground line at the area's samples: 1.50, 4.32, 3.14,
+ * 0.42, 0.63 m) to the nearest 0.5 m, at least 0.5 m, exactly as scripts/export-city-obos.py `ground_note` writes it into each
+ * `{area}-terrain.json` note; tests/unit/hyderabad-artefacts.test.mjs pins the two equal and both to frame-guard.json.
+ */
+export const GROUND_ABOVE_LASER_M: Readonly<Partial<Record<HyderabadAreaId, string>>> = Object.freeze({
+  'moosapet-erragadda': '1.5',
+  'ameerpet-punjagutta': '4.5',
+  'hussain-sagar': '3',
+  'kokapet-neopolis': '0.5',
+  'financial-district': '0.5',
+});
+
+/** The ground sentence for an area: wave 1 keeps D8's "about 1–3 m"; a wave-2 area states its own figure. */
+export function terrainNote(area: HyderabadAreaId): string {
+  const x = GROUND_ABOVE_LASER_M[area];
+  return x === undefined ? TERRAIN_NOTE : TERRAIN_NOTE.replace('about 1–3 m', `about ${x} m`);
+}
+
 /** The sentence the methods card carries about ward numbers (P0-AUDIT change 11). The `body` lines name 2016 wards only. */
 export const WARD_NUMBERS_NOTE = 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards '
   + 'has no published boundary file yet.';
+
+/** The wave-2 areas' methods sentence (WAVE2-PLAN section 2): 2016 wards against the 2025 merger and 2026 corporations, whose boundaries are
+ *  unpublished, and why Kokapet-Neopolis is named by its revenue mandal. Names no 2026 corporation. */
+export const WARD_NUMBERS_NOTE_WAVE2 = 'Ward numbers are from GHMC\'s 2016 150-ward map; areas outside it are named by revenue mandal. The 2025 '
+  + 'merger of the outer municipalities and the 2026 reorganisation into new corporations and wards have no published boundary file yet.';
 
 /**
  * The methods card's ward-numbers row (HeatCards.astro), for a bare area id: the sentence above for Hyderabad's areas, null for
@@ -90,7 +136,8 @@ export const WARD_NUMBERS_NOTE = 'Ward numbers are from GHMC\'s 2016 150-ward ma
  * card prints this row on its own, whatever the claim, beside "ward boundary".
  */
 export function wardsRow(area: string): { readonly k: 'Wards'; readonly v: string } | null {
-  return isHyderabadAreaId(area) ? { k: 'Wards', v: WARD_NUMBERS_NOTE } : null;
+  if (!isHyderabadAreaId(area)) return null;
+  return { k: 'Wards', v: WAVE2_AREAS.includes(area) ? WARD_NUMBERS_NOTE_WAVE2 : WARD_NUMBERS_NOTE };
 }
 
 /** The methods card's band row (HeatCards.astro), as `wardsRow`: Amendment 3's sentence for Hyderabad's areas, null elsewhere. */
@@ -108,7 +155,8 @@ export function asMeasuredRow(area: string): { readonly k: 'Height date'; readon
  * with a no-break space in "1–3 m", so the desktop card never wraps "1–3" / "m"; the words are D8's, unchanged.
  */
 export function terrainRow(area: string): { readonly k: 'Ground'; readonly v: string } | null {
-  return isHyderabadAreaId(area) ? { k: 'Ground', v: TERRAIN_NOTE.replace('1–3 m', '1–3\u00a0m') } : null;
+  /* the figure and its unit never wrap apart: "1–3\u00a0m" (wave 1, as v1 ships it), "4.5\u00a0m" (wave 2) */
+  return isHyderabadAreaId(area) ? { k: 'Ground', v: terrainNote(area).replace(/(\d) m above/, '$1\u00a0m above') } : null;
 }
 
 export function isHyderabadAreaId(id: string): id is HyderabadAreaId {

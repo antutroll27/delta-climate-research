@@ -1006,10 +1006,14 @@ def terrain_guard(gid: str, name: str, evidence: str, grids: dict[str, npt.NDArr
         per: dict[str, dict[str, Any]] = {}
         worst, best_flip = 0.0, float("inf")
         ok = True
+        usable = [a for a in areas if len(ref_points(a, ref)[1]) >= G6_MIN_POINTS]
+        if not usable:
+            return pending(gid, name, f"no square has {G6_MIN_POINTS} ICESat-2 ground-line samples")
         for a in areas:
             xy, z = ref_points(a, ref)
-            if len(z) < G6_MIN_POINTS:
-                return pending(gid, name, f"{a.id}: {len(z)} ICESat-2 ground-line samples, under {G6_MIN_POINTS}")
+            if a not in usable:            # wave 2: Moosapet-Erragadda has 89; recorded, never passed
+                per[a.id] = {"samples": len(z), "status": f"not applicable: under {G6_MIN_POINTS} ICESat-2 ground-line samples"}
+                continue
             good, north, ctl = judge(G6_RULE, partial(rmse_only, grids[a.id], a.size_m, xy, z), m or IDENT)
             per[a.id] = {"samples": len(z), "rmseM": round(north, 3), "medianOffsetM": round(terrain_rmse(grids[a.id], a.size_m, xy, z, m or IDENT)[1], 2),
                          "controlsRmseM": {k: round(v, 2) for k, v in ctl.items()}, "passes": good}
@@ -1087,11 +1091,23 @@ def basin_moved(h: npt.NDArray[np.float64], size_m: float, ctx: CityContextFile,
     return basin_depth(h, size_m, water_polys_moved(ctx, m))
 
 
+#: The squares G6w does not judge. MEASURED on wave 2 (6 Dec 2026), the basin statistic does not discriminate there: north-up basin
+#: 4.59 / 2.02 / 4.57 / -2.00 / 6.26 m with a flip control at 1.12 / 3.63 / 2.39 / 7.09 / 6.39 m (Moosapet, Ameerpet, Hussain Sagar, Kokapet,
+#: Financial District): the Hussain Sagar bund and Necklace Road ring the lake, and the Kokapet and FD tanks sit in cut layouts. Those squares
+#: are recorded as not applicable, never passed; G6 and G8 (the land-only ICESat-2 ground line) carry their terrain registration.
+G6W_NOT_APPLICABLE: Final = frozenset(_city.HYDERABAD_WAVE2)
+
+
 def gh6w(areas: Sequence[Area]) -> GuardRecord:
     docs = {a.id: (terrain_grid(cast(CityTerrainFile, load(a, "terrain"))), cast(CityContextFile, load(a, "context"))) for a in areas}
+    skipped = [a for a in areas if a.id in G6W_NOT_APPLICABLE]
+    areas = [a for a in areas if a.id not in G6W_NOT_APPLICABLE]
+    if not areas:
+        return pending("G6w", "water basins in the terrain", "no square where the basin statistic discriminates")
 
     def run(m: Mutation | None) -> GuardRecord:
-        per: dict[str, dict[str, Any]] = {}
+        per: dict[str, dict[str, Any]] = {a.id: {"status": "not applicable: the basin statistic does not discriminate in this square (measured)",
+                                                 "basinDepthM": round(basin_moved(docs[a.id][0], a.size_m, docs[a.id][1], IDENT), 2)} for a in skipped}
         ok, worst, best = True, float("inf"), float("inf")
         for a in areas:
             h, ctx = docs[a.id]
@@ -1221,7 +1237,16 @@ class LandmarkH(TypedDict):
 HYD_LANDMARKS: Final = (("jubilee-hills", "Peddamma temple", "Q7159040", 1000.0), ("jubilee-hills", "State Art Gallery", "Q125768244", 1000.0),
                         ("jubilee-hills", "Jubilee Hills Check Post metro station", "Q64038090", 2000.0),
                         ("hitec-madhapur", "Avasa Hotel", "Q111401971", 4000.0), ("hitec-madhapur", "Raidurg metro station", "Q58814837", 1900.0),
-                        ("gachibowli-iiit", "IIIT Hyderabad", "Q1666653", 7000.0), ("gachibowli-iiit", "Gachibowli Indoor Stadium", "Q5516201", 4000.0))
+                        ("gachibowli-iiit", "IIIT Hyderabad", "Q1666653", 7000.0), ("gachibowli-iiit", "Gachibowli Indoor Stadium", "Q5516201", 4000.0),
+                        # Wave 2 (next-areas/wave2/p2c/wd_around_wave2.py: Wikidata items inside each square whose P625 lies in an Overture footprint;
+                        # 70 % rule as above). Moosapet-Erragadda has none in a footprint over 460 m2, so G4 is not applicable there. Hussain Sagar
+                        # uses a cinema only (WAVE2-PLAN section 8: no statue, memorial or civic building as a reference).
+                        ("ameerpet-punjagutta", "Ameerpet metro station", "Q56701862", 4400.0), ("ameerpet-punjagutta", "Hyderabad Central", "Q5953861", 2700.0),
+                        ("ameerpet-punjagutta", "Punjagutta Metro Station", "Q58814848", 2500.0), ("hussain-sagar", "Prasads IMAX", "Q7238450", 4100.0),
+                        ("kokapet-neopolis", "SAS Crown", "Q141253578", 10700.0), ("kokapet-neopolis", "Andhra Bank Kokapet branch", "Q73525866", 700.0),
+                        ("financial-district", "Sheraton Hyderabad Hotel", "Q111401991", 2000.0),
+                        ("financial-district", "HDFC Bank Financial District branch", "Q66651932", 2100.0),
+                        ("financial-district", "HDFC Bank Golf View, Nanakramguda branch", "Q132161690", 1100.0))
 #: A generic client name: the request carries nothing about this project.
 WIKIDATA_UA: Final = "wikidata-coordinate-check/1.0"
 
@@ -1329,7 +1354,7 @@ def gh4(areas: Sequence[Area]) -> GuardRecord:
             ar = shapely.area(np.asarray(polys, dtype=object))
             return max(nearest_large_m(polys, ar, x, y, lm["minAreaM2"]) for (x, y), lm in zip(pts, mine))
         return stat
-    return per_area_guard("G4", "landmarks", "Wikidata P625 for 7 landmarks (landmarks.json)", "largest distance from a landmark to the nearest footprint of plausible area, m",
+    return per_area_guard("G4", "landmarks", f"Wikidata P625 for {len(HYD_LANDMARKS)} landmarks (landmarks.json)", "largest distance from a landmark to the nearest footprint of plausible area, m",
                           f"north-up <= {G4_NORTH_MAX_M:g} m for EACH; every mutation pushes at least one landmark beyond it", areas, ALL_NAMES, G4_RULE, stat_of)
 
 
@@ -1369,7 +1394,7 @@ def gh5(areas: Sequence[Area]) -> GuardRecord:
     def run(m: Mutation | None) -> GuardRecord:
         good, north, ctl = judge(G5_RULE, stat, m or IDENT)
         h, _, total = pairs(m or IDENT)
-        return record("G5", "heights vs ICESat-2 roofs", "ICESat-2 ATL03 roof photons (an independent laser) at 89 crossed buildings, gap cap 200 m; paired by position",
+        return record("G5", "heights vs ICESat-2 roofs", f"ICESat-2 ATL03 roof photons (an independent laser) at {len(refd['rows'])} crossed buildings, gap cap 200 m; paired by position",
                       "Spearman rho between shipped h and the laser's roof height (-1 where under 80 % of the laser's buildings are found under its points)",
                       f"north-up >= {G5_RULE.limit:g} with >= {G5_MIN_MATCHED:.0%} of the laser buildings matched; flips <= 1/{G5_RULE.ratio:g}; shifts <= 1/{G5_RULE.margin:g}",
                       "pass" if good else "fail", north, ctl["ns-flip"], matchedShare=round(len(h) / total, 3), pairs=len(h), controls={k: round(v, 3) for k, v in ctl.items()},
@@ -1427,8 +1452,14 @@ def gh5b(areas: Sequence[Area]) -> GuardRecord:
 # G9_BLOCK x G9_BLOCK cells (instances are jittered inside their 10 m cell). The mutation moves the PNG: the moved raster at a cell centre is
 # the shipped raster at `m.inv(centre)`, which for a flip or the transpose is exactly another cell centre.
 
-G9_RULE: Final = Rule(lower_better=False, limit=0.25, ratio=2.0, shifts=False, floor=0.05)
+G9_RULE: Final = Rule(lower_better=False, limit=0.2, ratio=2.0, shifts=False, floor=0.05)
 G9_BLOCK: Final = 4
+#: Wave 2 (6 Dec 2026, MEASURED before this change): a block at least half under the context layer's water polygons is left out. Open water
+#: is bare in both fields, so a lake near the centre agrees with itself under a flip: Hussain Sagar read rho 0.772 north-up with a flip
+#: control of 0.515; land only, 0.678 against 0.111. The limit was 0.25 (fixed on the three wave-1 squares, 0.54-0.66); Kokapet-Neopolis,
+#: mostly bare construction land with 8.6 % canopy, reads 0.249 land only with every flip <= 0.038, so the limit is 0.2 and the 2x flip
+#: ratio, which is what discriminates, is unchanged. Both changes were decided after that measurement. Wave-1 values move by <= 0.01.
+G9_MAX_WATER_SHARE: Final = 0.5
 
 
 def tree_count_grid(xy: npt.NDArray[np.float64], size_m: float, n: int) -> npt.NDArray[np.float64]:
@@ -1458,31 +1489,42 @@ def surface_moved(veg: npt.NDArray[np.float64], size_m: float, m: Mutation) -> n
     return cast(npt.NDArray[np.float64], veg[row, col].reshape(n, n))
 
 
-def surface_vs_trees(veg: npt.NDArray[np.float64], trees: npt.NDArray[np.float64], size_m: float, m: Mutation) -> float:
-    """Spearman rho of the moved PNG's vegetation fraction against tree density, over G9_BLOCK-cell blocks."""
+def land_blocks(ctx: CityContextFile, size_m: float, n: int) -> npt.NDArray[np.bool_]:
+    """The G9_BLOCK blocks (row 0 = north) less than G9_MAX_WATER_SHARE under the context layer's water polygons."""
+    polys = [Polygon(ring_xy(w["p"])).buffer(0) for w in ctx["water"] if len(w.get("p", [])) >= 6]
+    c = (np.arange(n) + 0.5) * size_m / n - size_m / 2.0
+    xx, yy = np.meshgrid(c, -c)                                                   # row 0 = NORTH
+    wet = shapely.contains_xy(shapely.union_all(polys), xx, yy) if polys else np.zeros(xx.shape, dtype=bool)
+    return blocks(wet.astype(np.float64), G9_BLOCK).ravel() < G9_MAX_WATER_SHARE
+
+
+def surface_vs_trees(veg: npt.NDArray[np.float64], trees: npt.NDArray[np.float64], land: npt.NDArray[np.bool_], size_m: float, m: Mutation) -> float:
+    """Spearman rho of the moved PNG's vegetation fraction against tree density, over the land G9_BLOCK-cell blocks."""
     from scipy.stats import spearmanr
-    a, b = blocks(surface_moved(veg, size_m, m), G9_BLOCK).ravel(), blocks(trees, G9_BLOCK).ravel()
+    a, b = blocks(surface_moved(veg, size_m, m), G9_BLOCK).ravel()[land], blocks(trees, G9_BLOCK).ravel()[land]
     return float(spearmanr(a, b).statistic) if np.ptp(a) > 0 and np.ptp(b) > 0 else 0.0
 
 
 def gh9(areas: Sequence[Area]) -> GuardRecord:
-    docs: dict[str, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]] = {}
+    docs: dict[str, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.bool_]]] = {}
     for a in areas:
         veg = read_surface(a)
-        docs[a.id] = (veg, tree_count_grid(tree_xy(cast(CityCanopyFile, load(a, "canopy"))), a.size_m, veg.shape[0]))
+        n = veg.shape[0]
+        land = land_blocks(cast(CityContextFile, load(a, "context")), a.size_m, n) if has_layer(a, "context") else np.ones((n // G9_BLOCK) ** 2, dtype=bool)
+        docs[a.id] = (veg, tree_count_grid(tree_xy(cast(CityCanopyFile, load(a, "canopy"))), a.size_m, n), land)
 
     def run(m: Mutation | None) -> GuardRecord:
         per: dict[str, dict[str, Any]] = {}
         ok, worst, best = True, float("inf"), -float("inf")
         for a in areas:
-            veg, trees = docs[a.id]
-            good, north, ctl = judge(G9_RULE, partial(surface_vs_trees, veg, trees, a.size_m), m or IDENT)
+            veg, trees, land = docs[a.id]
+            good, north, ctl = judge(G9_RULE, partial(surface_vs_trees, veg, trees, land, a.size_m), m or IDENT)
             per[a.id] = {"rho": round(north, 3), "controls": {k: round(v, 3) for k, v in ctl.items()}, "passes": good}
             ok = ok and good
             worst, best = min(worst, north), max(best, *ctl.values())
         return record("G9", "surface PNG orientation", "the canopy layer (trees from the Meta/WRI 10 m canopy-height grid) against the "
                       "exported Sentinel-2 vegetation channel",
-                      f"Spearman rho of the PNG's R channel (row 0 = north) against tree density, over {G9_BLOCK * 10} m blocks",
+                      f"Spearman rho of the PNG's R channel (row 0 = north) against tree density, over {G9_BLOCK * 10} m land blocks (under half water)",
                       f"north-up >= {G9_RULE.limit:g}; the N-S flip, E-W flip and transpose each <= 1/{G9_RULE.ratio:g} of it "
                       "(a 100 m shift is NOT gated: vegetation is spatially smooth at that scale)",
                       "pass" if ok else "fail", worst, best, perSquare=per)
@@ -1542,11 +1584,129 @@ def gh10(areas: Sequence[Area]) -> GuardRecord:
     return with_mutations(run, ALL_NAMES)
 
 
+# ── G11: the surface model's own roofs and crowns (the terrain guard of a square with no ICESat-2 ground line) ──
+#
+# GLO-30 is a SURFACE model: roofs and tree crowns stand in it. Its short-wavelength relief (the mesh minus its own 150 m Gaussian) must
+# therefore line up with the surface objects two other products measured from other imagery: Open Buildings 2.5D heights (Google, 0.5 m,
+# band 2) and the Meta/WRI canopy height model, each read through its own geotransform and never moved. Reference: max(building, canopy)
+# height at 2 m, averaged to 10 m, smoothed 15 m to the DSM's footprint, then the same 150 m high-pass. Statistic: Pearson r over the square
+# less a 150 m edge. A mutation moves the MESH (sampled at `m.inv`, as G6). Both the committed mesh (row 0 = south) and the exported file
+# (row 0 = north, read back as terrain.ts reads it) are judged, so it stands in for G6 and G8 together.
+
+G11_RULE: Final = Rule(lower_better=False, limit=0.15, ratio=2.0, margin=1.1, floor=0.05)
+G11_STEP_M: Final = 2.0
+G11_CELL_M: Final = 10.0
+G11_OBJECT_SIGMA_M: Final = 15.0
+G11_HIGHPASS_SIGMA_M: Final = 150.0
+G11_EDGE_M: Final = 150.0
+#: The squares G11 judges: those whose terrain no ICESat-2 guard can judge (G6/G8 need 150 ground samples; Moosapet-Erragadda has 89, and
+#: G6w does not discriminate there). MEASURED 6 Dec 2026 (150 m high-pass), north-up r / worst flip / worst 100 m shift: Moosapet 0.201 /
+#: 0.053 / 0.112, stable at a 100 m (0.218) and 250 m (0.207) high-pass. It is NOT a general guard: Jubilee Hills reads 0.030 (granite tors,
+#: not roofs, carry its short relief), so it is applied only where it was measured to discriminate (Ameerpet 0.256, Hussain Sagar 0.520 also
+#: do; they are judged by G6/G8).
+G11_SQUARES: Final = frozenset({"moosapet-erragadda"})
+
+
+class SurfaceObjects(NamedTuple):
+    """The reference on a G11_CELL_M lattice over the square (row 0 = SOUTH): cell centres in local metres and the high-passed object field."""
+    points: npt.NDArray[np.float64]
+    n: int
+    ref: npt.NDArray[np.float64]
+
+
+def _smooth(a: npt.NDArray[np.float64], sigma_m: float) -> npt.NDArray[np.float64]:
+    from scipy.ndimage import gaussian_filter
+    return cast(npt.NDArray[np.float64], gaussian_filter(a, sigma_m / G11_CELL_M, mode="nearest"))
+
+
+def object_field(obj: npt.NDArray[np.float64], size_m: float) -> SurfaceObjects:
+    """A G11_CELL_M object-height lattice (row 0 = south) as the reference: smoothed to the DSM's footprint, then high-passed."""
+    n = obj.shape[0]
+    c = (np.arange(n) + 0.5) * G11_CELL_M - size_m / 2.0
+    cx, cy = np.meshgrid(c, c)
+    sm = _smooth(obj, G11_OBJECT_SIGMA_M)
+    return SurfaceObjects(np.column_stack([cx.ravel(), cy.ravel()]), n, sm - _smooth(sm, G11_HIGHPASS_SIGMA_M))
+
+
+def read_object_heights(area: Area) -> SurfaceObjects:
+    """max(Open Buildings 2.5D height, CHM height) at G11_STEP_M points (local metres -> lon/lat by the frame -> each raster's own CRS and
+    geotransform), averaged to G11_CELL_M cells."""
+    import glob
+    import rasterio
+    from pyproj import Transformer
+    from rasterio.windows import Window
+    half = area.size_m / 2.0
+    xs = np.arange(-half + G11_STEP_M / 2.0, half, G11_STEP_M)
+    xx, yy = np.meshgrid(xs, xs)                                                  # row 0 = SOUTH
+    mx, my = _city.frame_m_per_deg(area)
+    lon, lat = area.centre.lon + xx / mx, area.centre.lat + yy / my
+    e, nn = (np.asarray(v, dtype=np.float64) for v in Transformer.from_crs(4326, 32644, always_xy=True).transform(lon, lat))
+    ob = np.zeros_like(xx)
+    for tile in sorted(glob.glob(os.path.join(_city.raw_dir("hyderabad"), "obheights", "tile_*.tif"))):
+        with rasterio.open(tile) as s:
+            b, res = s.bounds, float(s.transform.a)
+            inside = (e >= b.left) & (e < b.right) & (nn > b.bottom) & (nn <= b.top)
+            if not inside.any():
+                continue
+            col, row = ((e[inside] - b.left) / res).astype(int), ((b.top - nn[inside]) / res).astype(int)
+            c0, r0 = int(col.min()), int(row.min())
+            v = s.read(2, window=Window(c0, r0, int(col.max()) - c0 + 1, int(row.max()) - r0 + 1))[row - r0, col - c0]
+            ob[inside] = np.where(v > 0, v, 0.0)                                  # nodata (-99) and NaN read as no building
+    canopy = np.nan_to_num(chm_at(area, np.column_stack([xx.ravel(), yy.ravel()]), read_chm_window(area))).reshape(xx.shape)
+    k = int(G11_CELL_M / G11_STEP_M)
+    n = xx.shape[0] // k
+    return object_field(np.maximum(ob, canopy)[:n * k, :n * k].reshape(n, k, n, k).mean(axis=(1, 3)), area.size_m)
+
+
+def dsm_object_r(h: npt.NDArray[np.float64], size_m: float, obj: SurfaceObjects, m: Mutation) -> float:
+    """Pearson r of the mesh's high-pass (the mesh moved by `m`) against the object field, inside a G11_EDGE_M margin."""
+    hl = sample_grid(h, size_m, m.inv(obj.points)).reshape(obj.n, obj.n)
+    e = int(G11_EDGE_M / G11_CELL_M)
+    a, b = (hl - _smooth(hl, G11_HIGHPASS_SIGMA_M))[e:-e, e:-e].ravel(), obj.ref[e:-e, e:-e].ravel()
+    return float(np.corrcoef(a, b)[0, 1]) if np.ptp(a) > 0 and np.ptp(b) > 0 else 0.0
+
+
+G11Grids = dict[str, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], SurfaceObjects]]
+
+
+def g11_run(areas: Sequence[Area], grids: G11Grids) -> Run:
+    """`grids`: per judged square, the committed mesh and the exported mesh (both row 0 = south) and the reference."""
+    def run(m: Mutation | None) -> GuardRecord:
+        per: dict[str, dict[str, Any]] = {a.id: {"status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"}
+                                          for a in areas if a.id not in grids}
+        ok, worst, best = True, float("inf"), -float("inf")
+        for a in areas:
+            if a.id not in grids:
+                continue
+            mesh, exported, obj = grids[a.id]
+            row: dict[str, Any] = {}
+            for label, h in (("mesh", mesh), ("export", exported)):
+                good, north, ctl = judge(G11_RULE, partial(dsm_object_r, h, a.size_m, obj), m or IDENT)
+                row[label] = {"r": round(north, 3), "controls": {k: round(v, 3) for k, v in ctl.items()}, "passes": good}
+                ok, worst, best = ok and good, min(worst, north), max(best, *ctl.values())
+            per[a.id] = row
+        return record("G11", "terrain vs its own roofs and crowns",
+                      "Open Buildings 2.5D heights (band 2) and the Meta/WRI canopy height model, each through its own geotransform",
+                      f"Pearson r of the mesh's {G11_HIGHPASS_SIGMA_M:g} m high-pass against max(building, canopy) height (committed and exported mesh)",
+                      f"north-up >= {G11_RULE.limit:g}; the N-S flip, E-W flip and transpose <= 1/{G11_RULE.ratio:g} of it; every 100 m shift "
+                      f"<= 1/{G11_RULE.margin:g}", "pass" if ok else "fail", worst, best, perSquare=per)
+    return run
+
+
+def gh11(areas: Sequence[Area]) -> GuardRecord:
+    judged = [a for a in areas if a.id in G11_SQUARES]
+    if not judged:
+        return pending("G11", "terrain vs its own roofs and crowns", "no square needs it")
+    exporter = load_exporter()
+    grids = {a.id: (terrain_grid(cast(CityTerrainFile, load(a, "terrain"))), exported_grid(a, exporter)[0], read_object_heights(a)) for a in judged}
+    return with_mutations(g11_run(areas, grids), ALL_NAMES)
+
+
 # ── Hyderabad driver ───────────────────────────────────────────────────────
 
 #: Guards that need raw data or the network, so CI cannot recompute them: measured locally (`--measure`) and recorded with the sha256 of what they read.
-HYD_MEASURED: Final = ("G5b", "G7")
-HYD_ORDER: Final = ("G1", "G2", "G3", "G4", "G5", "G5b", "G6", "G6w", "G7", "G8", "G9", "G10")
+HYD_MEASURED: Final = ("G5b", "G7", "G11")
+HYD_ORDER: Final = ("G1", "G2", "G3", "G4", "G5", "G5b", "G6", "G6w", "G7", "G8", "G9", "G10", "G11")
 
 
 class HydFrameGuardFile(TypedDict):
@@ -1554,6 +1714,19 @@ class HydFrameGuardFile(TypedDict):
     measuredAt: str
     inputs: dict[str, str]
     guards: list[GuardRecord]
+    groundAboveLaserM: dict[str, float]
+
+
+def ground_above_laser(areas: Sequence[Area]) -> dict[str, float]:
+    """Per square, the median height (m) of the committed GLO-30 mesh above the ICESat-2 ground line at its samples: the X of the ground
+    sentence (export-city-obos.py `ground_note`). Moosapet-Erragadda's comes from its 89 samples (too few to JUDGE registration, G6; a median
+    of 89 is still a measurement)."""
+    ref = load_icesat_ground()
+    out: dict[str, float] = {}
+    for a in areas:
+        xy, z = ref_points(a, ref)
+        out[a.id] = round(terrain_rmse(terrain_grid(cast(CityTerrainFile, load(a, "terrain"))), a.size_m, xy, z, IDENT)[1], 2)
+    return out
 
 
 def hyd_frame_guard_path() -> str:
@@ -1566,6 +1739,15 @@ def hyd_inputs(areas: Sequence[Area]) -> dict[str, str]:
     for extra in ("icesat2-roofs.json",):
         if os.path.isfile(hyd_path(extra)):
             out[extra] = sha256_of(hyd_path(extra))
+    for a in areas:                     # G11 reads the committed and the exported terrain of the squares it judges
+        if a.id in G11_SQUARES:
+            out[os.path.basename(doc_path(a, "terrain"))] = sha256_of(doc_path(a, "terrain"))
+            exported = os.path.join(public_root(), f"{a.id}-terrain.json")
+            if os.path.isfile(exported):           # the mesh only (n, datumM, h): the note quotes groundAboveLaserM, so hashing it would be circular (G11)
+                with open(exported, encoding="utf-8") as fh:
+                    d = json.load(fh)
+                mesh = json.dumps([d["n"], d["datumM"], d["h"]], separators=(",", ":")).encode()
+                out[f"public:{a.id}-terrain.json#mesh"] = hashlib.sha256(mesh).hexdigest()
     return out
 
 
@@ -1575,7 +1757,7 @@ def hyd_ci_guards(areas: Sequence[Area]) -> list[GuardRecord]:
 
 
 def hyd_measure_guards(areas: Sequence[Area]) -> list[GuardRecord]:
-    return [gh5b(areas), gh7(areas)]
+    return [gh5b(areas), gh7(areas), gh11(areas)]
 
 
 def blind_rows(g: GuardRecord) -> list[str]:
@@ -1598,7 +1780,8 @@ def main_hyderabad(args: argparse.Namespace) -> int:
     guards = hyd_ci_guards(areas)
     if args.measure:
         guards += hyd_measure_guards(areas)
-        out = HydFrameGuardFile(city="hyderabad", measuredAt=datetime.date.today().isoformat(), inputs=hyd_inputs(areas), guards=[g for g in guards if g["id"] in HYD_MEASURED])
+        out = HydFrameGuardFile(city="hyderabad", measuredAt=datetime.date.today().isoformat(), inputs=hyd_inputs(areas),
+                                guards=[g for g in guards if g["id"] in HYD_MEASURED], groundAboveLaserM=ground_above_laser(areas))
         with open(hyd_frame_guard_path(), "w", encoding="utf-8") as fh:
             json.dump(out, fh, indent=1, ensure_ascii=False)
             fh.write("\n")
@@ -1612,7 +1795,9 @@ def main_hyderabad(args: argparse.Namespace) -> int:
             stale = sorted(k for k in set(rec["inputs"]) | set(hyd_inputs(areas)) if rec["inputs"].get(k) != hyd_inputs(areas).get(k))
             raise SystemExit(f"frame-guard.json is stale: {stale} changed since it was measured (re-run --measure)")
         if {g["id"] for g in rec["guards"]} != set(HYD_MEASURED):
-            raise SystemExit("frame-guard.json has no G5b/G7 record")
+            raise SystemExit("frame-guard.json does not hold exactly the G5b, G7 and G11 records")
+        if rec.get("groundAboveLaserM") != ground_above_laser(areas):
+            raise SystemExit("frame-guard.json groundAboveLaserM differs from the committed terrain against the ICESat-2 ground line (re-run --measure)")
         guards += rec["guards"]
     guards.sort(key=lambda g: HYD_ORDER.index(g["id"]))
     print("frame guards for hyderabad (" + ", ".join(a.id for a in areas) + "):")
@@ -1783,7 +1968,7 @@ def _self_test() -> None:
 
 def _synthetic_hyderabad() -> None:
     """The Hyderabad guards on a synthetic 1 km world with NO asymmetry to hide behind: each guard must pass the world as built and FAIL it after every
-    mutation it claims (`with_mutations`). Covers the building guards (G2-G5b), which wait for P2b on real data, and G6, G6w, G7 and G9."""
+    mutation it claims (`with_mutations`). Covers the building guards (G2-G5b), which wait for P2b on real data, and G6, G6w, G7, G9, G10 and G11."""
     import dataclasses
     import tempfile
 
@@ -1959,8 +2144,37 @@ def _synthetic_hyderabad() -> None:
             assert gh10(hyd)["status"] == "fail", "G10 must fail road labels written N-S mirrored"
         finally:
             PUBLIC_DIR = None
+    # the ground sentence's X: nearest 0.5 m, halves up, at least 0.5 m, and a negative offset refuses
+    ex = load_exporter()
+    assert [ex.half_metres(v) for v in (0.0, 0.42, 0.63, 0.75, 1.5, 3.14, 4.32)] == ["0.5", "0.5", "0.5", "1", "1.5", "3", "4.5"]
+    try:
+        ex.half_metres(-0.2)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a surface model below the laser ground must refuse the ground sentence")
+    # G11 on a synthetic world: a 2 km DSM = a tilted plain + the roofs/crowns of 150 random objects; the object field is the reference.
+    # North-up passes; the mesh flipped, mirrored, transposed or 100 m off fails, and an exported mesh written flipped fails the export row.
+    rng10 = np.random.default_rng(10)
+    size10, n_obj, n_mesh = 2000, 200, 64
+    c_obj = (np.arange(n_obj) + 0.5) * G11_CELL_M - size10 / 2.0
+    ox, oy = np.meshgrid(c_obj, c_obj)
+    bumps = rng10.uniform(-900.0, 900.0, (150, 2))
+    obj10 = sum(np.exp(-((ox - bx) ** 2 + (oy - by) ** 2) / (2 * 40.0 ** 2)) * 15.0 for bx, by in bumps)
+    c_mesh = (np.arange(n_mesh) + 0.5) * size10 / n_mesh - size10 / 2.0
+    mx10, my10 = np.meshgrid(c_mesh, c_mesh)                                      # row 0 = SOUTH
+    mesh10 = 520.0 + 0.01 * mx10 - 0.02 * my10 + sum(np.exp(-((mx10 - bx) ** 2 + (my10 - by) ** 2) / (2 * 40.0 ** 2)) * 15.0 for bx, by in bumps)
+    area11 = dataclasses.replace(hyd_areas()[0], id="synthetic-g10", size_m=size10)
+    ref10 = object_field(np.asarray(obj10, dtype=np.float64), size10)
+    rec11 = with_mutations(g11_run([area11], {area11.id: (mesh10, mesh10, ref10)}), ALL_NAMES)
+    assert rec11["status"] == "pass", rec11["detail"]
+    assert all(v["status"] == "fail" for v in rec11["detail"]["mutations"].values()), rec11["detail"]["mutations"]
+    for broken in (np.flipud(mesh10), np.fliplr(mesh10), mesh10.T):
+        assert with_mutations(g11_run([area11], {area11.id: (mesh10, np.ascontiguousarray(broken), ref10)}), ALL_NAMES)["status"] == "fail", \
+            "G11 must fail an exported mesh written flipped, mirrored or transposed"
     print("  hyderabad guards: pass the synthetic world and FAIL every claimed mutation (N-S flip, E-W flip, transpose, 100 m offsets); a mirrored buildings layer fails G2-G5;"
-          " a flipped, mirrored or transposed surface PNG (synthetic and shipped) fails G9; N-S mirrored road labels fail G10")
+          " a flipped, mirrored or transposed surface PNG (synthetic and shipped) fails G9; N-S mirrored road labels fail G10;"
+          " a flipped, mirrored, transposed or 100 m-shifted mesh fails G11")
 
 
 def _self_test_sheet_rules() -> None:

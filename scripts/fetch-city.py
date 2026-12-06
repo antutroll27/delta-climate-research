@@ -66,6 +66,11 @@ def fetch_buildings_hyderabad(area: Area) -> None:
     rule = obh.load_rule(os.path.join(_city.data_dir(area.city), "height-rule.json"))
     anchors = obh.read_anchors(os.path.join(raw, "heights", "landmark-heights-all-nocomment.csv"), os.path.join(raw, "heights", "towers-audited.csv"))
     anchors = obh.apply_overrides(anchors, obh.read_overrides(os.path.join(_city.data_dir(area.city), "anchor-overrides.json")))
+    if obh.is_wave2(area):
+        skipped: dict[str, list[str]] = {}
+        wave2 = obh.read_wave2_anchors([os.path.join(raw, "heights", n) for n in obh.WAVE2_CSVS], skipped=skipped)
+        anchors = obh.anchors_for(area, anchors, wave2)
+        print(f"  wave-2 anchors {len(wave2)} footprint ids; rows skipped by reason {dict((k, len(v)) for k, v in sorted(skipped.items()))}")
     doc, rep = obh.build_area(area, raw, TODAY, rule, anchors)
     problems = validate_buildings_file(area, doc)
     assert not problems, problems

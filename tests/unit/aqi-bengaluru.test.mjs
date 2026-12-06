@@ -160,7 +160,8 @@ test('Whitefield with nothing reporting within 20 km is station_not_reporting, n
 
 test('Kolkata has no ladder: each area is its one station, exactly as before', () => {
   assert.deepEqual(Object.keys(FALLBACKS).sort(), ['in/bengaluru/indiranagar', 'in/bengaluru/mg-road', 'in/bengaluru/whitefield',
-    'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur', 'in/hyderabad/jubilee-hills']);
+    'in/hyderabad/ameerpet-punjagutta', 'in/hyderabad/financial-district', 'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur',
+    'in/hyderabad/hussain-sagar', 'in/hyderabad/jubilee-hills', 'in/hyderabad/kokapet-neopolis', 'in/hyderabad/moosapet-erragadda']);
   assert.deepEqual(candidatesFor('in/kolkata/ballygunge'), [stationFor('in/kolkata/ballygunge')]);
   assert.deepEqual(candidatesFor('in/kolkata/barrackpore'), [stationFor('in/kolkata/barrackpore')]);
   assert.deepEqual(candidatesFor('in/kolkata/baruipur'), []);
@@ -333,6 +334,7 @@ test('a stale relay (or the feed off) is the honest unavailable state for Bengal
 
 test('every Bengaluru station is registered, and Kolkata\'s areas are unchanged', () => {
   assert.deepEqual(Object.keys(AREAS).sort(), ['in/bengaluru/indiranagar', 'in/bengaluru/mg-road', 'in/bengaluru/whitefield',
-    'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur', 'in/hyderabad/jubilee-hills',
+    'in/hyderabad/ameerpet-punjagutta', 'in/hyderabad/financial-district', 'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur',
+    'in/hyderabad/hussain-sagar', 'in/hyderabad/jubilee-hills', 'in/hyderabad/kokapet-neopolis', 'in/hyderabad/moosapet-erragadda',
     'in/kolkata/ballygunge', 'in/kolkata/barrackpore', 'in/kolkata/baruipur']);
 });

@@ -1,0 +1,103 @@
+// tests/unit/hyderabad-sensitivity.test.mjs
+// The founder-approved sensitivity rules for Hyderabad's wave 2 (6 Dec 2026; research next-areas/wave2/WAVE2-PLAN.md section 8), pinned on
+// EVERYTHING the five areas ship: the committed layers, the browser exports, the ward-table rows, the Air-card placements and the copy.
+//   Hussain Sagar: labels only for the lake, Tank Bund and Necklace Road; no water-quality or immersion layer; no Secretariat, anywhere.
+//   Kokapet-Neopolis and the Financial District: construction land is bare ground, and a planned (unbuilt) height is never shown.
+//   Moosapet, Kokapet and the Financial District: no auction or land-value content.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { wardsOfCity } from '../../src/data/cities.ts';
+import * as copy from '../../src/data/hyderabad-copy.ts';
+import { candidatesFor } from '../../src/lib/aqi/stations.ts';
+
+const DATA = 'data/cities/hyderabad', PUB = 'public/heat-map/data';
+const WAVE2 = ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'];
+
+/** Every file an area ships: its committed layers and its browser exports (the surface PNG is pixels, not words, and is left out). */
+function shipped(id) {
+  const mine = (dir) => readdirSync(dir).filter((f) => (f === `${id}.json` || f.startsWith(`${id}-`)) && /\.(geo)?json$/.test(f)).map((f) => `${dir}/${f}`);
+  const files = [...mine(DATA), ...mine(PUB)];
+  assert.ok(files.length >= 9, `${id}: expected its committed layers and exports, found ${files.length}`);
+  return files;
+}
+/** All the words an area puts in front of a reader or a reuser: shipped files, its ward row, its Air-card ladder, and the copy module. */
+function words(id) {
+  const w = wardsOfCity('hyderabad').find((x) => x.id === id);
+  const air = candidatesFor(`in/hyderabad/${id}`).map((s) => `${s.name} ${s.placement ?? ''}`);
+  const text = Object.values(copy).filter((v) => typeof v === 'string' || typeof v === 'object').map((v) => JSON.stringify(v));
+  return [...shipped(id).map((f) => readFileSync(f, 'utf8')), JSON.stringify(w), ...air, ...text].join('\n');
+}
+
+test('no Secretariat mention anywhere: not in any wave-2 artefact, the ward table, the Air card, the copy, or the app source', () => {
+  for (const id of WAVE2) assert.ok(!/secretariat/i.test(words(id)), `${id}: mentions the Secretariat`);
+  const src = ['src/data/cities.ts', 'src/data/hyderabad-copy.ts', 'src/lib/aqi/stations.ts', 'src/data/metar-stations.ts'];
+  for (const f of src) assert.ok(!/secretariat/i.test(readFileSync(f, 'utf8')), f);
+});
+
+test('Hussain Sagar: no water-quality, pollution or immersion layer, annotation or field; the water layer is geometry and a class only', () => {
+  const t = words('hussain-sagar');
+  assert.ok(!/immersion|idol|water[- ]quality|sewage|effluent|eutroph|algal|\bFTL\b|full tank level|buffer zone/i.test(t),
+    'a water-quality, immersion or FTL word in a Hussain Sagar artefact');
+  const water = JSON.parse(readFileSync(`${PUB}/hussain-sagar-water.json`, 'utf8'));
+  for (const p of [...water.polys, ...water.lines]) assert.deepEqual(Object.keys(p).sort(), ['k', 'p'], 'a water feature carries a class and a ring, nothing else');
+  assert.ok(!existsSync(`${PUB}/hussain-sagar-water-quality.json`) && !readdirSync(PUB).some((f) => f.startsWith('hussain-sagar') && /quality|immersion/i.test(f)));
+});
+
+test('Hussain Sagar: no labels but the lake, Tank Bund and Necklace Road; no feature in any layer carries a name', () => {
+  /* the area's own title (the buildings file's `name`) is the card heading, not a map label */
+  const ALLOWED = new Set(['Hussain Sagar', 'Tank Bund', 'Necklace Road', 'Hussain Sagar–Necklace Road', 'Tank Bund Road', 'Lower Tank Bund Road',
+    'Upper Tank Bund Road']);
+  for (const f of shipped('hussain-sagar')) {
+    const named = [];
+    const walk = (v, key) => {
+      if (Array.isArray(v)) { v.forEach((x) => walk(x, key)); return; }
+      if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) walk(x, k); return; }
+      if (typeof v === 'string' && /^(label|labels|title|poi|names?)$/i.test(key ?? '') && v !== 'hussain-sagar') named.push(v);
+    };
+    walk(JSON.parse(readFileSync(f, 'utf8')));
+    for (const n of named) assert.ok(ALLOWED.has(n), `${f}: labels "${n}", which is not the lake, Tank Bund or Necklace Road`);
+  }
+  for (const f of ['hussain-sagar-roads.json', 'hussain-sagar-trees.json']) {
+    const d = JSON.parse(readFileSync(`${PUB}/${f}`, 'utf8'));
+    const rows = d.ways ?? d.trees;
+    assert.ok(rows.every((r) => Array.isArray(r) || !Object.keys(r).some((k) => /name|label|title/i.test(k))), `${f}: a feature carries a name`);
+  }
+  /* no building card carries a name there (_src_obheights.CARD_NAMES_OFF): no bNames on the export, no names in the cards file */
+  assert.ok(!('bNames' in JSON.parse(readFileSync(`${PUB}/hussain-sagar.json`, 'utf8'))), 'a Hussain Sagar building card is named');
+  assert.deepEqual(JSON.parse(readFileSync(`${DATA}/hussain-sagar-cards.json`, 'utf8')).names, {}, 'the cards file names a Hussain Sagar building');
+  /* the road labels (fetch-road-labels.py HYD_LABEL_ALLOW) name Tank Bund and Necklace Road only */
+  const labels = JSON.parse(readFileSync(`${PUB}/hussain-sagar-road-labels.geojson`, 'utf8'));
+  assert.ok(labels.features.length > 0, 'Tank Bund and Necklace Road are labelled');
+  for (const f of labels.features) assert.match(f.properties.name, /^((Lower |Upper )?Tank Bund Road|Necklace Road)$/, f.properties.name);
+  /* no statue or POI: the Buddha statue footprint is dropped from the buildings layer (not a building, and not a label) */
+  assert.ok(!/buddha|statue|gibraltar/i.test(words('hussain-sagar')), 'a statue or POI name in a Hussain Sagar artefact');
+});
+
+/* Founder rule A1/B1: construction land is drawn as bare ground, and an unbuilt tower is never extruded to its planned height. The planned
+   figures below are the wave-2 tables' under-construction / proposed rows (all `do_not_use`): none may appear as a shipped height. */
+const PLANNED_M = [235, 171, 148.5, 173.2, 178.2, 184.8, 151.8, 161.7, 181.5, 165, 132, 194.7, 204, 201.3, 146.8];
+test('Kokapet and the Financial District: construction land is bare ground; no planned height is shown, and no building is taller than a built one', () => {
+  for (const id of ['kokapet-neopolis', 'financial-district']) {
+    const ctx = JSON.parse(readFileSync(`${DATA}/${id}-context.json`, 'utf8'));
+    assert.ok(!ctx.green.some((g) => /construction|brownfield|greenfield|plot/i.test(g.cls)), `${id}: construction land is drawn green`);
+    const b = JSON.parse(readFileSync(`${DATA}/${id}-buildings.json`, 'utf8'));
+    const hs = b.b.map((r) => r.h);
+    for (const p of PLANNED_M) assert.ok(!hs.includes(p), `${id}: ships the planned height ${p} m`);
+    /* the tallest shipped building is a measured or built one: Vamsiram SD Tech Park, 32 floors x 4.0 m (a completed office), in the FD */
+    assert.ok(Math.max(...hs) <= 128, `${id}: max ${Math.max(...hs)} m is above any built tower in the square`);
+    /* the founder's Amendment 5 methods line is the one permitted mention: it says part-built 2023 structures show the height they had reached */
+    const pub = readFileSync(`${PUB}/${id}.json`, 'utf8').replace(copy.HEIGHTS_AS_MEASURED, '');
+    assert.ok(!/under construction|proposed|planned height|launching/i.test(pub), `${id}: the export speaks of unbuilt towers`);
+  }
+});
+
+test('Moosapet, Kokapet and the Financial District: no auction or land-value content', () => {
+  const BANNED = /auction|land[- ]value|land price|price per|per (sq\.? ?(ft|yd|m)|square (foot|feet|yard|metre)|acre)|crore|lakh|₹|\bINR\b|rate card|guideline value|real estate/i;
+  for (const id of ['moosapet-erragadda', 'kokapet-neopolis', 'financial-district']) {
+    const t = words(id);
+    const m = t.match(BANNED);
+    assert.equal(m, null, `${id}: auction or land-value content ("${m?.[0]}")`);
+  }
+});

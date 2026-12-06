@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 from typing import Any, Final, NamedTuple, cast
@@ -73,6 +74,28 @@ GLO30_NOTE: Final = ("Copernicus DEM GLO-30, a digital SURFACE model (rooftops a
 #: GLO-30 note. Plain, with no per-area figures: tests/unit/hyderabad-artefacts.test.mjs pins the note's tail to TERRAIN_NOTE.
 GLO30_GROUND_NOTE: Final = ("Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits "
                             "about 1–3 m above laser-measured ground.")
+#: Wave 2 (founder: "X per area from frame-guard.json"): the same sentence with the square's own figure in place of "1–3 m". X is the median
+#: height of the GLO-30 mesh above the ICESat-2 ground line at that square's samples (check-city-frame.py --measure, `groundAboveLaserM`),
+#: to the nearest 0.5 m and at least 0.5 m. The three wave-1 squares keep the D8 sentence as it shipped.
+GLO30_GROUND_RANGE: Final = "about 1–3 m"
+FRAME_GUARD: Final = os.path.join(_city.data_dir("hyderabad"), "frame-guard.json")
+
+
+def half_metres(x: float) -> str:
+    """Nearest 0.5 m, halves up (never banker's rounding), at least 0.5: 0.42 -> "0.5", 1.5 -> "1.5", 3.14 -> "3", 4.32 -> "4.5"."""
+    if not x >= 0.0:
+        raise ValueError(f"the surface model sits {x} m BELOW the laser ground: the ground sentence would be false")
+    return f"{max(0.5, math.floor(x * 2.0 + 0.5) / 2.0):g}"
+
+
+def ground_note(area: Area, frame_guard: str = FRAME_GUARD) -> str:
+    if area.id not in _city.HYDERABAD_WAVE2:
+        return GLO30_GROUND_NOTE
+    with open(frame_guard, encoding="utf-8") as fh:
+        x = float(json.load(fh)["groundAboveLaserM"][area.id])
+    return GLO30_GROUND_NOTE.replace(GLO30_GROUND_RANGE, f"about {half_metres(x)} m")
+
+
 #: Copernicus WorldDEM-30 licence, Art. 6(c), verbatim: required in any notice covering a distribution, modified or not.
 GLO30_LIABILITY: Final = ("The organisations in charge of the Copernicus programme by law or by delegation do not incur any "
                           "liability for any use of the Copernicus WorldDEM-30.")
@@ -298,7 +321,7 @@ def terrain_text(area: Area, src: CityTerrainFile) -> dict[str, str]:
     if area.city == "hyderabad":
         if src.get("attribution") != _src_glo30.ATTRIBUTION:
             raise ValueError(f"{area.id}: the terrain file does not carry the GLO-30 modified-data credit")
-        return {"note": f"{GLO30_NOTE}. {GLO30_GROUND_NOTE}", "credit": _src_glo30.ATTRIBUTION, "liability": GLO30_LIABILITY,
+        return {"note": f"{GLO30_NOTE}. {ground_note(area)}", "credit": _src_glo30.ATTRIBUTION, "liability": GLO30_LIABILITY,
                 "licence": GLO30_TERMS, "licenceUri": GLO30_LICENCE_URI}
     raise ValueError(f"{area.id}: no terrain note for city {area.city!r}")
 

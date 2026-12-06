@@ -1,6 +1,6 @@
 {
  "city": "hyderabad",
- "measuredAt": "2026-12-06",
+ "measuredAt": "2026-12-07",
  "inputs": {
   "jubilee-hills-buildings.json": "20042a1e7b1d4a6d6afd85674bd19c4dbf419603fc3673521cead212f3dc3235",
   "jubilee-hills-canopy.json": "25c3547cd2ced7fa23419cd66cbd10e0571a56cc68620c7613924582334a6e7b",
@@ -8,7 +8,19 @@
   "hitec-madhapur-canopy.json": "3c01767e37fe7e9efbe224a90673dca981210682550e0a76b503bf4533681ae1",
   "gachibowli-iiit-buildings.json": "ab141c429b053cc5e07a219e4273d1fc962af8afbf6fa5a697c86cb403ca9225",
   "gachibowli-iiit-canopy.json": "bbfe360ac0c27bb6f34d3019f8a11b89bad034cba37103d623d76aceb425bc82",
-  "icesat2-roofs.json": "e07e545a03fbc9b185df97ca43004d8d424073e2bedfad436dd0d7fb3d8c5103"
+  "moosapet-erragadda-buildings.json": "a78a8a3e84d913a9c3a2df49b0aad71d8ad712403716060be55fd54d778e4450",
+  "moosapet-erragadda-canopy.json": "1fb906ad7ffb78a54af252f5e412436b54409b522586416df9369e0c71640cf9",
+  "ameerpet-punjagutta-buildings.json": "9e1876087ba9fa9b458aa16981ef327257c83e945fbd244baee2ce5d2fa7d9ae",
+  "ameerpet-punjagutta-canopy.json": "4692a4652d29b618027c96bc00233d58ece4dc54427b5f425cb145ae421381b3",
+  "hussain-sagar-buildings.json": "9d4a171d7c2e89ea27783a14788834eed0c0d99f48f628dcb990638ee5f4fc4a",
+  "hussain-sagar-canopy.json": "047afa40126e01020d3277d0cfdde76e20d0f3cfff383933aff4336cf7b63382",
+  "kokapet-neopolis-buildings.json": "63b712dd5360e37861f8ac46acbb7b30701d82d6e06446cc157497279da099ba",
+  "kokapet-neopolis-canopy.json": "93827b37e29d5319914620bf7f8903496dc53c9e4266b3fc3f46334717d004ac",
+  "financial-district-buildings.json": "e822700e6a0db96c47879f838e4c45760ea15543387e6796ed890dcb57d3010f",
+  "financial-district-canopy.json": "7417a3ca8e6a974b7ddacf97629ef6a91f3237c6c53934483554567fb182ed8d",
+  "icesat2-roofs.json": "8b4d0c41ef38b2e7a4527e36823f5750c9070f69c8bdcef0ba993c025cd300a6",
+  "moosapet-erragadda-terrain.json": "67b767f5101c51914b464473f8a132a48c7c9dbe80361764e80984411987ceb0",
+  "public:moosapet-erragadda-terrain.json#mesh": "e4d39557f7258f1d9ea851855b91f655bfab9516286293f252569c716dd2ea0c"
  },
  "guards": [
   {
@@ -18,7 +30,7 @@
    "statistic": "mean presence inside the footprints minus outside",
    "rule": "north-up >= 0.3; flips <= 1/2. Registration only, never accuracy",
    "status": "pass",
-   "north": 0.41616344451904297,
+   "north": 0.34651345014572144,
    "mirrored": -0.00042228400707244873,
    "detail": {
     "perSquare": {
@@ -46,6 +58,51 @@
        "ns-flip": 0.0021,
        "ew-flip": -0.0295,
        "transpose": -0.0065
+      },
+      "passes": true
+     },
+     "moosapet-erragadda": {
+      "value": 0.3465,
+      "controls": {
+       "ns-flip": 0.0033,
+       "ew-flip": 0.0424,
+       "transpose": 0.0213
+      },
+      "passes": true
+     },
+     "ameerpet-punjagutta": {
+      "value": 0.3995,
+      "controls": {
+       "ns-flip": 0.0089,
+       "ew-flip": 0.0141,
+       "transpose": 0.0294
+      },
+      "passes": true
+     },
+     "hussain-sagar": {
+      "value": 0.4523,
+      "controls": {
+       "ns-flip": 0.0487,
+       "ew-flip": 0.0951,
+       "transpose": 0.0768
+      },
+      "passes": true
+     },
+     "kokapet-neopolis": {
+      "value": 0.4261,
+      "controls": {
+       "ns-flip": 0.0343,
+       "ew-flip": 0.029,
+       "transpose": 0.041
+      },
+      "passes": true
+     },
+     "financial-district": {
+      "value": 0.4724,
+      "controls": {
+       "ns-flip": 0.005,
+       "ew-flip": 0.0389,
+       "transpose": 0.0455
       },
       "passes": true
      }
@@ -87,7 +144,7 @@
    "rule": "north-up >= 4 m; the N-S flip, E-W flip and transpose <= 1/1.5 of it; every 100 m shift <= 1/1.1",
    "status": "pass",
    "north": 6.589719728486972,
-   "mirrored": 1.1545269704580792,
+   "mirrored": 0.7092297015961138,
    "detail": {
     "perSquare": {
      "jubilee-hills": {
@@ -131,36 +188,206 @@
        "offset-100m-S": 3.37
       },
       "passes": true
+     },
+     "moosapet-erragadda": {
+      "trees": 11127,
+      "meanChmAtTreesM": 8.47,
+      "controlsM": {
+       "ns-flip": 2.46,
+       "ew-flip": 2.18,
+       "transpose": 1.64,
+       "offset-100m-E": 3.8,
+       "offset-100m-N": 3.45,
+       "offset-100m-W": 3.25,
+       "offset-100m-S": 3.61
+      },
+      "passes": true
+     },
+     "ameerpet-punjagutta": {
+      "trees": 25601,
+      "meanChmAtTreesM": 9.73,
+      "controlsM": {
+       "ns-flip": 3.91,
+       "ew-flip": 4.16,
+       "transpose": 4.22,
+       "offset-100m-E": 4.97,
+       "offset-100m-N": 5.06,
+       "offset-100m-W": 5.08,
+       "offset-100m-S": 4.97
+      },
+      "passes": true
+     },
+     "hussain-sagar": {
+      "trees": 13041,
+      "meanChmAtTreesM": 9.94,
+      "controlsM": {
+       "ns-flip": 2.06,
+       "ew-flip": 2.98,
+       "transpose": 2.92,
+       "offset-100m-E": 4.18,
+       "offset-100m-N": 4.2,
+       "offset-100m-W": 4.25,
+       "offset-100m-S": 4.44
+      },
+      "passes": true
+     },
+     "kokapet-neopolis": {
+      "trees": 3056,
+      "meanChmAtTreesM": 6.71,
+      "controlsM": {
+       "ns-flip": 0.83,
+       "ew-flip": 0.63,
+       "transpose": 0.61,
+       "offset-100m-E": 0.98,
+       "offset-100m-N": 1.01,
+       "offset-100m-W": 1.08,
+       "offset-100m-S": 1.04
+      },
+      "passes": true
+     },
+     "financial-district": {
+      "trees": 4323,
+      "meanChmAtTreesM": 6.67,
+      "controlsM": {
+       "ns-flip": 0.71,
+       "ew-flip": 1.1,
+       "transpose": 0.84,
+       "offset-100m-E": 1.46,
+       "offset-100m-N": 1.54,
+       "offset-100m-W": 1.56,
+       "offset-100m-S": 1.2
+      },
+      "passes": true
      }
     },
     "mutations": {
      "ns-flip": {
       "claimed": true,
       "status": "fail",
-      "value": 1.1545269704580792
+      "value": 0.7092297015961138
      },
      "ew-flip": {
       "claimed": true,
       "status": "fail",
-      "value": 2.072120559741658
+      "value": 0.6279450261780105
      },
      "transpose": {
       "claimed": true,
       "status": "fail",
-      "value": 1.322210261930391
+      "value": 0.6086387434554974
      },
      "offset-100m-E": {
       "claimed": true,
       "status": "fail",
-      "value": 2.26659490491568
+      "value": 0.9761125654450262
      },
      "offset-100m-N": {
       "claimed": true,
       "status": "fail",
-      "value": 2.416457361559622
+      "value": 1.013089005235602
+     }
+    }
+   }
+  },
+  {
+   "id": "G11",
+   "name": "terrain vs its own roofs and crowns",
+   "evidence": "Open Buildings 2.5D heights (band 2) and the Meta/WRI canopy height model, each through its own geotransform",
+   "statistic": "Pearson r of the mesh's 150 m high-pass against max(building, canopy) height (committed and exported mesh)",
+   "rule": "north-up >= 0.15; the N-S flip, E-W flip and transpose <= 1/2 of it; every 100 m shift <= 1/1.1",
+   "status": "pass",
+   "north": 0.20232568289670452,
+   "mirrored": 0.11298053693430571,
+   "detail": {
+    "perSquare": {
+     "jubilee-hills": {
+      "status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"
+     },
+     "hitec-madhapur": {
+      "status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"
+     },
+     "gachibowli-iiit": {
+      "status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"
+     },
+     "ameerpet-punjagutta": {
+      "status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"
+     },
+     "hussain-sagar": {
+      "status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"
+     },
+     "kokapet-neopolis": {
+      "status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"
+     },
+     "financial-district": {
+      "status": "not judged: G6 and G8 (the ICESat-2 ground line) carry this square's terrain"
+     },
+     "moosapet-erragadda": {
+      "mesh": {
+       "r": 0.202,
+       "controls": {
+        "ns-flip": 0.054,
+        "ew-flip": 0.017,
+        "transpose": -0.001,
+        "offset-100m-E": 0.089,
+        "offset-100m-N": 0.005,
+        "offset-100m-W": 0.113,
+        "offset-100m-S": 0.022
+       },
+       "passes": true
+      },
+      "export": {
+       "r": 0.202,
+       "controls": {
+        "ns-flip": 0.054,
+        "ew-flip": 0.017,
+        "transpose": -0.001,
+        "offset-100m-E": 0.089,
+        "offset-100m-N": 0.005,
+        "offset-100m-W": 0.113,
+        "offset-100m-S": 0.022
+       },
+       "passes": true
+      }
+     }
+    },
+    "mutations": {
+     "ns-flip": {
+      "claimed": true,
+      "status": "fail",
+      "value": 0.05352849455100967
+     },
+     "ew-flip": {
+      "claimed": true,
+      "status": "fail",
+      "value": 0.017123584854642417
+     },
+     "transpose": {
+      "claimed": true,
+      "status": "fail",
+      "value": -0.0005559702681688551
+     },
+     "offset-100m-E": {
+      "claimed": true,
+      "status": "fail",
+      "value": 0.08946031287848145
+     },
+     "offset-100m-N": {
+      "claimed": true,
+      "status": "fail",
+      "value": 0.004859258355778619
      }
     }
    }
   }
- ]
+ ],
+ "groundAboveLaserM": {
+  "jubilee-hills": 3.04,
+  "hitec-madhapur": 0.77,
+  "gachibowli-iiit": 1.95,
+  "moosapet-erragadda": 1.5,
+  "ameerpet-punjagutta": 4.32,
+  "hussain-sagar": 3.14,
+  "kokapet-neopolis": 0.42,
+  "financial-district": 0.63
+ }
 }

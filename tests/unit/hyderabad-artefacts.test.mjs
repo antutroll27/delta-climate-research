@@ -5,7 +5,7 @@ import test from 'node:test';
 import { LICENCE_BLOCK } from '../../src/scripts/standards/odbl.ts';
 import { asTerrainField, terrainDrawAt, terrainLabel } from '../../src/scripts/climate-engine/terrain.ts';
 import { asTreesFile } from '../../src/scripts/climate-engine/vegetation-layer.ts';
-import { TERRAIN_NOTE } from '../../src/data/hyderabad-copy.ts';
+import { GROUND_ABOVE_LASER_M, TERRAIN_NOTE, terrainNote } from '../../src/data/hyderabad-copy.ts';
 
 /* HYDERABAD, PHASE P2c-2. The exported artefacts (scripts/export-city-obos.py --city hyderabad) read by the browser's own
    narrowing functions, as amsterdam-artefacts.test.mjs does for the Canal Ring. Orientation is asserted at OFF-CENTRE,
@@ -13,7 +13,10 @@ import { TERRAIN_NOTE } from '../../src/data/hyderabad-copy.ts';
 
 const ROOT = new URL('../../', import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
-const AREAS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
+const WAVE1 = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
+/** Wave 2 (next-areas/wave2/WAVE2-PLAN.md): registered, shipsData false and drawable false, like wave 1. */
+const WAVE2 = ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'];
+const AREAS = [...WAVE1, ...WAVE2];
 const pub = (id, s = '') => json(`public/heat-map/data/${id}${s}.json`);
 const data = (id, layer) => json(`data/cities/hyderabad/${id}-${layer}.json`);
 
@@ -60,7 +63,8 @@ test('terrain: the GLO-30 modified-data credit and the liability sentence travel
     assert.match(t.licence, /must not suggest .* endorses/);
     assert.match(t.licenceUri, /License-COPDEM-30\.pdf$/);
     assert.match(t.note, /SURFACE model/);
-    assert.ok(t.note.endsWith(` ${TERRAIN_NOTE}`), `${id}: the note ends with the methods card's ground sentence (D8)`);
+    assert.ok(t.note.endsWith(` ${terrainNote(id)}`), `${id}: the note ends with the methods card's ground sentence (D8; wave 2 with its own figure)`);
+    if (WAVE1.includes(id)) assert.equal(terrainNote(id), TERRAIN_NOTE, `${id}: wave 1 keeps D8 as shipped`);
     assert.equal(t.confidence, 'indicative');
     assert.doesNotMatch(JSON.stringify({ ...t, h: [] }), /AHN|Waterschapshuis|CC0/);
   }
@@ -125,7 +129,9 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
     }
     assert.equal(parse(d, d.b.length).refs.size, Object.keys(want).length, `${id}: the browser reads every citation`);
   }
-  assert.equal(cited, 6, 'the six floor-count rows of HITEC-Madhapur; a change here is a data change to look at');
+  /* wave 1: the six floor-count rows of HITEC-Madhapur; wave 2: Moosapet 13 (Rainbow Vistas), Ameerpet 3, Kokapet 7 (Tarkshya, Regalia),
+     Financial District 7 (round 3: Meenakshi Technova 12.5 and Microsoft Building 4 6.5 floors leave, part floors). A change here is a data change to look at. */
+  assert.equal(cited, 6 + 30, 'cited rows: 6 in wave 1, 30 in wave 2');
 });
 
 /* QA M3: the card's Landmark and Floors rows. SPARSE, keyed by exported row index, written only when non-empty. bNames: normalised text
@@ -276,7 +282,7 @@ const S2_FVC_CROSS_CHECK = { 'jubilee-hills': 0.347, 'hitec-madhapur': 0.189, 'g
 
 test('surface: three measured rows on 280 x 280 grids, no sun floor, agreeing with the independent FVC reader', () => {
   const wards = json('public/heat-map/data/surface-meta.json').wards;
-  for (const id of AREAS) {
+  for (const id of WAVE1) {
     const m = wards[id];
     assert.ok(m, `${id}: no surface-meta.json row`);
     assert.equal(m.level, 'measured');
@@ -287,5 +293,56 @@ test('surface: three measured rows on 280 x 280 grids, no sun floor, agreeing wi
     assert.ok(Math.abs(m.fvc_mean - S2_FVC_REPRO[id]) <= 0.0002, `${id}: fvc_mean ${m.fvc_mean} against the same scenes read independently, ${S2_FVC_REPRO[id]}`);
     assert.ok(Math.abs(m.fvc_mean - S2_FVC_CROSS_CHECK[id]) <= 0.006, `${id}: fvc_mean ${m.fvc_mean} against the 44QKE-only study, ${S2_FVC_CROSS_CHECK[id]}`);
     assert.ok(existsSync(new URL(`public/heat-map/data/${id}-surface.png`, ROOT)));
+  }
+});
+
+/* Wave 2: the same exporter and reader (30 scenes each, Hussain Sagar 29). No independent reader has been run on these squares yet,
+   so the rows are pinned as measured (6 Dec 2026); `veg` in the registry is round(fvc_mean, 3). */
+const WAVE2_FVC = { 'moosapet-erragadda': 0.1757, 'ameerpet-punjagutta': 0.2643, 'hussain-sagar': 0.2035, 'kokapet-neopolis': 0.2230,
+  'financial-district': 0.2869 };
+
+test('surface: five wave-2 measured rows on 280 x 280 grids, no sun floor, as measured', () => {
+  const wards = json('public/heat-map/data/surface-meta.json').wards;
+  for (const id of WAVE2) {
+    const m = wards[id];
+    assert.ok(m, `${id}: no surface-meta.json row`);
+    assert.equal(m.level, 'measured');
+    assert.equal(m.grid, 280);
+    assert.equal(m.footprint_m, 2800);
+    assert.equal(m.sunElevationFloorDeg, undefined);
+    assert.equal(m.fvc_mean, WAVE2_FVC[id]);
+    assert.ok(m.albedo_mean > 0 && m.albedo_mean < 0.5 && m.veg_std > 0.05, `${id}: a flat or implausible surface`);
+    assert.ok(existsSync(new URL(`public/heat-map/data/${id}-surface.png`, ROOT)));
+  }
+});
+
+test('wave 2: the Buddha statue on Gibraltar Rock is not a building, and no unbuilt tower is extruded to a planned height', () => {
+  const hs = data('hussain-sagar', 'buildings');
+  assert.ok(!hs.b.some((r) => r.src_id.startsWith('e4ca15a1-153a-425a-a3b9-31276d99b48a')), 'the statue footprint must not be extruded');
+  const planned = { 'kokapet-neopolis': ['7d89e65d'], 'financial-district': ['15420350'] };    // SAS Crown 235 m, ICICI Towers 112 m (heights/REPORT.md)
+  for (const [id, ids] of Object.entries(planned)) {
+    for (const r of data(id, 'buildings').b.filter((x) => ids.some((p) => x.src_id.startsWith(p)))) {
+      assert.ok(!['published', 'floors'].includes(r.hSource), `${id} ${r.src_id}: an unbuilt tower took a ${r.hSource} height`);
+    }
+  }
+  for (const id of WAVE2) {
+    for (const r of data(id, 'buildings').b) {
+      if (r.hRef) assert.doesNotMatch(r.hRef.url, /skyscrapercenter\.com|ctbuh\.org|List_of_tallest/i, `${id} ${r.src_id}: an E5 source shipped`);
+    }
+  }
+});
+
+/* The ground sentence's X for each wave-2 area is frame-guard.json `groundAboveLaserM` (check-city-frame.py --measure: the median of the GLO-30
+   mesh above the ICESat-2 ground line at the area's samples), to the nearest 0.5 m, halves up, at least 0.5 m. The card (hyderabad-copy.ts) and
+   the exported note (export-city-obos.py) both say it; this holds both to the measurement. */
+test('the ground figure is frame-guard.json\'s measured offset, rounded to 0.5 m, in the copy and in every wave-2 terrain note', () => {
+  const fg = json('data/cities/hyderabad/frame-guard.json').groundAboveLaserM;
+  assert.deepEqual(Object.keys(fg).sort(), [...AREAS].sort(), 'an offset for each of the eight squares');
+  for (const id of WAVE2) {
+    const x = fg[id];
+    assert.ok(x > 0, `${id}: the surface model sits above the laser ground`);
+    const half = Math.max(0.5, Math.floor(x * 2 + 0.5) / 2);
+    assert.equal(GROUND_ABOVE_LASER_M[id], String(half), `${id}: copy says ${GROUND_ABOVE_LASER_M[id]}, frame-guard.json measures ${x} m`);
+    assert.ok(pub(id, '-terrain').note.includes(`here it sits about ${half} m above laser-measured ground.`), id);
   }
 });
