@@ -52,6 +52,8 @@ test('ground: Copernicus GLO-30 with the licence\'s own modified-data wording, v
 
 test('canopy, Sentinel, airport observations, normals and the regulator are all credited', () => {
   assert.match(html, /Canopy height: Meta and World Resources Institute, CHMv2 \(2026\); source imagery © 2016 Vantor<small><a [^>]*>CC BY 4\.0/);
+  /* CC BY 4.0 s.3(a)(1)(B): the trees drawn are an adaptation of the grid, and the line says so (AUDIT-final M4) */
+  assert.match(html, /Vantor<small>.*Modified: tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area/);
   assert.match(html, /Copernicus Sentinel/);
   assert.match(text, /Airport observations \(METAR\), Begumpet and Rajiv Gandhi airports: India Meteorological Department, relayed by the NOAA Aviation Weather Center/);
   assert.match(text, /Air-temperature normals: India Meteorological Department, Climatological Tables of Observatories in India 1991–2020 \(National Data Centre, Pune\), Hyderabad \(Begumpet\) 43128, pp\. 158–159/);
