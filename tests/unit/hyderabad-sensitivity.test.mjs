@@ -46,7 +46,8 @@ test('Hussain Sagar: no water-quality, pollution or immersion layer, annotation 
 });
 
 test('Hussain Sagar: no labels but the lake, Tank Bund and Necklace Road; no feature in any layer carries a name', () => {
-  const ALLOWED = new Set(['Hussain Sagar', 'Tank Bund', 'Necklace Road']);
+  /* the area's own title (the buildings file's `name`) is the card heading, not a map label */
+  const ALLOWED = new Set(['Hussain Sagar', 'Tank Bund', 'Necklace Road', 'Hussain Sagar–Necklace Road']);
   for (const f of shipped('hussain-sagar')) {
     const named = [];
     const walk = (v, key) => {

@@ -2,7 +2,7 @@
 // The height words (src/data/hyderabad-copy.ts, scope/height-provenance.ts). Every sentence comes from HEIGHTS-STATEMENT.md; the
 // eleven forbidden claims of that file are pinned OUT, and the badge rule (Checked for Jubilee Hills only) is pinned IN.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -159,8 +159,12 @@ test('wave 2: Planned badges, Amendment 4 scope sentences verbatim, own ground f
     'kokapet-neopolis': 'For Kokapet–Neopolis there are not yet enough laser crossings to assess (19 buildings under 40 m without bridged ground).',
     'financial-district': 'For Financial District–Nanakramguda there are not yet enough laser crossings to assess (22 buildings under 40 m without bridged ground).',
   });
-  const statement = readFileSync('/Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md', 'utf8');
-  for (const id of WAVE2) assert.ok(statement.includes(HEIGHTS_SCOPE[id]), `${id}: the scope sentence is not HEIGHTS-STATEMENT text`);
+  /* the research file lives outside the repo: checked where it exists (the lead's machine), skipped in CI */
+  const STATEMENT = '/Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md';
+  if (existsSync(STATEMENT)) {
+    const statement = readFileSync(STATEMENT, 'utf8');
+    for (const id of WAVE2) assert.ok(statement.includes(HEIGHTS_SCOPE[id]), `${id}: the scope sentence is not HEIGHTS-STATEMENT text`);
+  }
   for (const k of KEYS2) {
     const n = hyderabadHeightsNote(k, 'ob25d', false);
     assert.ok(n.startsWith('Heights: Planned. ') && n.includes(HEIGHTS_SCOPE[k.split('/')[2]]) && n.endsWith(HEIGHTS_TOWERS), k);

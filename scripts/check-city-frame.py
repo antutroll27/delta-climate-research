@@ -1660,6 +1660,19 @@ class HydFrameGuardFile(TypedDict):
     measuredAt: str
     inputs: dict[str, str]
     guards: list[GuardRecord]
+    groundAboveLaserM: dict[str, float]
+
+
+def ground_above_laser(areas: Sequence[Area]) -> dict[str, float]:
+    """Per square, the median height (m) of the committed GLO-30 mesh above the ICESat-2 ground line at its samples: the X of the ground
+    sentence (export-city-obos.py `ground_note`). Moosapet-Erragadda's comes from its 89 samples (too few to JUDGE registration, G6; a median
+    of 89 is still a measurement)."""
+    ref = load_icesat_ground()
+    out: dict[str, float] = {}
+    for a in areas:
+        xy, z = ref_points(a, ref)
+        out[a.id] = round(terrain_rmse(terrain_grid(cast(CityTerrainFile, load(a, "terrain"))), a.size_m, xy, z, IDENT)[1], 2)
+    return out
 
 
 def hyd_frame_guard_path() -> str:
@@ -1676,8 +1689,11 @@ def hyd_inputs(areas: Sequence[Area]) -> dict[str, str]:
         if a.id in G10_SQUARES:
             out[os.path.basename(doc_path(a, "terrain"))] = sha256_of(doc_path(a, "terrain"))
             exported = os.path.join(public_root(), f"{a.id}-terrain.json")
-            if os.path.isfile(exported):
-                out[f"public:{a.id}-terrain.json"] = sha256_of(exported)
+            if os.path.isfile(exported):           # the mesh only (n, datumM, h): the note quotes groundAboveLaserM, so hashing it would be circular
+                with open(exported, encoding="utf-8") as fh:
+                    d = json.load(fh)
+                mesh = json.dumps([d["n"], d["datumM"], d["h"]], separators=(",", ":")).encode()
+                out[f"public:{a.id}-terrain.json#mesh"] = hashlib.sha256(mesh).hexdigest()
     return out
 
 
@@ -1710,7 +1726,8 @@ def main_hyderabad(args: argparse.Namespace) -> int:
     guards = hyd_ci_guards(areas)
     if args.measure:
         guards += hyd_measure_guards(areas)
-        out = HydFrameGuardFile(city="hyderabad", measuredAt=datetime.date.today().isoformat(), inputs=hyd_inputs(areas), guards=[g for g in guards if g["id"] in HYD_MEASURED])
+        out = HydFrameGuardFile(city="hyderabad", measuredAt=datetime.date.today().isoformat(), inputs=hyd_inputs(areas),
+                                guards=[g for g in guards if g["id"] in HYD_MEASURED], groundAboveLaserM=ground_above_laser(areas))
         with open(hyd_frame_guard_path(), "w", encoding="utf-8") as fh:
             json.dump(out, fh, indent=1, ensure_ascii=False)
             fh.write("\n")
@@ -1725,6 +1742,8 @@ def main_hyderabad(args: argparse.Namespace) -> int:
             raise SystemExit(f"frame-guard.json is stale: {stale} changed since it was measured (re-run --measure)")
         if {g["id"] for g in rec["guards"]} != set(HYD_MEASURED):
             raise SystemExit("frame-guard.json does not hold exactly the G5b, G7 and G10 records")
+        if rec.get("groundAboveLaserM") != ground_above_laser(areas):
+            raise SystemExit("frame-guard.json groundAboveLaserM differs from the committed terrain against the ICESat-2 ground line (re-run --measure)")
         guards += rec["guards"]
     guards.sort(key=lambda g: HYD_ORDER.index(g["id"]))
     print("frame guards for hyderabad (" + ", ".join(a.id for a in areas) + "):")
@@ -2055,6 +2074,15 @@ def _synthetic_hyderabad() -> None:
                 assert gh9(hyd)["status"] == "fail", f"G9 must fail the shipped PNGs after a {name}"
         finally:
             PUBLIC_DIR = None
+    # the ground sentence's X: nearest 0.5 m, halves up, at least 0.5 m, and a negative offset refuses
+    ex = load_exporter()
+    assert [ex.half_metres(v) for v in (0.0, 0.42, 0.63, 0.75, 1.5, 3.14, 4.32)] == ["0.5", "0.5", "0.5", "1", "1.5", "3", "4.5"]
+    try:
+        ex.half_metres(-0.2)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a surface model below the laser ground must refuse the ground sentence")
     # G10 on a synthetic world: a 2 km DSM = a tilted plain + the roofs/crowns of 150 random objects; the object field is the reference.
     # North-up passes; the mesh flipped, mirrored, transposed or 100 m off fails, and an exported mesh written flipped fails the export row.
     rng10 = np.random.default_rng(10)

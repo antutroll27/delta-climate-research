@@ -129,7 +129,9 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
     }
     assert.equal(parse(d, d.b.length).refs.size, Object.keys(want).length, `${id}: the browser reads every citation`);
   }
-  assert.equal(cited, 6, 'the six floor-count rows of HITEC-Madhapur; a change here is a data change to look at');
+  /* wave 1: the six floor-count rows of HITEC-Madhapur; wave 2: Moosapet 13 (Rainbow Vistas), Ameerpet 3, Kokapet 7 (Tarkshya, Regalia),
+     Financial District 9. A change here is a data change to look at. */
+  assert.equal(cited, 6 + 32, 'cited rows: 6 in wave 1, 32 in wave 2');
 });
 
 test('buildings: rows are [h, x, z, ...] with z = NORTH: each ring sits on its own lon/lat, and the mirror is hundreds of metres off', () => {
