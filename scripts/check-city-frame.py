@@ -35,6 +35,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import sys
 import time
 import urllib.parse
@@ -47,7 +48,7 @@ from typing import Any, Final, Literal, NamedTuple, TypedDict, cast
 import numpy as np
 import numpy.typing as npt
 import shapely
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.strtree import STRtree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1488,11 +1489,64 @@ def gh9(areas: Sequence[Area]) -> GuardRecord:
     return with_mutations(run, FLIP_NAMES)
 
 
+# ── G10: the road labels against the drawn roads (QA M10) ──────────────────
+#
+# `<area>-road-labels.geojson` (fetch-road-labels.py --city hyderabad) is lon/lat, drawn by MapLibre in the basemap's frame; `<area>-roads.json`
+# is local metres (x east, z = y NORTH), drawn by our renderer. Both come from the same Overture segments, so every label vertex inside the square
+# must sit on a drawn road. Each vertex is taken to local metres by `_city.to_local`, the mutation moves the LABELS, and the statistic is the
+# median distance to the nearest drawn road line.
+
+G10_RULE: Final = Rule(lower_better=True, limit=1.0, ratio=5.0, shifts=True, floor=0.5)
+
+
+def label_vertices(area: Area) -> npt.NDArray[np.float64]:
+    """Every road-label vertex inside the square, in local metres (x east, y north)."""
+    path = os.path.join(public_root(), f"{area.id}-road-labels.geojson")
+    if not os.path.isfile(path):
+        raise SystemExit(f"{path} is missing: run scripts/fetch-road-labels.py --city hyderabad")
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    xy = np.array([_city.to_local(area, lon, lat) for f in doc["features"] for lon, lat in f["geometry"]["coordinates"]], dtype=np.float64)
+    half = area.size_m / 2.0
+    return xy[(np.abs(xy[:, 0]) <= half) & (np.abs(xy[:, 1]) <= half)]
+
+
+def drawn_roads(area: Area) -> STRtree:
+    with open(os.path.join(public_root(), f"{area.id}-roads.json"), encoding="utf-8") as fh:
+        ways = json.load(fh)["ways"]
+    return STRtree([LineString(ring_xy(w["p"])) for w in ways if len(w["p"]) >= 4])
+
+
+def label_offset(xy: npt.NDArray[np.float64], roads: STRtree, m: Mutation) -> float:
+    """Median distance, metres, from the moved label vertices to the nearest drawn road."""
+    _, d = roads.query_nearest(shapely.points(m.fwd(xy)), return_distance=True, all_matches=False)
+    return float(np.median(d)) if len(d) else float("inf")
+
+
+def gh10(areas: Sequence[Area]) -> GuardRecord:
+    docs = {a.id: (label_vertices(a), drawn_roads(a)) for a in areas}
+
+    def run(m: Mutation | None) -> GuardRecord:
+        per: dict[str, dict[str, Any]] = {}
+        ok, worst, best = True, -float("inf"), float("inf")
+        for a in areas:
+            xy, roads = docs[a.id]
+            good, north, ctl = judge(G10_RULE, partial(label_offset, xy, roads), m or IDENT)
+            per[a.id] = {"vertices": int(len(xy)), "medianM": round(north, 3), "controls": {k: round(v, 2) for k, v in ctl.items()}, "passes": good}
+            ok = ok and good
+            worst, best = max(worst, north), min(best, *ctl.values())
+        return record("G10", "road-label orientation", "the drawn roads (<area>-roads.json, local metres, y north) against the lon/lat road labels "
+                      "MapLibre draws", "median distance from each label vertex inside the square to the nearest drawn road, m",
+                      f"north-up <= {G10_RULE.limit:g} m; the N-S flip, E-W flip and transpose each >= {G10_RULE.ratio:g}x it, every 100 m shift "
+                      f">= {G10_RULE.margin:g}x it (floor {G10_RULE.floor:g} m)", "pass" if ok else "fail", worst, best, perSquare=per)
+    return with_mutations(run, ALL_NAMES)
+
+
 # ── Hyderabad driver ───────────────────────────────────────────────────────
 
 #: Guards that need raw data or the network, so CI cannot recompute them: measured locally (`--measure`) and recorded with the sha256 of what they read.
 HYD_MEASURED: Final = ("G5b", "G7")
-HYD_ORDER: Final = ("G1", "G2", "G3", "G4", "G5", "G5b", "G6", "G6w", "G7", "G8", "G9")
+HYD_ORDER: Final = ("G1", "G2", "G3", "G4", "G5", "G5b", "G6", "G6w", "G7", "G8", "G9", "G10")
 
 
 class HydFrameGuardFile(TypedDict):
@@ -1517,7 +1571,7 @@ def hyd_inputs(areas: Sequence[Area]) -> dict[str, str]:
 
 def hyd_ci_guards(areas: Sequence[Area]) -> list[GuardRecord]:
     ref = load_icesat_ground()
-    return [gh1(areas), gh2(areas), gh3(areas), gh4(areas), gh5(areas), gh6(areas, ref), gh6w(areas), gh8(areas, ref), gh9(areas)]
+    return [gh1(areas), gh2(areas), gh3(areas), gh4(areas), gh5(areas), gh6(areas, ref), gh6w(areas), gh8(areas, ref), gh9(areas), gh10(areas)]
 
 
 def hyd_measure_guards(areas: Sequence[Area]) -> list[GuardRecord]:
@@ -1889,8 +1943,24 @@ def _synthetic_hyderabad() -> None:
                 assert gh9(hyd)["status"] == "fail", f"G9 must fail the shipped PNGs after a {name}"
         finally:
             PUBLIC_DIR = None
+    # G10 on the SHIPPED road labels: north-up passes, and the same labels written N-S mirrored about each area's centre fail
+    assert gh10(hyd)["status"] == "pass", "the shipped road labels do not sit on the drawn roads"
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+        PUBLIC_DIR = td
+        try:
+            for a in hyd:
+                shutil.copy(os.path.join(_city.PUBLIC, f"{a.id}-roads.json"), td)
+                with open(os.path.join(_city.PUBLIC, f"{a.id}-road-labels.geojson"), encoding="utf-8") as fh:
+                    lab = json.load(fh)
+                for f in lab["features"]:
+                    f["geometry"]["coordinates"] = [[lon, 2.0 * a.centre.lat - lat] for lon, lat in f["geometry"]["coordinates"]]
+                with open(os.path.join(td, f"{a.id}-road-labels.geojson"), "w", encoding="utf-8") as fh:
+                    json.dump(lab, fh)
+            assert gh10(hyd)["status"] == "fail", "G10 must fail road labels written N-S mirrored"
+        finally:
+            PUBLIC_DIR = None
     print("  hyderabad guards: pass the synthetic world and FAIL every claimed mutation (N-S flip, E-W flip, transpose, 100 m offsets); a mirrored buildings layer fails G2-G5;"
-          " a flipped, mirrored or transposed surface PNG (synthetic and shipped) fails G9")
+          " a flipped, mirrored or transposed surface PNG (synthetic and shipped) fails G9; N-S mirrored road labels fail G10")
 
 
 def _self_test_sheet_rules() -> None:
