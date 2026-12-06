@@ -257,6 +257,76 @@ def hyd_label_allowed(area_id: str, name: str) -> bool:
     return allow is None or allow.match(name) is not None
 
 
+#: Label normalisation (Hyderabad only; Kolkata's path never calls it). It only re-spells what OSM already says, never a name it does not.
+#: "No" / "No." / "Number" before a digit -> "No. "; en/em dashes and " - " between words -> " - "; a purely lower-case word -> Capitalised
+#: (a connective stays lower-case unless first; an acronym is upper-cased). Each ACRONYM below is upper-case in the Overture names.
+HYD_ACRONYMS: Final = frozenset({"ADP", "AG", "BK", "DLF", "GTS", "HCU", "HITEC", "IDL", "ISB", "MCH", "PR"})
+HYD_CONNECTIVES: Final = frozenset({"of", "the", "and", "in", "on", "at", "to", "by", "for"})
+_NO_TOKEN: Final = re.compile(r"\b(?:no|number)\b\.?\s*(?=\d)", re.IGNORECASE)
+_NO_SUFFIX: Final = re.compile(r"\bNo\. (\d+)([a-z])\b")
+_DASH: Final = re.compile(r"\s*[\u2013\u2014]\s*|\s+-\s+")
+_LOWER_WORD: Final = re.compile(r"(?<![\w'])[a-z][a-z]*(?![\w'])")
+#: Overture class/subclass of a way that is a driveway or service lane, not a street: dropped from the label set by class.
+HYD_NOT_STREET_CLASS: Final = frozenset({"service", "driveway", "parking_aisle", "alley"})
+#: ...and the one OSM mis-tag the class cannot see: "Deloitte driveway" is highway=tertiary with no subclass in the archive, so its name's last word decides.
+_DRIVEWAY_NAME: Final = re.compile(r"\bdriveway$", re.IGNORECASE)
+
+
+def _cap_word(m: re.Match[str], first: bool) -> str:
+    w = m.group(0)
+    if w.upper() in HYD_ACRONYMS:
+        return w.upper()
+    return w if (w in HYD_CONNECTIVES and not first) else w.capitalize()
+
+
+def hyd_normalise(raw: str) -> str | None:
+    """One spelling for one street: None when the name is empty."""
+    name = obh.clean_name(raw)
+    if name is None:
+        return None
+    name = _NO_TOKEN.sub("No. ", name)
+    name = _NO_SUFFIX.sub(lambda m: f"No. {m.group(1)}{m.group(2).upper()}", name)
+    name = _DASH.sub(" - ", name)
+    return _LOWER_WORD.sub(lambda m: _cap_word(m, m.start() == 0), name)
+
+
+def hyd_is_driveway(cls: str | None, sub: str | None, name: str) -> bool:
+    return cls in HYD_NOT_STREET_CLASS or sub in HYD_NOT_STREET_CLASS or _DRIVEWAY_NAME.search(name) is not None
+
+
+def hyd_self_test() -> None:
+    cases = {"Road No 2": "Road No. 2", "Road No.2": "Road No. 2", "Road No. 2": "Road No. 2", "road no 2": "Road No. 2",
+             "Road no. 10": "Road No. 10", "road no 10b": "Road No. 10B", "Road No 46A": "Road No. 46A", "Road Number 52": "Road No. 52",
+             "Road number 39": "Road No. 39", "AG Colony Road No.1": "AG Colony Road No. 1", "Road No 78, Jubilee Hills": "Road No. 78, Jubilee Hills",
+             "lane no 2": "Lane No. 2", "brahmanvadi street number 1": "Brahmanvadi Street No. 1", "Banjara Hills Road Number 3": "Banjara Hills Road No. 3",
+             "Street 6": "Street 6", "Nomad Road": "Nomad Road", "No Parking Road": "No Parking Road",
+             "Cyber Towers\u2013Madhapur Main Road": "Cyber Towers - Madhapur Main Road", "Cyber Towers - Madhapur Main Road": "Cyber Towers - Madhapur Main Road",
+             "HITEC City\u2013Kondapur Main Road": "HITEC City - Kondapur Main Road", "Bio-Diversity Park Level 1 Flyover": "Bio-Diversity Park Level 1 Flyover",
+             "Kothaguda-Kondapur Flyover": "Kothaguda-Kondapur Flyover", "dlf gachibowli": "DLF Gachibowli", "DLF road": "DLF Road",
+             "Golden Mile Extention road": "Golden Mile Extention Road", "law college road": "Law College Road",
+             "HCU main road (University of Hyderabad)": "HCU Main Road (University of Hyderabad)", "Yousufguda main road": "Yousufguda Main Road",
+             "Shri ram Universal school road": "Shri Ram Universal School Road", "  Necklace   Road ": "Necklace Road", "tank bund road": "Tank Bund Road"}
+    for raw, want in cases.items():
+        assert hyd_normalise(raw) == want, (raw, hyd_normalise(raw), want)
+        assert hyd_normalise(want) == want, f"not idempotent: {want!r}"
+    assert hyd_normalise("   ") is None
+    assert len({hyd_normalise(n) for n in ("Road No 3", "Road No. 3", "Road No.3", "road no 3", "Road Number 3")}) == 1
+    assert len({hyd_normalise(n) for n in ("Yousufguda Main Road", "Yousufguda Main road", "Yousufguda main road")}) == 1
+    drive: list[tuple[str, str | None, str, bool]] = [("service", None, "Brigade Towers Driveway", True), ("tertiary", "driveway", "X", True),
+                                                      ("tertiary", None, "Deloitte driveway", True), ("secondary", None, "Service Road", False),
+                                                      ("tertiary", None, "Driveway Road", False), ("primary", "link", "Outer Ring Road", False)]
+    for dcls, dsub, dname, dwant in drive:
+        assert hyd_is_driveway(dcls, dsub, dname) is dwant, (dcls, dsub, dname)
+    # the Hussain Sagar allow-list is applied to the NORMALISED name
+    for raw in ("Tank Bund Road", "tank bund road", "Lower Tank Bund Road", "Necklace Road", "necklace road"):
+        n = hyd_normalise(raw)
+        assert n is not None and hyd_label_allowed("hussain-sagar", n), raw
+    for raw in ("NTR Marg", "Raj Bhavan Road", "Punjagutta Flyover", "Tank Bund Road Extension"):
+        n = hyd_normalise(raw)
+        assert n is not None and not hyd_label_allowed("hussain-sagar", n), raw
+        assert hyd_label_allowed("jubilee-hills", n)
+
+
 def hyd_build(area: _city.Area) -> dict[str, Any]:
     import duckdb
     import shapely
@@ -270,9 +340,10 @@ def hyd_build(area: _city.Area) -> dict[str, Any]:
         f"AND bbox.xmin <= {e} AND bbox.xmax >= {w} AND bbox.ymin <= {n} AND bbox.ymax >= {s} ORDER BY id").fetchall()
     features: list[dict[str, Any]] = []
     for _id, primary, cls, sub, geom in rows:
-        name = obh.clean_name(str(primary))
+        name = hyd_normalise(str(primary))
         g = shapely.from_wkb(bytes(geom))
-        if name is None or g.geom_type != "LineString" or not hyd_label_allowed(area.id, name):
+        if name is None or hyd_is_driveway(str(cls), None if sub is None else str(sub), name) or g.geom_type != "LineString" \
+                or not hyd_label_allowed(area.id, name):
             continue
         coords = [[round(float(x), 6), round(float(y), 6)] for x, y in g.coords]
         local = [_city.to_local(area, lon, lat) for lon, lat in coords]
@@ -294,6 +365,7 @@ def hyd_text(doc: dict[str, Any]) -> str:
 
 def hyd_check() -> int:
     """Offline: the contract over the committed files. With the archive staged: a fresh build is byte-identical."""
+    hyd_self_test()
     bad = 0
     staged = os.path.isfile(hyd_archive())
     for area in hyd_areas():
@@ -305,7 +377,8 @@ def hyd_check() -> int:
         doc = json.loads(text)
         feats = doc["features"]
         ok = (doc["ward"] == area.id and doc["count"] == len(feats) and doc["names"] == sorted({f["properties"]["name"] for f in feats})
-              and all(f["properties"]["name"] == obh.clean_name(f["properties"]["name"]) and f["properties"]["cls"] in MAJOR
+              and all(f["properties"]["name"] == hyd_normalise(f["properties"]["name"]) and f["properties"]["cls"] in MAJOR
+                      and not hyd_is_driveway(None, None, f["properties"]["name"])
                       and len(f["geometry"]["coordinates"]) >= 2 and hyd_inside(area, f["geometry"]["coordinates"], 1.0)
                       and hyd_label_allowed(area.id, f["properties"]["name"]) for f in feats))
         if not ok:
@@ -320,9 +393,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true",
                     help="assert over the committed artefacts, without fetching")
+    ap.add_argument("--self-test", action="store_true", help="the Hyderabad label-normalisation cases")
     ap.add_argument("--ward", choices=sorted(_types.WARDS), default=None)
     ap.add_argument("--city", choices=["hyderabad"], default=None, help="build from the local Overture archive (no network)")
     args = ap.parse_args()
+    if args.self_test:
+        hyd_self_test()
+        print("fetch-road-labels self-test ok")
+        return 0
     if args.city == "hyderabad":
         if args.check:
             return 1 if hyd_check() else 0
