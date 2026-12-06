@@ -9,7 +9,7 @@ import { PUBLISHED_CITIES, RENDERABLE_CITIES, RENDERABLE_WARDS, WARDS, isPublish
 import { ALL_METAR_ICAO, METAR_STATIONS } from '../../src/data/metar-stations.ts';
 import { AREA_KEYS, PUBLIC_AREA_KEYS, REGISTRY, splitKey } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
-import { heatAccuracyClaim } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
+import { heatAccuracyClaim, NOT_VALIDATED_LINE } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
 import { requireGrid } from '../../src/scripts/climate-engine/types.ts';
 import { rankStations } from '../../src/lib/weather/observed.ts';
 
@@ -49,13 +49,13 @@ test('all three areas are registered, shipsData false and drawable false: nameab
   }
 });
 
-test('Hyderabad inherits India\'s pathway and INR costs, and prints the unvalidated line, with no satellite caveat of its own', () => {
+test('Hyderabad inherits India\'s pathway and INR costs, and prints the not-yet-checked line, with no satellite caveat of its own', () => {
   const s = resolve(KEYS[0]);
   assert.equal(s.country.id, 'in');
   assert.equal(s.pathway.source.length > 0, true);
   const claim = heatAccuracyClaim(s.tier, s.city.id);
   assert.equal(claim.kind, 'none');
-  assert.equal(claim.line, 'Heat accuracy not yet validated for this city');
+  assert.equal(claim.line, NOT_VALIDATED_LINE);
   assert.equal(claim.caveat, null);
 });
 
