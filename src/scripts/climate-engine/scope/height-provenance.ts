@@ -218,6 +218,11 @@ export function sourcedFloors(p: HeightProvenance, idx: number): number | null {
   return sourceOf(p, idx) === 'floors' ? p.floors.get(idx) ?? null : null;
 }
 
+/** The Floors row's header: "Floors" for a counted (sourced) number, "Floors ≈" for the `round(h / 3.2)` estimate. */
+export function floorsHeader(sourced: boolean): string {
+  return sourced ? 'Floors' : 'Floors ≈';
+}
+
 /**
  * Whether the card's "Floors" row is shown. A file with no provenance (every city but Hyderabad) shows it, as it always has. A file
  * with provenance shows it ONLY on a `floors` row whose file exports the count (`hFloors`), and then the row prints that count

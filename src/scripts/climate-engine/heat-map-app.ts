@@ -78,7 +78,7 @@ import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
-import { heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
+import { floorsHeader, heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
 import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
@@ -939,6 +939,8 @@ export function mountHeatMap(): () => void {
     const counted = heightProv ? sourcedFloors(heightProv, b.idx) : null;
     setText('bcF', counted !== null ? String(counted) : b.fill ? '—' : String(Math.max(1, Math.round(b.h / 3.2))));
     const floorsRow = el('bcF')?.parentElement;
+    const floorsLabel = floorsRow?.querySelector('dt');
+    if (floorsLabel) floorsLabel.textContent = floorsHeader(counted !== null);
     if (floorsRow) floorsRow.hidden = !showFloorsRow(heightProv, b.idx);
     setText('bcA', `${Math.round(b.areaM2).toLocaleString()} m²`);
     setHTML('bcV', Number.isFinite(veg)
