@@ -32,7 +32,8 @@ test('heights: Open Buildings 2.5D under ODbL (founder decision E1), the MEDIAN 
 });
 
 test('published heights and floor counts are credited as what ships: cited sources, never filings (the pipeline refuses filed values)', () => {
-  assert.match(text, /Published heights and sourced floor counts: developer and listing pages, news reports and reference sources \(Wikipedia, OpenStreetMap\), each cited per building in the committed data/);
+  assert.match(text, /Published heights and sourced floor counts: developer and listing pages, news reports and reference sources \(Wikipedia, OpenStreetMap\), each linked as the source on its building card and listed per building in the area data file/);
+  assert.ok(!/committed data/.test(text), 'the visitor cannot see the repository: the credit names what the card shows (AUDIT-final M5)');
   assert.ok(!/filing/i.test(text), 'no "public filings"');
 });
 
@@ -51,6 +52,8 @@ test('ground: Copernicus GLO-30 with the licence\'s own modified-data wording, v
 
 test('canopy, Sentinel, airport observations, normals and the regulator are all credited', () => {
   assert.match(html, /Canopy height: Meta and World Resources Institute, CHMv2 \(2026\); source imagery © 2016 Vantor<small><a [^>]*>CC BY 4\.0/);
+  /* CC BY 4.0 s.3(a)(1)(B): the trees drawn are an adaptation of the grid, and the line says so (AUDIT-final M4) */
+  assert.match(html, /Vantor<small>.*Modified: tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area/);
   assert.match(html, /Copernicus Sentinel/);
   assert.match(text, /Airport observations \(METAR\), Begumpet and Rajiv Gandhi airports: India Meteorological Department, relayed by the NOAA Aviation Weather Center/);
   assert.match(text, /Air-temperature normals: India Meteorological Department, Climatological Tables of Observatories in India 1991–2020 \(National Data Centre, Pune\), Hyderabad \(Begumpet\) 43128, pp\. 158–159/);

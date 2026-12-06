@@ -8,8 +8,9 @@ browser indexes):
 
   published         a published, as-built height of a completed building (landmark-heights v2 `published (high|medium)`, towers-audited
                     group "A published" at high/medium confidence). Filed / EC values are permitted maxima, not as-built: never used.
-  floors            landmark-heights v2 `floors estimate (high|medium)`: floors x a USE-BASED storey height (3.3 / 4.0 / 4.5 m), never
-                    floors x 3.3 + 4.
+  floors            landmark-heights v2 `floors estimate (high|medium)`: floors above ground x a USE-BASED storey height (residential
+                    3.3, office/IT 4.0, hospital/hotel 4.5 m), computed here, never the table's height and never a blanket ground
+                    allowance (floors x 3.3 + 4). Any other use has no evidenced storey height: no floors rung.
   ob25d             Google Open Buildings 2.5D (2023) median over the footprint's positive band-2 pixels, up to 40.0 m. The pre-registered
                     ratio fit came out r = 1.0 (`height-rule.json`), so nothing is "corrected": h IS the raw median. `hb` is the 80 % band.
   ob25d-unverified  the same raw median above 40 m. OB is censored near 98 m, and nothing is verified there: no band.
@@ -38,7 +39,7 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, NamedTuple, cast, get_args
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import duckdb
 import numpy as np
@@ -86,7 +87,7 @@ SHA256: Final[dict[str, str]] = {
     "height-rule.json": "20a8585285d782f16825b8aa15bba19b8285112b2922a797b5f6d691f05c10c9",
     "ob_stats.csv": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"}
 
-#: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendment 1 of 2026-12-06), verbatim. The first area is named "Jubilee Hills" in
+#: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendments 1 and 2 of 2026-12-06), verbatim. The first area is named "Jubilee Hills" in
 #: sentence text and its id is `jubilee-hills` (founder D5). Amendment 1's scope sentence is one sentence per area.
 _PRIMARY: Final = (
     "Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 buildings (116 in "
@@ -111,9 +112,9 @@ _SCOPE: Final[dict[str, str]] = {
                         "ground).",
     "financial-district": "For Financial District–Nanakramguda there are not yet enough laser crossings to assess (22 buildings under 40 m "
                           "without bridged ground)."}
-_TOWERS: Final = (
-    "For towers, Open Buildings 2.5D under-reads and tops out near 98 m (the 153 m Lodha towers read about 98 m); in the model, towers above "
-    "about 60-90 m take published heights where we have them.")
+_TOWERS: Final = (                                       # Amendment 2 (E5 in prose): no CTBUH-only figure
+    "For towers, Open Buildings 2.5D under-reads and tops out near 98 m; in the model, towers above about 60-90 m take published heights "
+    "where we have them.")
 _LANDMARKS: Final = (
     "Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey height, then the Open "
     "Buildings median. They are not individually laser-verified.")
@@ -208,11 +209,19 @@ def _forbidden(name: str) -> bool:
 
 # Founder licence decision E5 (6 Dec 2026): CTBUH may corroborate, never be the sole source of a shipped value.
 CTBUH_HOSTS: Final = ("skyscrapercenter.com", "ctbuh.org")
+#: Wikipedia pages whose heights are sourced to SkyscraperPage / the Skyscraper Center: CTBUH-derived, so refused as a sole source too.
+CTBUH_DERIVED_WIKI: Final = frozenset({"List_of_tallest_buildings_in_Hyderabad"})
 
 
 def _is_ctbuh(url: str) -> bool:
-    host = (urlparse(url).hostname or "").lower()
-    return any(host == h or host.endswith("." + h) for h in CTBUH_HOSTS)
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if any(host == h or host.endswith("." + h) for h in CTBUH_HOSTS):
+        return True
+    if host != "wikipedia.org" and not host.endswith(".wikipedia.org"):
+        return False
+    title = u.path.split("/wiki/", 1)[1] if u.path.startswith("/wiki/") else parse_qs(u.query).get("title", [""])[0]
+    return title.replace(" ", "_") in CTBUH_DERIVED_WIKI
 
 
 def primary_url(cell: str) -> str | None:
@@ -232,9 +241,11 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
     Kept: landmark rows with basis `published (high|medium` / `floors estimate (high|medium`, not under construction or proposed;
     towers-audited rows of group "A published", used in the audited stats, footprint match ok, confidence high or medium, status exactly
     "completed", with no audit flag (the Lodha 153 m rows carry one: their cited page lacks the figure). Dropped: filed / EC values, the
-    HEIGHTS-STATEMENT claim 8 names, rows with no Overture id or no positive height, and rows whose only source is CTBUH (skyscrapercenter.com,
-    ctbuh.org; licence decision E5): they fall to the next rung, and `refused` (when given) collects "table:overture id" for each. A row with
-    a primary url beside a CTBUH one is kept and cites the primary url only."""
+    HEIGHTS-STATEMENT claim 8 names, rows with no Overture id or no positive height, floors rows whose use has no evidenced storey height
+    (`floors_height`), and rows whose only source is CTBUH (skyscrapercenter.com, ctbuh.org, or Wikipedia's CTBUH-derived tallest-buildings
+    list; licence decision E5): they fall to the next rung, and `refused` (when given) collects "table:overture id" for each CTBUH refusal.
+    A row with a primary url beside a CTBUH one is kept and cites the primary url only. A floors row's height is `floors_height` of its
+    `floors_above_ground` and `use_class`, never its `best_height_m` (which carries the table's +4 m residential ground allowance)."""
     found: list[tuple[int, int, str, Anchor]] = []
     with open(verify(landmarks_csv, pinned), encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
@@ -246,7 +257,8 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
                 rung = "floors"
             else:
                 continue
-            h = _num(row["best_height_m"])
+            fl = _num(row["floors_above_ground"])
+            h = _num(row["best_height_m"]) if rung == "published" else None if fl is None else floors_height(fl, row["use_class"])
             if not oid or h is None or row["build_status"] in UNFINISHED or _forbidden(row["name"]):
                 continue
             url = primary_url(row["source_url"])
@@ -275,18 +287,25 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
     return out
 
 
-Use = Literal["office/IT"]
-#: landmark-heights v2 storey height by use, with no ground allowance (its office rows: floors x 4 m).
-STOREY_M: Final[dict[Use, Metres]] = {"office/IT": Metres(4.0)}
+Use = Literal["residential", "office/IT", "hospital/hotel"]
+#: Storey height by use, with no ground allowance. Any other use (retail, campus, "other") has no evidenced storey height.
+STOREY_M: Final[dict[Use, Metres]] = {"residential": Metres(3.3), "office/IT": Metres(4.0), "hospital/hotel": Metres(4.5)}
+
+
+def floors_height(floors: float, use: str) -> Metres | None:
+    """Floors above ground x the use's storey height (podium and stilt levels only as the source counts them in `floors`); None when the
+    use has no evidenced storey height."""
+    return Metres(round(floors * STOREY_M[use], 2)) if use in STOREY_M else None
 
 
 @dataclass(frozen=True, slots=True)
 class UseOverride:
-    """A floors anchor re-typed from a primary source (`data/cities/hyderabad/anchor-overrides.json`); the research csvs stay untouched."""
+    """A floors anchor re-typed from a primary source (`data/cities/hyderabad/anchor-overrides.json`); the research csvs stay untouched.
+    `was_m` None: the tables give the footprint no anchor (its only source was refused) and the primary source supplies the floor count."""
     overture_id: str
     use: Use
     floors: int
-    was_m: Metres
+    was_m: Metres | None
     source_url: str
     quote: str
 
@@ -298,19 +317,22 @@ def read_overrides(path: str) -> list[UseOverride]:
     for r in rows:
         if r["field"] != "use_class" or r["value"] not in get_args(Use):
             raise SystemExit(f"anchor override {r['overtureId']}: unsupported {r['field']}={r['value']}")
-        out.append(UseOverride(r["overtureId"], cast(Use, r["value"]), int(r["floors"]), Metres(float(r["wasM"])), r["sourceUrl"], r["quote"]))
+        was = None if r["wasM"] is None else Metres(float(r["wasM"]))
+        out.append(UseOverride(r["overtureId"], cast(Use, r["value"]), int(r["floors"]), was, r["sourceUrl"], r["quote"]))
     return out
 
 
 def apply_overrides(anchors: dict[str, Anchor], overrides: Sequence[UseOverride]) -> dict[str, Anchor]:
-    """Each override's footprint must hold a floors anchor of exactly `was_m` (else refuse: the table moved under it); it becomes floors x
-    the use's storey height, cited to the override's own source."""
+    """Each override's footprint must hold a floors anchor of exactly `was_m`, or no anchor when `was_m` is None (else refuse: the table
+    moved under it); it becomes floors x the use's storey height, cited to the override's own source."""
     out = dict(anchors)
     for o in overrides:
         a = out.get(o.overture_id)
-        if a is None or a.rung != "floors" or a.height_m != o.was_m:
-            raise SystemExit(f"anchor override {o.overture_id}: expected a floors anchor of {o.was_m} m, found {a}")
-        out[o.overture_id] = Anchor("floors", Metres(o.floors * STOREY_M[o.use]), {"id": f"anchor-overrides:{o.overture_id}", "url": o.source_url})
+        if (a is not None or o.was_m is not None) and (a is None or a.rung != "floors" or a.height_m != o.was_m):
+            raise SystemExit(f"anchor override {o.overture_id}: expected {'no anchor' if o.was_m is None else f'a floors anchor of {o.was_m} m'}, found {a}")
+        h = floors_height(o.floors, o.use)
+        assert h is not None
+        out[o.overture_id] = Anchor("floors", h, {"id": f"anchor-overrides:{o.overture_id}", "url": o.source_url})
     return out
 
 
@@ -330,9 +352,6 @@ WAVE2_CSVS: Final = tuple(n for n in SHA256_WAVE2 if n.endswith(".csv"))
 #: Open Buildings tiles read per area. Every area reads the two held tiles, except Kokapet (WAVE2-PLAN §5: f00yNfQ-CZo + 0PX-jEEaiBo).
 OB_TILES: Final = ("tile_0PX-jEEaiBo.tif", "tile_8qaURWYP6Fk.tif")
 OB_TILES_BY_AREA: Final[dict[str, tuple[str, ...]]] = {"kokapet-neopolis": ("tile_0PX-jEEaiBo.tif", "tile_f00yNfQ-CZo.tif")}
-#: The ground-allowance rule of the table the wave-1 areas ship at 97e10ef0 (landmark-heights/merge.py v2 `est_height`): +4 m for a
-#: residential floors estimate with no podium/stilt level stated, 0 otherwise. The wave-2 csvs carry 0 everywhere, so it is applied here.
-GROUND_ALLOWANCE_M: Final = Metres(4.0)
 #: heights/REPORT.md "Do NOT use" 7: matches judged unreliable that carry no `do_not_use` cell of their own.
 WAVE2_UNRELIABLE: Final = ("Prestige Tranquil",)
 #: Footprints the wave-2 tables call a non-building object and "not a footprint for the heights ladder": dropped, never extruded (the Buddha
@@ -343,7 +362,7 @@ WAVE2_NOT_A_BUILDING: Final = frozenset({"e4ca15a1-153a-425a-a3b9-31276d99b48a"}
 WIKI_LIST_RE: Final = re.compile(r"wikipedia\.org/.*List_of_tallest", re.IGNORECASE)
 
 Wave2Skip = Literal["do_not_use", "e5", "basis", "unfinished", "lower_bound", "listing_osm", "unlocated", "outside", "unreliable",
-                    "forbidden", "no_height"]
+                    "forbidden", "no_height", "no_storey"]
 
 
 def ob_tiles(area: Area) -> tuple[str, ...]:
@@ -391,16 +410,16 @@ def wave2_skip(row: dict[str, str]) -> Wave2Skip | None:
     return None
 
 
-def wave2_height(row: dict[str, str]) -> tuple[Literal["published", "floors"], Metres]:
-    """The row's rung and height, with the ground allowance applied to a residential floors estimate that states no podium/stilt."""
-    h = _num(row["best_height_m"])
-    assert h is not None
+def wave2_height(row: dict[str, str]) -> tuple[Literal["published", "floors"], Metres] | None:
+    """The row's rung and height: a published value as read; a floors estimate as `floors_height` (floors above ground x the use's storey
+    height, the shared rule of ccbc38e0, never the table's height and never a ground allowance). None: a use with no evidenced storey height."""
     if row["best_height_basis"].startswith("published"):
+        h = _num(row["best_height_m"])
+        assert h is not None
         return "published", Metres(h)
-    if (row["ground_allowance_m"].strip() or "0") not in ("0", "0.0"):
-        raise SystemExit(f"{row['name']}: ground_allowance_m {row['ground_allowance_m']!r}; the wave-2 rule expects 0 in the table")
-    allow = float(GROUND_ALLOWANCE_M) if row["use_class"] == "residential" and not row["podium_stilt_above_ground"].strip() else 0.0
-    return "floors", Metres(round(h + allow, 2))
+    fl = _num(row["floors_above_ground"])
+    fh = None if fl is None else floors_height(fl, row["use_class"])
+    return None if fh is None else ("floors", fh)
 
 
 def read_wave2_anchors(paths: Sequence[str], pinned: dict[str, str] = PINS_ALL,
@@ -421,7 +440,12 @@ def read_wave2_anchors(paths: Sequence[str], pinned: dict[str, str] = PINS_ALL,
                         skipped.setdefault(why, []).append(row["name"])
                     continue
                 assert url is not None
-                rung, h = wave2_height(row)
+                rh = wave2_height(row)
+                if rh is None:
+                    if skipped is not None:
+                        skipped.setdefault("no_storey", []).append(row["name"])
+                    continue
+                rung, h = rh
                 for oid in (o.strip() for o in row["overture_id"].split(";") if o.strip()):
                     found.append((HEIGHT_TIERS.index(rung), k, oid, Anchor(rung, h, {"id": f"landmark-heights-wave2:{oid}", "url": url})))
                     k += 1
@@ -828,13 +852,19 @@ def self_test() -> None:
             rd.close()
 
         # anchors from synthetic tables: filed, under construction, low confidence, forbidden names, unflagged-only towers
-        lm_head = "name,best_height_m,best_height_basis,build_status,overture_id,source_url"
-        lm_rows = ["A,50,published (high),built,id-a,http://a", "B,60,filed (EC) (high),built,id-b,http://b",
-                   "C,70,published (medium),under construction,id-c,http://c", "D,24,floors estimate (medium; 4 m/storey),unknown,id-d,http://d",
-                   "E,30,floors estimate (low; 4 m/storey),built,id-e,http://e", "Qualcomm Commerzone (KRC),100,published (medium),built,id-f,http://f",
-                   "F,40,floors estimate (high; 4 m/storey),built,id-g,http://g", "G,45,published (medium),proposed,id-h,http://h",
-                   "H,65,published (high),built,id-c1,https://www.skyscrapercenter.com/building/h/1", "I,66,floors estimate (high; 4 m/storey),built,id-c2,https://ctbuh.org/x",
-                   "J,67,published (high),built,id-c3,https://www.skyscrapercenter.com/building/j/2; http://primary-j"]
+        lm_head = "name,best_height_m,best_height_basis,build_status,overture_id,source_url,floors_above_ground,use_class"
+        lm_rows = ["A,50,published (high),built,id-a,http://a,,", "B,60,filed (EC) (high),built,id-b,http://b,,",
+                   "C,70,published (medium),under construction,id-c,http://c,,", "D,24,floors estimate (medium; 4 m/storey),unknown,id-d,http://d,6,office/IT",
+                   "E,30,floors estimate (low; 4 m/storey),built,id-e,http://e,7.5,office/IT", "Qualcomm Commerzone (KRC),100,published (medium),built,id-f,http://f,,",
+                   "F,40,floors estimate (high; 4 m/storey),built,id-g,http://g,10,office/IT", "G,45,published (medium),proposed,id-h,http://h,,",
+                   "H,65,published (high),built,id-c1,https://www.skyscrapercenter.com/building/h/1,,", "I,66,floors estimate (high; 4 m/storey),built,id-c2,https://ctbuh.org/x,16.5,office/IT",
+                   "J,67,published (high),built,id-c3,https://www.skyscrapercenter.com/building/j/2; http://primary-j,,",
+                   # the table's residential 3.3 + 4 m height is never used; an unevidenced use ("other") has no floors rung; a hospital is 4.5 m
+                   "K,70,floors estimate (medium; 3.3 m/storey +4 m ground),built,id-k,http://k,20,residential",
+                   "L,8,floors estimate (medium; 4 m/storey),built,id-l,http://l,2,other", "M,36,floors estimate (medium; 4.5 m/storey),built,id-m,http://m,8,hospital/hotel",
+                   # Wikipedia's tallest-buildings list is CTBUH-derived: refused alone, dropped beside a primary url
+                   "W,105,published (medium),built,id-w1,https://en.wikipedia.org/w/index.php?title=List_of_tallest_buildings_in_Hyderabad&oldid=1179950927,25,residential",
+                   "X,101,published (medium),built,id-w2,https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Hyderabad; http://primary-x,,"]
         tw_head = ("name,height_m_published,status,source_url,footprint_match,overture_id,used_in_stats_audited,confidence_audited,"
                    "audit_flag,stats_group_audited")
         tw_rows = ["T1,101.05,completed,http://t1,ok,id-t1,yes,medium,,A published", "T2,153,completed,http://t2,ok,id-t2,yes,high,cited page lacks 153 m,A published",
@@ -849,9 +879,15 @@ def self_test() -> None:
         pins = {"lm.csv": hashlib.sha256(open(lmp, "rb").read()).hexdigest(), "tw.csv": hashlib.sha256(open(twp, "rb").read()).hexdigest()}
         dropped: list[str] = []
         got = read_anchors(lmp, twp, pins, dropped)
-        assert sorted(got) == ["id-a", "id-c3", "id-d", "id-g", "id-t1"], sorted(got)
+        assert sorted(got) == ["id-a", "id-c3", "id-d", "id-g", "id-k", "id-m", "id-t1", "id-w2"], sorted(got)
+        assert (got["id-k"].height_m, got["id-m"].height_m, got["id-d"].height_m) == (66.0, 36.0, 24.0), got
+        assert floors_height(25, "residential") == 82.5 and floors_height(2, "other") is None and floors_height(2, "") is None
         # E5: CTBUH-only rows (either table, either rung) fall through; a primary url beside a CTBUH one is kept and cited alone
-        assert sorted(dropped) == ["landmark-heights-v2:id-c1", "landmark-heights-v2:id-c2", "towers-audited:id-c4"], dropped
+        assert sorted(dropped) == ["landmark-heights-v2:id-c1", "landmark-heights-v2:id-c2", "landmark-heights-v2:id-w1", "towers-audited:id-c4"], dropped
+        assert got["id-w2"].ref["url"] == "http://primary-x"
+        for wiki in ("https://en.m.wikipedia.org/wiki/List_of_tallest_buildings_in_Hyderabad", "https://en.wikipedia.org/w/index.php?title=List+of+tallest+buildings+in+Hyderabad&action=history"):
+            assert primary_url(wiki) is None, wiki
+        assert primary_url("https://en.wikipedia.org/wiki/Park_Hyatt_Hyderabad") == "https://en.wikipedia.org/wiki/Park_Hyatt_Hyderabad"
         assert got["id-c3"].ref["url"] == "http://primary-j" and primary_url("") == "" and primary_url("https://skyscrapercenter.com/city/x") is None
         assert got["id-g"].rung == "published" and got["id-g"].height_m == 70.0 and got["id-g"].ref["id"] == "towers-audited:id-g", "published beats floors"
         assert got["id-d"].rung == "floors" and got["id-a"].ref == {"id": "landmark-heights-v2:id-a", "url": "http://a"}
@@ -859,8 +895,11 @@ def self_test() -> None:
         ov = UseOverride("id-d", "office/IT", 20, Metres(24.0), "http://dev", "q")
         moved = apply_overrides(got, [ov])
         assert moved["id-d"] == Anchor("floors", Metres(80.0), {"id": "anchor-overrides:id-d", "url": "http://dev"}) and got["id-d"].height_m == 24.0
+        # an override of a footprint the tables leave without an anchor (was_m None) supplies the floors itself
+        assert apply_overrides(got, [UseOverride("id-zz", "residential", 25, None, "http://dev2", "q")])["id-zz"] == \
+            Anchor("floors", Metres(82.5), {"id": "anchor-overrides:id-zz", "url": "http://dev2"})
         for bad in (UseOverride("id-a", "office/IT", 20, Metres(50.0), "u", "q"), UseOverride("id-d", "office/IT", 20, Metres(70.0), "u", "q"),
-                    UseOverride("id-zz", "office/IT", 20, Metres(24.0), "u", "q")):
+                    UseOverride("id-zz", "office/IT", 20, Metres(24.0), "u", "q"), UseOverride("id-d", "office/IT", 20, None, "u", "q")):
             try:
                 apply_overrides(got, [bad])
             except SystemExit:
@@ -868,16 +907,17 @@ def self_test() -> None:
             else:
                 raise AssertionError(f"{bad} must refuse")
 
-    # wave 2: every do_not_use reason refuses; the ground allowance is +4 m on residential floors with no podium/stilt stated, else 0
+    # wave 2: every do_not_use reason refuses; floors x the use's storey height, no ground allowance (ccbc38e0); "other" use: no floors rung
     def w2(**kw: str) -> dict[str, str]:
-        base = {"name": "R", "best_height_m": "66", "best_height_basis": "floors estimate (medium; 3.3 m/storey)", "build_status": "built",
-                "use_class": "residential", "podium_stilt_above_ground": "", "ground_allowance_m": "0", "source_type": "press",
+        base = {"name": "R", "best_height_m": "70", "best_height_basis": "floors estimate (medium; 3.3 m/storey)", "build_status": "built",
+                "floors_above_ground": "20", "use_class": "residential", "podium_stilt_above_ground": "", "ground_allowance_m": "0", "source_type": "press",
                 "overture_id": "id-r", "match_method": "hint (agent-identified footprint)", "in_square": "yes", "e5_db_derived": "",
                 "floors_flag": "", "do_not_use": "", "source_url": "http://r"}
         return base | kw
-    assert wave2_skip(w2()) is None and wave2_height(w2()) == ("floors", 70.0)
-    assert wave2_height(w2(podium_stilt_above_ground="3")) == ("floors", 66.0) and wave2_height(w2(use_class="office/IT")) == ("floors", 66.0)
-    assert wave2_height(w2(best_height_basis="published (medium)")) == ("published", 66.0)
+    assert wave2_skip(w2()) is None and wave2_height(w2()) == ("floors", 66.0), "never the table's height, never +4 m"
+    assert wave2_height(w2(podium_stilt_above_ground="3")) == ("floors", 66.0) and wave2_height(w2(use_class="office/IT")) == ("floors", 80.0)
+    assert wave2_height(w2(use_class="hospital/hotel", floors_above_ground="8")) == ("floors", 36.0) and wave2_height(w2(use_class="other")) is None
+    assert wave2_height(w2(best_height_basis="published (medium)")) == ("published", 70.0)
     for kw, why in (({"do_not_use": "x"}, "do_not_use"), ({"e5_db_derived": "yes"}, "e5"), ({"best_height_basis": "floors estimate (low; 3.3"}, "basis"),
                     ({"best_height_basis": "Open Buildings 2.5D median"}, "basis"), ({"build_status": "under construction"}, "unfinished"),
                     ({"floors_flag": "LOWER_BOUND (not used)"}, "lower_bound"), ({"source_type": "listing"}, "listing_osm"),
@@ -903,7 +943,7 @@ def self_test() -> None:
     assert sorted(_SCOPE) == sorted(a.id for a in _city.AREAS.values() if a.city == "hyderabad"), sorted(_SCOPE)
     for aid, own in _SCOPE.items():
         note = height_note(aid)
-        for banned in ("validated", "calibrated", "over-read", "accurate to", "censored", "4 of 8", "banjara"):
+        for banned in ("validated", "calibrated", "over-read", "accurate to", "censored", "4 of 8", "banjara", "lodha", "153 m"):
             assert banned not in (note + CROSS_CHECK).lower(), (aid, banned)
         assert own in note and not any(o in note for k, o in _SCOPE.items() if k != aid), aid
         assert note.startswith("Building heights from Google Open Buildings 2.5D (2023)") and _TOWERS in note, aid

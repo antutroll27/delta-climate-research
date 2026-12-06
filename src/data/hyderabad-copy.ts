@@ -11,12 +11,15 @@
  * measured without bridging gaps over 200 m; Amendment 1). HITEC-Madhapur is "Planned": not yet enough laser crossings once long
  * bridged ground gaps are excluded (23 buildings under 40 m), and it flips only if a capped re-run reaches n >= 30 (P0-AUDIT change
  * 13). Gachibowli-IIIT is "Planned": 9 crossings without bridged ground, 11 in all. The badge never says Validated or Calibrated
- * (founder 2026-11-09; tests/unit/accuracy-tier-gate.test.mjs).
+ * (founder 2026-11-09; tests/unit/accuracy-tier-gate.test.mjs). It is printed ONLY beside a building on the `ob25d` rung, the
+ * population the check describes (AUDIT-final B2): never beside a fill value, an unverified (> 40 m), published or floor-count height.
  *
  * THE AREA NAME is "Jubilee Hills" (founder D5), id `jubilee-hills`; the same square was "Banjara-Jubilee Hills" before D5.
  *
  * PURE: no fs, no DOM, so a plain-node test can import it.
  */
+
+import type { HSource } from '../scripts/climate-engine/scope/height-provenance.ts';
 
 /** The only two words a height badge may print. */
 export type HeightBadge = 'Checked' | 'Planned';
@@ -43,8 +46,8 @@ export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.f
   'gachibowli-iiit': 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.',
 });
 
-/** HEIGHTS-STATEMENT.md "Towers sentence", verbatim. */
-export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m (the 153 m Lodha towers read about 98 m); '
+/** HEIGHTS-STATEMENT.md "Towers sentence" as Amendment 2 ships it, verbatim: no CTBUH-only figure (E5), so no "153 m Lodha" parenthetical. */
+export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m; '
   + 'in the model, towers above about 60-90 m take published heights where we have them.';
 
 /** HEIGHTS-STATEMENT.md "What the heights in the landmark table are", verbatim. */
@@ -75,21 +78,33 @@ export function heightBadge(areaKey: string): HeightBadge | null {
 }
 
 /**
- * The building card's VISIBLE height badge for an area key: the word printed beside the height (`text`) and the label's accessible
- * name (`name`, e.g. "Heights: Checked"), so a phone, which has no tooltip, still shows it. Null for any area that is not Hyderabad's.
+ * The rung the area badge speaks for: the Open Buildings median under 40 m, the population the laser comparison describes. A
+ * `published` or `floors` height was not laser-checked, an `ob25d-unverified` one is above the range checked (P5: "> 40 m: Not
+ * checked"), and a `fill` value is no measurement at all, so none of those may sit beside the word (HEIGHTS-STATEMENT forbidden
+ * claims 4 and 7; AUDIT-final B2). Their provenance lines already say what they are.
  */
-export function heightBadgeLabel(areaKey: string): { readonly text: HeightBadge; readonly name: string } | null {
+export const BADGED_SOURCE: HSource = 'ob25d';
+
+/**
+ * The building card's VISIBLE height badge for an area key and the building's rung: the word printed beside the height (`text`) and
+ * the label's accessible name (`name`, e.g. "Heights: Checked"), so a phone, which has no tooltip, still shows it. Null for any area
+ * that is not Hyderabad's, and for every rung but `ob25d` (BADGED_SOURCE).
+ */
+export function heightBadgeLabel(areaKey: string, source: HSource | null): { readonly text: HeightBadge; readonly name: string } | null {
   const badge = heightBadge(areaKey);
-  return badge === null ? null : { text: badge, name: `Heights: ${badge}` };
+  return badge === null || source !== BADGED_SOURCE ? null : { text: badge, name: `Heights: ${badge}` };
 }
 
 /**
- * The height tooltip for a Hyderabad area: the badge, the statement, THIS area's scope clause and the towers sentence. Null for
- * any other area, so it can never reach Kolkata's tooltip (accuracy-claim.ts `heightsNote` stays Kolkata-only).
+ * The height tooltip for a Hyderabad area and the building's rung: the statement, THIS area's scope clause and the towers sentence,
+ * area-level. It opens with the badge ("Heights: Checked. ") only on the rung the badge is printed on, so no tooltip vouches for a
+ * building the label does not. Null for any other area, so it can never reach Kolkata's tooltip (accuracy-claim.ts `heightsNote`
+ * stays Kolkata-only).
  */
-export function hyderabadHeightsNote(areaKey: string): string | null {
+export function hyderabadHeightsNote(areaKey: string, source: HSource | null): string | null {
   const badge = heightBadge(areaKey);
   if (badge === null) return null;
   const area = areaKey.split('/')[2] as HyderabadAreaId;
-  return `Heights: ${badge}. ${HEIGHTS_PRIMARY} ${HEIGHTS_SCOPE[area]} ${HEIGHTS_TOWERS}`;
+  const lead = source === BADGED_SOURCE ? `Heights: ${badge}. ` : '';
+  return `${lead}${HEIGHTS_PRIMARY} ${HEIGHTS_SCOPE[area]} ${HEIGHTS_TOWERS}`;
 }

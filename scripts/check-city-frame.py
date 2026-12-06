@@ -1443,11 +1443,81 @@ def gh5b(areas: Sequence[Area]) -> GuardRecord:
                           areas, FLIP_NAMES, G5B_RULE, stat_of)
 
 
+# ── G9: the exported surface PNG against the canopy layer (AUDIT-final NIT 5) ──
+#
+# The PNG (export-surface-rasters.py; the browser's surface-raster.ts) is row 0 = NORTH, column 0 = WEST, R = vegetation fraction from
+# Sentinel-2. Its reference is the CANOPY layer: tree instances generated from the Meta/WRI 10 m canopy-height grid, a different sensor and
+# a different product, in local metres (x east, y north). Trees are counted on the PNG's own grid and both fields are averaged over
+# G9_BLOCK x G9_BLOCK cells (instances are jittered inside their 10 m cell). The mutation moves the PNG: the moved raster at a cell centre is
+# the shipped raster at `m.inv(centre)`, which for a flip or the transpose is exactly another cell centre.
+
+G9_RULE: Final = Rule(lower_better=False, limit=0.25, ratio=2.0, shifts=False, floor=0.05)
+G9_BLOCK: Final = 4
+
+
+def tree_count_grid(xy: npt.NDArray[np.float64], size_m: float, n: int) -> npt.NDArray[np.float64]:
+    """Trees per cell on an n x n north-up grid (row 0 = north, column 0 = west)."""
+    cell = size_m / n
+    col = np.clip(np.floor((xy[:, 0] + size_m / 2.0) / cell).astype(int), 0, n - 1)
+    row = np.clip(np.floor((size_m / 2.0 - xy[:, 1]) / cell).astype(int), 0, n - 1)
+    out = np.zeros((n, n))
+    np.add.at(out, (row, col), 1.0)
+    return out
+
+
+def blocks(a: npt.NDArray[np.float64], k: int) -> npt.NDArray[np.float64]:
+    n = a.shape[0] // k * k
+    return cast(npt.NDArray[np.float64], a[:n, :n].reshape(n // k, k, n // k, k).mean(axis=(1, 3)))
+
+
+def surface_moved(veg: npt.NDArray[np.float64], size_m: float, m: Mutation) -> npt.NDArray[np.float64]:
+    """The north-up raster after the frame error `m`, by nearest cell (exact for the flips and the transpose; an offset clips at the edge)."""
+    n = veg.shape[0]
+    cell = size_m / n
+    c = (np.arange(n) + 0.5) * cell - size_m / 2.0
+    xx, yy = np.meshgrid(c, -c)                                                   # row 0 = NORTH
+    q = m.inv(np.column_stack([xx.ravel(), yy.ravel()]))
+    col = np.clip(np.floor((q[:, 0] + size_m / 2.0) / cell).astype(int), 0, n - 1)
+    row = np.clip(np.floor((size_m / 2.0 - q[:, 1]) / cell).astype(int), 0, n - 1)
+    return cast(npt.NDArray[np.float64], veg[row, col].reshape(n, n))
+
+
+def surface_vs_trees(veg: npt.NDArray[np.float64], trees: npt.NDArray[np.float64], size_m: float, m: Mutation) -> float:
+    """Spearman rho of the moved PNG's vegetation fraction against tree density, over G9_BLOCK-cell blocks."""
+    from scipy.stats import spearmanr
+    a, b = blocks(surface_moved(veg, size_m, m), G9_BLOCK).ravel(), blocks(trees, G9_BLOCK).ravel()
+    return float(spearmanr(a, b).statistic) if np.ptp(a) > 0 and np.ptp(b) > 0 else 0.0
+
+
+def gh9(areas: Sequence[Area]) -> GuardRecord:
+    docs: dict[str, tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]] = {}
+    for a in areas:
+        veg = read_surface(a)
+        docs[a.id] = (veg, tree_count_grid(tree_xy(cast(CityCanopyFile, load(a, "canopy"))), a.size_m, veg.shape[0]))
+
+    def run(m: Mutation | None) -> GuardRecord:
+        per: dict[str, dict[str, Any]] = {}
+        ok, worst, best = True, float("inf"), -float("inf")
+        for a in areas:
+            veg, trees = docs[a.id]
+            good, north, ctl = judge(G9_RULE, partial(surface_vs_trees, veg, trees, a.size_m), m or IDENT)
+            per[a.id] = {"rho": round(north, 3), "controls": {k: round(v, 3) for k, v in ctl.items()}, "passes": good}
+            ok = ok and good
+            worst, best = min(worst, north), max(best, *ctl.values())
+        return record("G9", "surface PNG orientation", "the canopy layer (trees from the Meta/WRI 10 m canopy-height grid) against the "
+                      "exported Sentinel-2 vegetation channel",
+                      f"Spearman rho of the PNG's R channel (row 0 = north) against tree density, over {G9_BLOCK * 10} m blocks",
+                      f"north-up >= {G9_RULE.limit:g}; the N-S flip, E-W flip and transpose each <= 1/{G9_RULE.ratio:g} of it "
+                      "(a 100 m shift is NOT gated: vegetation is spatially smooth at that scale)",
+                      "pass" if ok else "fail", worst, best, perSquare=per)
+    return with_mutations(run, FLIP_NAMES)
+
+
 # ── Hyderabad driver ───────────────────────────────────────────────────────
 
 #: Guards that need raw data or the network, so CI cannot recompute them: measured locally (`--measure`) and recorded with the sha256 of what they read.
 HYD_MEASURED: Final = ("G5b", "G7")
-HYD_ORDER: Final = ("G1", "G2", "G3", "G4", "G5", "G5b", "G6", "G6w", "G7", "G8")
+HYD_ORDER: Final = ("G1", "G2", "G3", "G4", "G5", "G5b", "G6", "G6w", "G7", "G8", "G9")
 
 
 class HydFrameGuardFile(TypedDict):
@@ -1472,7 +1542,7 @@ def hyd_inputs(areas: Sequence[Area]) -> dict[str, str]:
 
 def hyd_ci_guards(areas: Sequence[Area]) -> list[GuardRecord]:
     ref = load_icesat_ground()
-    return [gh1(areas), gh2(areas), gh3(areas), gh4(areas), gh5(areas), gh6(areas, ref), gh6w(areas), gh8(areas, ref)]
+    return [gh1(areas), gh2(areas), gh3(areas), gh4(areas), gh5(areas), gh6(areas, ref), gh6w(areas), gh8(areas, ref), gh9(areas)]
 
 
 def hyd_measure_guards(areas: Sequence[Area]) -> list[GuardRecord]:
@@ -1684,13 +1754,13 @@ def _self_test() -> None:
 
 def _synthetic_hyderabad() -> None:
     """The Hyderabad guards on a synthetic 1 km world with NO asymmetry to hide behind: each guard must pass the world as built and FAIL it after every
-    mutation it claims (`with_mutations`). Covers the building guards (G2-G5b), which wait for P2b on real data, and G6, G6w and G7."""
+    mutation it claims (`with_mutations`). Covers the building guards (G2-G5b), which wait for P2b on real data, and G6, G6w, G7 and G9."""
     import dataclasses
     import tempfile
 
     from pyproj import Transformer
     from rasterio.transform import from_origin
-    global DATA_DIR
+    global DATA_DIR, PUBLIC_DIR
     # WIRED: a guard that is not in `verify` is worthless (mirror-guard-was-unwired). The scripts that run it must be named in the chain that gates a merge.
     with open(os.path.join(_city.ROOT, "package.json"), encoding="utf-8") as fh:
         scripts = json.load(fh)["scripts"]
@@ -1801,9 +1871,51 @@ def _synthetic_hyderabad() -> None:
             assert hyd_failed([stale5b, rec7], True) == ["G5b"], "a pending G5b with every buildings layer present must fail"
             assert hyd_failed([pending("G7", "c", "no CHM"), rec5b], True) == ["G7"]
             assert hyd_failed([pending("G3", "w", "not applicable")], True) == [], "a CI guard that is not applicable is not a measured guard"
+            # G9: a vegetation PNG (row 0 = NORTH) and a canopy layer sharing two green patches that no flip or the transpose maps onto
+            # either patch; the PNG written flipped, mirrored or transposed (a broken exporter) must FAIL, not just the mutation rows
+            g9n = 100
+            c9 = (np.arange(g9n) + 0.5) * 10.0 - 500.0
+            gx9, gy9 = np.meshgrid(c9, -c9)                                       # row 0 = NORTH
+            patches = ((200.0, -450.0, 450.0, -300.0), (-450.0, 50.0, -250.0, 200.0))
+            veg9 = 0.1 + 0.05 * rng.random((g9n, g9n))
+            pts: list[list[float]] = [[float(rng.uniform(-500, 500)), float(rng.uniform(-500, 500))] for _ in range(150)]
+            for x0, y0, x1, y1 in patches:
+                veg9[(gx9 >= x0) & (gx9 < x1) & (gy9 >= y0) & (gy9 < y1)] += 0.7
+                pts += [[float(rng.uniform(x0, x1)), float(rng.uniform(y0, y1))] for _ in range(600)]
+            dump("synthetic-hyd-canopy.json", {"trees": [{"x": x, "y": y, "h": 8.0, "r": 2.0, "species": "neem"} for x, y in pts]})
+
+            def png9(a: npt.NDArray[np.float64]) -> None:
+                from PIL import Image
+                r_ = np.clip(np.round(a * 255.0), 0, 255).astype(np.uint8)
+                Image.fromarray(np.dstack([r_, np.zeros_like(r_), np.zeros_like(r_)]), mode="RGB").save(os.path.join(td, "synthetic-hyd-surface.png"))
+            PUBLIC_DIR = td
+            png9(veg9)
+            rec9 = gh9(areas)
+            assert rec9["status"] == "pass", rec9["detail"]
+            assert all(v["status"] == "fail" for k, v in rec9["detail"]["mutations"].items() if k in FLIP_NAMES), rec9["detail"]
+            for broken in (np.flipud(veg9), np.fliplr(veg9), veg9.T):
+                png9(np.ascontiguousarray(broken))
+                assert gh9(areas)["status"] == "fail", "G9 must fail a PNG written flipped, mirrored or transposed"
         finally:
             DATA_DIR = None
-    print("  hyderabad guards: pass the synthetic world and FAIL every claimed mutation (N-S flip, E-W flip, transpose, 100 m offsets); a mirrored buildings layer fails G2-G5")
+            PUBLIC_DIR = None
+    # G9 on the SHIPPED Hyderabad PNGs: north-up passes, and the same files written N-S flipped, E-W flipped or transposed fail
+    from PIL import Image
+    hyd = hyd_areas()
+    assert gh9(hyd)["status"] == "pass", "the shipped surface PNGs are not north-up against the canopy layer"
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+        PUBLIC_DIR = td
+        try:
+            for name, op in (("ns-flip", np.flipud), ("ew-flip", np.fliplr), ("transpose", np.transpose)):
+                for a in hyd:
+                    rgb = np.asarray(Image.open(os.path.join(_city.PUBLIC, f"{a.id}-surface.png")).convert("RGB"))
+                    Image.fromarray(np.ascontiguousarray(np.stack([op(rgb[:, :, k]) for k in range(3)], axis=2)), mode="RGB").save(
+                        os.path.join(td, f"{a.id}-surface.png"))
+                assert gh9(hyd)["status"] == "fail", f"G9 must fail the shipped PNGs after a {name}"
+        finally:
+            PUBLIC_DIR = None
+    print("  hyderabad guards: pass the synthetic world and FAIL every claimed mutation (N-S flip, E-W flip, transpose, 100 m offsets); a mirrored buildings layer fails G2-G5;"
+          " a flipped, mirrored or transposed surface PNG (synthetic and shipped) fails G9")
 
 
 def _self_test_sheet_rules() -> None:
