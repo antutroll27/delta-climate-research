@@ -205,7 +205,7 @@ test('NO SHEET IS DRAWABLE, PUBLIC, PUBLISHED OR ROUTED (only Canal Ring is, as 
   assert.equal(REGISTRY.nl.cities.amsterdam.areas['canal-ring'].sheet, undefined, 'E4 is not flagged: it is written by hand');
   assert.deepEqual(REGISTRY.nl.cities.amsterdam.areas['canal-ring'], { shipsData: false, drawable: true });
   assert.equal(PUBLIC_AREA_KEYS.length, 7, 'Kolkata 3 + Bengaluru 3 + Canal Ring');
-  assert.equal(AREA_KEYS.length, 44, 'plus Hyderabad\'s three (P3a), registered and nameable, never public');
+  assert.equal(AREA_KEYS.length, 49, 'plus Hyderabad\'s eight (P3a and wave 2), registered and nameable, never public');
   assert.deepEqual(PUBLIC_AREA_KEYS.filter((k) => k.startsWith('nl/')), [CANAL]);
   assertRegistryLogic();
 });

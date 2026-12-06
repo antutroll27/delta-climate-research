@@ -13,7 +13,7 @@ import { gridFor } from '../../src/scripts/climate-engine/types.ts';
 test('every city is present with its wards', () => {
   assert.deepEqual(Object.keys(CITIES).sort(), ['amsterdam', 'bengaluru', 'hyderabad', 'kolkata']);
   assert.equal(wardsOfCity('kolkata').length, 3);
-  assert.equal(wardsOfCity('hyderabad').length, 3);
+  assert.equal(wardsOfCity('hyderabad').length, 8, 'three of P3a, five of wave 2');
   assert.equal(wardsOfCity('bengaluru').length, 3);
   assert.equal(wardsOfCity('amsterdam').length, 32, 'Canal Ring plus the 31 streamed areas (P2c)');
 });
