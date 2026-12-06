@@ -96,13 +96,22 @@ interface Pick {
  * (building-pick.ts `buildRegistry` skips the rest); an `ob25d` pick also needs a band, so the band rule has something to show,
  * and a `floors` pick needs its sourced count (`hFloors`), so the Floors row has something to show.
  */
-function picksFor(id: string): readonly Pick[] {
+interface RungSkip {
+  readonly rung: Rung;
+  readonly why: string;
+}
+
+function picksFor(id: string): { readonly picks: readonly Pick[]; readonly skipped: readonly RungSkip[] } {
   const d = areaFile(id);
   if (!d.heightTiers || !d.hs || !d.hb) throw new Error(`${id}.json carries no height provenance (heightTiers / hs / hb)`);
   const out: Pick[] = [];
+  const skipped: RungSkip[] = [];
   for (const rung of RUNGS) {
     const t = d.heightTiers.indexOf(rung);
-    if (t < 0) continue;
+    /* A rung the area has no row of (after the completion gate a square can lose its floors rows) is SKIPPED and reported,
+       never failed and never silently passed. */
+    if (t < 0) { skipped.push({ rung, why: 'not in heightTiers' }); continue; }
+    if (!d.hs.includes(t)) { skipped.push({ rung, why: 'no building row on this rung' }); continue; }
     const pickable = (i: number): boolean => d.hs![i] === t && (d.b[i].length - 1) / 2 >= 3;
     /* `ob25d`: one building of each band wording the area has, "likely X–Y m" and "up to Y m" (rule L2). */
     const wants: readonly ((i: number) => boolean)[] = rung === 'ob25d'
@@ -119,9 +128,13 @@ function picksFor(id: string): readonly Pick[] {
         band: rung === 'ob25d' ? d.hb[idx] as readonly [number, number] : null,
       });
     }
-    if (rung === 'floors' && out.length === before && d.hs.includes(t)) throw new Error(`${id}.json has floors rows but none with a sourced count (hFloors)`);
+    if (rung === 'floors' && out.length === before) throw new Error(`${id}.json has floors rows but none with a sourced count (hFloors)`);
+    if (out.length === before) skipped.push({ rung, why: 'rows present but none pickable (fewer than 3 vertices)' });
+    else if (rung === 'ob25d' && out.length - before < 2) {
+      skipped.push({ rung, why: `only the "${out[out.length - 1].band![0] > FILL_HEIGHT_M ? 'likely X–Y m' : 'up to Y m'}" band wording occurs` });
+    }
   }
-  return out;
+  return { picks: out, skipped };
 }
 
 const plain = (html: string): string => html.replace(/<[^>]+>/g, '');
@@ -284,7 +297,12 @@ test.describe('Hyderabad, every drawable area', () => {
       await page.locator('#v2Credits [data-pop-close]').click();
 
       /* THE BUILDING CARD, one building per rung the area has. */
-      const picks = picksFor(id);
+      const { picks, skipped } = picksFor(id);
+      for (const { rung, why } of skipped) {
+        info.annotations.push({ type: 'rung-skipped', description: `${id} ${rung}: ${why}` });
+        console.log(`[rung-skipped] ${id} ${rung}: ${why}`);
+      }
+      console.log(`[rungs-exercised] ${id}: ${picks.map((p) => `${p.rung}#${p.idx}${p.band ? `[${p.band[0]}-${p.band[1]}]` : ''}${p.floors !== null ? `{F${p.floors}}` : ''}`).join(' ')}`);
       expect(picks.map((p) => p.rung), `${id}: the area has Open Buildings heights to badge`).toContain('ob25d');
       for (const { rung, idx, refs, title, floors, band } of picks) {
         await openCard(page, idx, title);
