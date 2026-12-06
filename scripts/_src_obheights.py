@@ -335,6 +335,9 @@ OB_TILES_BY_AREA: Final[dict[str, tuple[str, ...]]] = {"kokapet-neopolis": ("til
 GROUND_ALLOWANCE_M: Final = Metres(4.0)
 #: heights/REPORT.md "Do NOT use" 7: matches judged unreliable that carry no `do_not_use` cell of their own.
 WAVE2_UNRELIABLE: Final = ("Prestige Tranquil",)
+#: Footprints the wave-2 tables call a non-building object and "not a footprint for the heights ladder": dropped, never extruded (the Buddha
+#: statue on Gibraltar Rock, Hussain Sagar). The Ambedkar statue's footprint stays: its pedestal row is a base building, and it reads fill.
+WAVE2_NOT_A_BUILDING: Final = frozenset({"e4ca15a1-153a-425a-a3b9-31276d99b48a"})
 #: Licence decision E5 as wave 2 applies it (heights/REPORT.md rule 1): a Wikipedia tall-building LIST cites SkyscraperPage / Skyscraper
 #: Center, so a value whose only source is such a list is CTBUH-derived and never ships.
 WIKI_LIST_RE: Final = re.compile(r"wikipedia\.org/.*List_of_tallest", re.IGNORECASE)
@@ -691,6 +694,8 @@ def check_parity(oracle_csv: str, ob_by_id: dict[str, ObStat], pinned: dict[str,
 def build_area(area: Area, raw: str, retrieved: str, rule: HeightRule, anchors: dict[str, Anchor]) -> tuple[CityBuildingsFile, AreaReport]:
     """Footprints -> ladder -> rows -> the `<area>-buildings.json` document. Refuses if any OB stat differs from the research oracle."""
     feet = read_footprints(os.path.join(raw, "overture", "overture-2026-11-18.0-buildings.parquet"), area)
+    if is_wave2(area):
+        feet = [f for f in feet if f.oid not in WAVE2_NOT_A_BUILDING]
     tiles = ob_tiles(area)
     for n in tiles:
         verify(os.path.join(raw, "obheights", n), PINS_ALL)

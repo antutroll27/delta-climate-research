@@ -787,6 +787,56 @@
       "fvc_mean": 0.4204,
       "albedo_mean": 0.1683,
       "reader": "reprojected onto the area's lon/lat grid (scripts/_sentinel.py read_box); the UTM-envelope reader turned the raster by up to 73 m at a corner"
+    },
+    "hussain-sagar": {
+      "grid": 280,
+      "footprint_m": 2800,
+      "veg_std": 0.283,
+      "albedo_std": 0.0631,
+      "level": "measured",
+      "fvc_mean": 0.2035,
+      "albedo_mean": 0.1086,
+      "reader": "reprojected onto the area's lon/lat grid (scripts/_sentinel.py read_box); the UTM-envelope reader turned the raster by up to 73 m at a corner"
+    },
+    "moosapet-erragadda": {
+      "grid": 280,
+      "footprint_m": 2800,
+      "veg_std": 0.1871,
+      "albedo_std": 0.0315,
+      "level": "measured",
+      "fvc_mean": 0.1757,
+      "albedo_mean": 0.184,
+      "reader": "reprojected onto the area's lon/lat grid (scripts/_sentinel.py read_box); the UTM-envelope reader turned the raster by up to 73 m at a corner"
+    },
+    "ameerpet-punjagutta": {
+      "grid": 280,
+      "footprint_m": 2800,
+      "veg_std": 0.226,
+      "albedo_std": 0.0308,
+      "level": "measured",
+      "fvc_mean": 0.2643,
+      "albedo_mean": 0.1752,
+      "reader": "reprojected onto the area's lon/lat grid (scripts/_sentinel.py read_box); the UTM-envelope reader turned the raster by up to 73 m at a corner"
+    },
+    "kokapet-neopolis": {
+      "grid": 280,
+      "footprint_m": 2800,
+      "veg_std": 0.1791,
+      "albedo_std": 0.0435,
+      "level": "measured",
+      "fvc_mean": 0.223,
+      "albedo_mean": 0.2,
+      "reader": "reprojected onto the area's lon/lat grid (scripts/_sentinel.py read_box); the UTM-envelope reader turned the raster by up to 73 m at a corner"
+    },
+    "financial-district": {
+      "grid": 280,
+      "footprint_m": 2800,
+      "veg_std": 0.2187,
+      "albedo_std": 0.0457,
+      "level": "measured",
+      "fvc_mean": 0.2869,
+      "albedo_mean": 0.1868,
+      "reader": "reprojected onto the area's lon/lat grid (scripts/_sentinel.py read_box); the UTM-envelope reader turned the raster by up to 73 m at a corner"
     }
   }
 }
