@@ -149,7 +149,9 @@ function emittedProvenanceStrings() {
 
 test('the band and the rung lines never say checked, validated or calibrated (forbidden claim 5), only "not laser-checked"', () => {
   const all = emittedProvenanceStrings();
-  assert.ok(all.some((x) => /likely \d+–\d+ m \(80 % range from a pooled laser comparison, buildings under 40 m\)/.test(x)), 'the band is emitted');
+  assert.ok(all.some((x) => /likely \d+–\d+ m \(80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m\)/.test(x)), 'the band is emitted');
+  /* AUDIT-final NIT 1: the band is fitted on 115 laser plus 7 floor-count heights, so it is not "a pooled laser comparison" */
+  assert.ok(!all.some((x) => /pooled laser comparison/.test(x)), 'the band names both kinds of reference height');
   for (const x of all) {
     const rest = x.replace(/not laser-checked/g, '');
     assert.ok(!/checked|validated|calibrated|verified for|accurate/i.test(rest), x);
@@ -162,7 +164,7 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => sourceOf(p, i)), FILE.heightTiers);
   assert.equal(heightCardHtml(p, 0, 153.0), '153.0 m<small>Published height · a published figure with a cited source, not laser-checked</small>');
   assert.match(heightCardHtml(p, 1, 22.4), /^22\.4 m<small>From floor count · /);
-  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m (80 % range from a pooled laser comparison, buildings under 40 m)</small>');
+  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m (80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m)</small>');
   assert.match(heightCardHtml(p, 3, 97.5), /^97\.5 m<small>Unverified height · from satellite data above the range of the laser comparison/);
   assert.ok(!/80 %/.test(heightCardHtml(p, 3, 97.5)), 'an unverified height shows no band');
   assert.match(heightCardHtml(p, 4, 2.5), /^2\.5 m<small>No height data · 2\.5 m fill value, not a measurement/);

@@ -19,8 +19,8 @@
  *   ob25d-unverified  the same median above 40 m: above the range the laser comparison covered, and the dataset tops out near 98 m
  *   fill              no positive pixel: 2.5 m, the existing fill convention, carried openly
  * The wording says only what each rung is. It never gives a per-building precision (HEIGHTS-STATEMENT forbidden claim 4) and
- * never says "checked", "validated" or "calibrated" of a building or a band: the band is ONE pooled laser comparison over the three
- * squares, not an area-level check, and two of the squares are badged Planned (forbidden claim 5). The only form allowed is the
+ * never says "checked", "validated" or "calibrated" of a building or a band: the band is ONE pooled comparison over the three
+ * squares (115 laser plus 7 floor-count heights), not an area-level check, and two of the squares are badged Planned (forbidden claim 5). The only form allowed is the
  * negation "not laser-checked".
  */
 
@@ -117,7 +117,7 @@ const sourceLinks = (urls: readonly string[]): string => urls.map((u, i) =>
 
 /**
  * The building card's Height cell for a building, as innerHTML: the number, then one small line. A band appears only on a
- * satellite estimate that has one ("likely 9–27 m (80 % range from a pooled laser comparison, buildings under 40 m)"), and a "source"
+ * satellite estimate that has one ("likely 9–27 m (80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m)"), and a "source"
  * link on a published or floors row whose file names one (`hRefs`). Null for an index the arrays do not cover.
  */
 export function heightCardHtml(p: HeightProvenance, idx: number, h: number): string | null {
@@ -125,7 +125,7 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
   if (src === null) return null;
   const w = SOURCE_WORDING[src];
   const b = p.hb[idx] ?? null;
-  const band = src === 'ob25d' && b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m (80 % range from a pooled laser comparison, buildings under 40 m)` : '';
+  const band = src === 'ob25d' && b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m (80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m)` : '';
   const refs = p.refs.get(idx);
   const links = refs !== undefined && CITED.has(src) ? sourceLinks(refs) : '';
   return `${metres(h)} m<small>${w.label} · ${w.detail}${band}${links}</small>`;
