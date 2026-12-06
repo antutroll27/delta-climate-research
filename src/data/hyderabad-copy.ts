@@ -2,7 +2,7 @@
  * Hyderabad's user-visible words about heights and wards, in ONE file so they can be audited against their sources.
  *
  * EVERY HEIGHTS SENTENCE COMES FROM /Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md (post-audit, 2026-12-05,
- * with Amendment 1 of 2026-12-06, which supersedes its scope sentence), used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
+ * with Amendment 1 of 2026-12-06, which supersedes its scope sentence, and Amendment 3's band wording), used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
  * dataset "over-reads" offices, never blames the terrain for the low bias, never gives a per-building precision, never calls a
  * tall-building or Gachibowli height "validated", and never quotes CTBUH. A test (tests/unit/hyderabad-copy.test.mjs) pins
  * the forbidden phrases out and the badge rule in.
@@ -54,6 +54,17 @@ export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and t
 export const HEIGHTS_LANDMARKS = 'Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey '
   + 'height, then the Open Buildings median. They are not individually laser-verified.';
 
+/** HEIGHTS-STATEMENT.md Amendment 3 "Tooltip and methods", verbatim: what the card's "likely X–Y m" band means (founder D4). */
+export const HEIGHTS_BAND = '8 in 10 similar buildings fall in this range — from checking satellite heights against NASA laser '
+  + 'measurements and published floor counts, buildings under 40 m.';
+
+/**
+ * The ground-height sentence (founder D8), verbatim. The same words end the `note` of every Hyderabad `{area}-terrain.json`
+ * (scripts/export-city-obos.py GLO30_GROUND_NOTE; tests/unit/hyderabad-artefacts.test.mjs pins the two equal).
+ */
+export const TERRAIN_NOTE = 'Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits '
+  + 'about 1–3 m above laser-measured ground.';
+
 /** The sentence the methods card carries about ward numbers (P0-AUDIT change 11). The `body` lines name 2016 wards only. */
 export const WARD_NUMBERS_NOTE = 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards '
   + 'has no published boundary file yet.';
@@ -65,6 +76,16 @@ export const WARD_NUMBERS_NOTE = 'Ward numbers are from GHMC\'s 2016 150-ward ma
  */
 export function wardsRow(area: string): { readonly k: 'Wards'; readonly v: string } | null {
   return isHyderabadAreaId(area) ? { k: 'Wards', v: WARD_NUMBERS_NOTE } : null;
+}
+
+/** The methods card's band row (HeatCards.astro), as `wardsRow`: Amendment 3's sentence for Hyderabad's areas, null elsewhere. */
+export function bandRow(area: string): { readonly k: 'Height range'; readonly v: string } | null {
+  return isHyderabadAreaId(area) ? { k: 'Height range', v: HEIGHTS_BAND } : null;
+}
+
+/** The methods card's ground row (HeatCards.astro), as `wardsRow`: the D8 sentence for Hyderabad's areas, null elsewhere. */
+export function terrainRow(area: string): { readonly k: 'Ground'; readonly v: string } | null {
+  return isHyderabadAreaId(area) ? { k: 'Ground', v: TERRAIN_NOTE } : null;
 }
 
 export function isHyderabadAreaId(id: string): id is HyderabadAreaId {
@@ -98,13 +119,15 @@ export function heightBadgeLabel(areaKey: string, source: HSource | null): { rea
 /**
  * The height tooltip for a Hyderabad area and the building's rung: the statement, THIS area's scope clause and the towers sentence,
  * area-level. It opens with the badge ("Heights: Checked. ") only on the rung the badge is printed on, so no tooltip vouches for a
- * building the label does not. Null for any other area, so it can never reach Kolkata's tooltip (accuracy-claim.ts `heightsNote`
- * stays Kolkata-only).
+ * building the label does not. `band` is whether the card shows "likely X–Y m" (height-provenance.ts `shownBand` is not null); only
+ * then, and only on that rung, does Amendment 3's band sentence follow the badge, so "this range" always has a range beside it.
+ * Null for any other area, so it can never reach Kolkata's tooltip (accuracy-claim.ts `heightsNote` stays Kolkata-only).
  */
-export function hyderabadHeightsNote(areaKey: string, source: HSource | null): string | null {
+export function hyderabadHeightsNote(areaKey: string, source: HSource | null, band: boolean): string | null {
   const badge = heightBadge(areaKey);
   if (badge === null) return null;
   const area = areaKey.split('/')[2] as HyderabadAreaId;
   const lead = source === BADGED_SOURCE ? `Heights: ${badge}. ` : '';
-  return `${lead}${HEIGHTS_PRIMARY} ${HEIGHTS_SCOPE[area]} ${HEIGHTS_TOWERS}`;
+  const range = source === BADGED_SOURCE && band ? `${HEIGHTS_BAND} ` : '';
+  return `${lead}${range}${HEIGHTS_PRIMARY} ${HEIGHTS_SCOPE[area]} ${HEIGHTS_TOWERS}`;
 }

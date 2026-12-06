@@ -116,16 +116,25 @@ const sourceLinks = (urls: readonly string[]): string => urls.map((u, i) =>
   ` · <a href="${attr(u)}" target="_blank" rel="noopener noreferrer">source${i === 0 ? '' : ` ${i + 1}`}</a>`).join('');
 
 /**
+ * The band building `idx` SHOWS: its `[lo, hi]` on the `ob25d` rung when the file carries one, else null. The one condition the
+ * card's "likely X–Y m" and the tooltip's band sentence (hyderabad-copy.ts `hyderabadHeightsNote`) both follow.
+ */
+export function shownBand(p: HeightProvenance, idx: number): HeightBand | null {
+  return sourceOf(p, idx) === 'ob25d' ? p.hb[idx] ?? null : null;
+}
+
+/**
  * The building card's Height cell for a building, as innerHTML: the number, then one small line. A band appears only on a
- * satellite estimate that has one ("likely 9–27 m (80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m)"), and a "source"
- * link on a published or floors row whose file names one (`hRefs`). Null for an index the arrays do not cover.
+ * satellite estimate that has one ("likely 9–27 m", HEIGHTS-STATEMENT Amendment 3; what it means is the tooltip's and the methods
+ * card's sentence), and a "source" link on a published or floors row whose file names one (`hRefs`). Null for an index the arrays
+ * do not cover.
  */
 export function heightCardHtml(p: HeightProvenance, idx: number, h: number): string | null {
   const src = sourceOf(p, idx);
   if (src === null) return null;
   const w = SOURCE_WORDING[src];
-  const b = p.hb[idx] ?? null;
-  const band = src === 'ob25d' && b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m (80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m)` : '';
+  const b = shownBand(p, idx);
+  const band = b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m` : '';
   const refs = p.refs.get(idx);
   const links = refs !== undefined && CITED.has(src) ? sourceLinks(refs) : '';
   return `${metres(h)} m<small>${w.label} · ${w.detail}${band}${links}</small>`;

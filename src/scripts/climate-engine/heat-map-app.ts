@@ -78,7 +78,7 @@ import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
-import { heightCardHtml, parseHeightProvenance, showFloorsRow, sourceOf, type HeightProvenance } from './scope/height-provenance.ts';
+import { heightCardHtml, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, type HeightProvenance } from './scope/height-provenance.ts';
 import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
@@ -904,7 +904,7 @@ export function mountHeatMap(): () => void {
        label), which also marks it as Hyderabad's for the hand-back below. The label goes in after setHTML above, which rewrites the
        cell on every paint, so no other building or area ever keeps one. Kolkata's tooltip is set once at start-up and not touched. */
     const hRung = heightProv ? sourceOf(heightProv, b.idx) : null;
-    const hyHeightsNote = hyderabadHeightsNote(state.ward, hRung);
+    const hyHeightsNote = hyderabadHeightsNote(state.ward, hRung, heightProv ? shownBand(heightProv, b.idx) !== null : false);
     const hCell = el('bcH');
     if (hyHeightsNote !== null) {
       hCell?.setAttribute('title', hyHeightsNote);

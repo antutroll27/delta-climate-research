@@ -5,6 +5,7 @@ import test from 'node:test';
 import { LICENCE_BLOCK } from '../../src/scripts/standards/odbl.ts';
 import { asTerrainField, terrainDrawAt, terrainLabel } from '../../src/scripts/climate-engine/terrain.ts';
 import { asTreesFile } from '../../src/scripts/climate-engine/vegetation-layer.ts';
+import { TERRAIN_NOTE } from '../../src/data/hyderabad-copy.ts';
 
 /* HYDERABAD, PHASE P2c-2. The exported artefacts (scripts/export-city-obos.py --city hyderabad) read by the browser's own
    narrowing functions, as amsterdam-artefacts.test.mjs does for the Canal Ring. Orientation is asserted at OFF-CENTRE,
@@ -62,6 +63,7 @@ test('terrain: the GLO-30 modified-data credit and the liability sentence travel
     assert.match(t.licence, /must not suggest .* endorses/);
     assert.match(t.licenceUri, /License-COPDEM-30\.pdf$/);
     assert.match(t.note, /SURFACE model/);
+    assert.ok(t.note.endsWith(` ${TERRAIN_NOTE}`), `${id}: the note ends with the methods card's ground sentence (D8)`);
     assert.equal(t.confidence, 'indicative');
     assert.doesNotMatch(JSON.stringify({ ...t, h: [] }), /AHN|Waterschapshuis|CC0/);
   }

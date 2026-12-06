@@ -6,11 +6,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
-  HEIGHT_BADGE, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, WARD_NUMBERS_NOTE,
-  BADGED_SOURCE, heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, wardsRow,
+  HEIGHT_BADGE, HEIGHTS_BAND, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, TERRAIN_NOTE, WARD_NUMBERS_NOTE,
+  BADGED_SOURCE, bandRow, heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
-  H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, showFloorsRow, sourceOf,
+  H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, showFloorsRow, shownBand, sourceOf,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
 import { heatAccuracyClaim, heightsNote } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
@@ -19,8 +19,8 @@ import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 
 const KEYS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'].map((i) => `in/hyderabad/${i}`);
 const RUNGS = ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'];
-/** Every tooltip the card can show: each area on each rung, and with no provenance at all. */
-const ALL_NOTES = KEYS.flatMap((k) => [...RUNGS, null].map((r) => hyderabadHeightsNote(k, r)));
+/** Every tooltip the card can show: each area on each rung, with and without a band, and with no provenance at all. */
+const ALL_NOTES = KEYS.flatMap((k) => [...RUNGS, null].flatMap((r) => [false, true].map((band) => hyderabadHeightsNote(k, r, band))));
 
 test('the badge: Checked for Jubilee Hills ONLY; HITEC-Madhapur and Gachibowli-IIIT are Planned; no other word, no other city', () => {
   assert.deepEqual(HEIGHT_BADGE, { 'jubilee-hills': 'Checked', 'hitec-madhapur': 'Planned', 'gachibowli-iiit': 'Planned' });
@@ -64,7 +64,7 @@ test('none of HEIGHTS-STATEMENT.md\'s eleven forbidden claims, in any visible he
 });
 
 test('the tooltip: the badge first, then the statement, THIS area\'s scope clause and the towers sentence; null off Hyderabad', () => {
-  const [b, h, g] = KEYS.map((k) => hyderabadHeightsNote(k, 'ob25d'));
+  const [b, h, g] = KEYS.map((k) => hyderabadHeightsNote(k, 'ob25d', false));
   assert.ok(b.startsWith('Heights: Checked. Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2'));
   assert.ok(h.startsWith('Heights: Planned. '));
   assert.ok(g.startsWith('Heights: Planned. '));
@@ -74,44 +74,72 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
   for (const n of [b, h, g]) assert.ok(n.endsWith(HEIGHTS_TOWERS));
   /* off the badged rung the tooltip is the same area-level statement WITHOUT the badge: it never sits under a label that is not there */
   for (const k of KEYS) for (const r of [...RUNGS.filter((x) => x !== 'ob25d'), null]) {
-    const n = hyderabadHeightsNote(k, r);
-    assert.equal(n, hyderabadHeightsNote(k, 'ob25d').replace(/^Heights: (Checked|Planned)\. /, ''), `${k} ${r}`);
+    const n = hyderabadHeightsNote(k, r, false);
+    assert.equal(n, hyderabadHeightsNote(k, 'ob25d', false).replace(/^Heights: (Checked|Planned)\. /, ''), `${k} ${r}`);
+    assert.equal(hyderabadHeightsNote(k, r, true), n, `${k} ${r}: no band sentence off the ob25d rung, whatever the flag`);
     assert.ok(n.startsWith('Building heights from Google Open Buildings 2.5D (2023)') && !/^Heights:/.test(n), `${k} ${r}`);
   }
-  for (const r of [...RUNGS, null]) assert.equal(hyderabadHeightsNote('in/kolkata/ballygunge', r), null);
+  for (const r of [...RUNGS, null]) for (const band of [false, true]) assert.equal(hyderabadHeightsNote('in/kolkata/ballygunge', r, band), null);
   /* Kolkata's own tooltip is untouched and no other city gains one */
   assert.equal(heightsNote('hyderabad'), null);
   assert.match(heightsNote('kolkata'), /ICESat-2/);
+});
+
+test('Amendment 3: the band sentence, verbatim, follows the badge in the tooltip only where the card shows a band', () => {
+  assert.equal(HEIGHTS_BAND, '8 in 10 similar buildings fall in this range — from checking satellite heights against NASA laser measurements and published floor counts, buildings under 40 m.');
+  for (const k of KEYS) {
+    const withBand = hyderabadHeightsNote(k, 'ob25d', true);
+    const without = hyderabadHeightsNote(k, 'ob25d', false);
+    assert.match(withBand, /^Heights: (Checked|Planned)\. 8 in 10 similar buildings fall in this range — /, k);
+    assert.equal(withBand.replace(`${HEIGHTS_BAND} `, ''), without, `${k}: the band sentence is the only difference`);
+    assert.ok(!without.includes('8 in 10'), `${k}: no band, no sentence`);
+  }
+  assert.ok(!ALL_NOTES.some((n) => n !== null && /80 % range|pooled comparison/.test(n)), 'the old parenthetical is gone');
+});
+
+test('D8: the ground sentence, verbatim', () => {
+  assert.equal(TERRAIN_NOTE, 'Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about 1–3 m above laser-measured ground.');
 });
 
 test('the methods card carries the 2016-wards sentence, for Hyderabad areas only', () => {
   assert.equal(WARD_NUMBERS_NOTE, 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards has no published boundary file yet.');
   for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.deepEqual(wardsRow(id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, id);
   for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) assert.equal(wardsRow(id), null, id);
+  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) {
+    assert.deepEqual(bandRow(id), { k: 'Height range', v: HEIGHTS_BAND }, id);
+    assert.deepEqual(terrainRow(id), { k: 'Ground', v: TERRAIN_NOTE }, id);
+  }
+  for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) { assert.equal(bandRow(id), null, id); assert.equal(terrainRow(id), null, id); }
   /* never a caveat row: the caveat fold is band-only, so a row there would be invisible for Hyderabad (and doubled if it ever got a band) */
   for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit', 'ballygunge', 'mg-road', 'canal-ring', undefined]) {
-    assert.ok(!caveatRows(id).some((r) => r.k === 'Wards'), String(id));
+    assert.ok(!caveatRows(id).some((r) => r.k === 'Wards' || r.k === 'Height range' || r.k === 'Ground'), String(id));
   }
 });
 
 /* Hyderabad is drawable: false on this branch, so no Hyderabad page is built; this pins the decision HeatCards.astro makes
    (wardsRow on the scope's area id) and the template condition it renders under (outside the band-only folds). */
-test('HeatCards prints the wards row for a Hyderabad scope whatever its claim, and outside the band-only folds', () => {
+test('HeatCards prints the band, ground and wards rows for a Hyderabad scope whatever its claim, and outside the band-only folds', () => {
   for (const k of KEYS) {
     const s = resolve(k);
     assert.equal(heatAccuracyClaim(s.tier, s.city.id).kind, 'none', `${k}: no band, so the caveat fold does not render`);
     assert.deepEqual(wardsRow(s.area.id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, k);
+    assert.deepEqual(bandRow(s.area.id), { k: 'Height range', v: HEIGHTS_BAND }, k);
+    assert.deepEqual(terrainRow(s.area.id), { k: 'Ground', v: TERRAIN_NOTE }, k);
   }
-  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring']) assert.equal(wardsRow(resolve(k).area.id), null, k);
+  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring']) {
+    const id = resolve(k).area.id;
+    assert.deepEqual([bandRow(id), terrainRow(id), wardsRow(id)], [null, null, null], k);
+  }
   const src = readFileSync('src/components/ClimateEngine/v2/HeatCards.astro', 'utf8');
-  assert.match(src, /const wards = wardsRow\(scope\.area\.id\);/);
-  const render = src.indexOf('{wards !== null && <ul class="method" data-wards-note><li><span class="micro">{wards.k}</span><span class="foot">{wards.v}</span></li></ul>}');
+  assert.match(src, /const notes = \[bandRow\(scope\.area\.id\), terrainRow\(scope\.area\.id\), wardsRow\(scope\.area\.id\)\]\.filter\(\(r\) => r !== null\);/);
+  const render = src.indexOf('{notes.length > 0 && <ul class="method" data-hyderabad-notes>{notes.map((r) => <li data-note={r.k}><span class="micro">{r.k}</span><span class="foot">{r.v}</span></li>)}</ul>}');
   assert.ok(render > 0, 'the row is rendered with the method-list markup');
   const bandOpen = src.indexOf("{claim.kind === 'band' ?");
   const bandClose = src.indexOf('</details>)}', bandOpen);
   assert.ok(bandOpen > 0 && bandClose > bandOpen, 'the band conditional is where it was');
   assert.ok(render > bandClose, 'the wards row must sit after (outside) the band conditional');
-  assert.equal((src.match(/wards\.v/g) ?? []).length, 1, 'printed once');
+  assert.equal((src.match(/data-hyderabad-notes/g) ?? []).length, 1, 'printed once');
+  assert.equal((src.match(/bandRow\(|terrainRow\(|wardsRow\(/g) ?? []).length, 3, 'each row asked for once');
 });
 
 /* ── provenance arrays and the card ───────────────────────────────────────────────────────────────────────────────────── */
@@ -149,9 +177,8 @@ function emittedProvenanceStrings() {
 
 test('the band and the rung lines never say checked, validated or calibrated (forbidden claim 5), only "not laser-checked"', () => {
   const all = emittedProvenanceStrings();
-  assert.ok(all.some((x) => /likely \d+–\d+ m \(80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m\)/.test(x)), 'the band is emitted');
-  /* AUDIT-final NIT 1: the band is fitted on 115 laser plus 7 floor-count heights, so it is not "a pooled laser comparison" */
-  assert.ok(!all.some((x) => /pooled laser comparison/.test(x)), 'the band names both kinds of reference height');
+  assert.ok(all.some((x) => /likely \d+–\d+ m<\/small>$/.test(x)), 'the band is emitted, as "likely X–Y m" and nothing more (Amendment 3)');
+  assert.ok(!all.some((x) => /80 %|pooled|range from/.test(x)), 'the old parenthetical is gone: its meaning is the tooltip\'s and the methods card\'s sentence');
   for (const x of all) {
     const rest = x.replace(/not laser-checked/g, '');
     assert.ok(!/checked|validated|calibrated|verified for|accurate/i.test(rest), x);
@@ -164,9 +191,12 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => sourceOf(p, i)), FILE.heightTiers);
   assert.equal(heightCardHtml(p, 0, 153.0), '153.0 m<small>Published height · a published figure with a cited source, not laser-checked</small>');
   assert.match(heightCardHtml(p, 1, 22.4), /^22\.4 m<small>From floor count · /);
-  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m (80 % range from a pooled comparison with laser and floor-count heights, buildings under 40 m)</small>');
+  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m</small>');
   assert.match(heightCardHtml(p, 3, 97.5), /^97\.5 m<small>Unverified height · from satellite data above the range of the laser comparison/);
-  assert.ok(!/80 %/.test(heightCardHtml(p, 3, 97.5)), 'an unverified height shows no band');
+  assert.ok(!/likely/.test(heightCardHtml(p, 3, 97.5)), 'an unverified height shows no band');
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => shownBand(p, i)), [null, null, [9.2, 26.8], null, null], 'the band is shown on ob25d only');
+  const everyRungBand = parseHeightProvenance({ ...FILE, hb: FILE.hs.map(() => [9.2, 26.8]) }, 5);
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => shownBand(everyRungBand, i)), [null, null, [9.2, 26.8], null, null], 'a band on another rung is never shown');
   assert.match(heightCardHtml(p, 4, 2.5), /^2\.5 m<small>No height data · 2\.5 m fill value, not a measurement/);
   assert.equal(heightCardHtml(p, 9, 5), null, 'an index the arrays do not cover prints nothing of its own');
 });
@@ -221,7 +251,7 @@ test('the heat-map app wires the card to the arrays and the tooltip to the area,
   assert.match(app, /parseHeightProvenance\(d, d\.b\.length\)/);
   assert.match(app, /heightCardHtml\(heightProv, b\.idx, b\.h\)/);
   assert.match(app, /const hRung = heightProv \? sourceOf\(heightProv, b\.idx\) : null;/);
-  assert.match(app, /hyderabadHeightsNote\(state\.ward, hRung\)/);
+  assert.match(app, /hyderabadHeightsNote\(state\.ward, hRung, heightProv \? shownBand\(heightProv, b\.idx\) !== null : false\)/, 'the tooltip\'s band sentence follows the card\'s band');
   assert.match(app, /heightsNote\(resolve\(state\.ward\)\.city\.id\)/, 'the per-city rule is still asked');
   assert.match(app, /provHtml \?\? \(b\.fill/, 'a file with no provenance falls through to the fill-value wording it always had');
 });
