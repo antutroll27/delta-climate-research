@@ -21,6 +21,11 @@ HYDERABAD adds, and only Hyderabad (Amsterdam's bytes do not move):
     only when non-empty, so a file with no such row keeps its bytes;
   - the ODbL `LICENCE_BLOCK` (data/licence/odbl-block.json, the file `src/scripts/standards/odbl.ts` reads) on every
     Overture-derived file: buildings, roads, water;
+  - the card fields (QA M3), SPARSE and only when non-empty, from the committed `<area>-cards.json` (written by fetch-city.py beside the
+    buildings file, so this export reads no raw data): `bNames` `{"<row index>": "<name>"}` and `hFloors` `{"<row index>": <floors>}`, the
+    floor count behind a `floors`-rung height (refused unless floors x a use-based storey height gives the row's h);
+  - `<area>-provenance.json` (QA M10), Kolkata's per-building footprint provenance shape (build-footprint-provenance.py), row-indexed
+    against `b`, for the /attribution per-ward footprint table;
   - on the terrain, the GLO-30 modified-data credit and the liability sentence (Copernicus WorldDEM-30 licence, Art. 6 b-e)
     instead of Amsterdam's AHN4 note.
 
@@ -38,6 +43,7 @@ from typing import Any, Final, NamedTuple, cast
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _city                                             # noqa: E402
 import _src_glo30                                        # noqa: E402
+import _src_obheights as obh                             # noqa: E402
 import _src_overture as ovt                              # noqa: E402
 import _trees                                            # noqa: E402
 from _city import (Area, CityBuilding, CityBuildingsFile, CityCanopyFile, CityContextFile, CityId,   # noqa: E402
@@ -85,11 +91,13 @@ class Contract(NamedTuple):
     provenance: bool
     #: the ODbL LICENCE_BLOCK on the Overture-derived files
     odbl: bool
+    #: bNames / hFloors on the buildings file and the footprint provenance file, from `<area>-cards.json`
+    cards: bool
 
 
 CONTRACTS: Final[dict[CityId, Contract]] = {
-    "amsterdam": Contract(provenance=False, odbl=False),
-    "hyderabad": Contract(provenance=True, odbl=True),
+    "amsterdam": Contract(provenance=False, odbl=False, cards=False),
+    "hyderabad": Contract(provenance=True, odbl=True, cards=True),
 }
 
 
@@ -130,22 +138,56 @@ def refs(b: CityBuilding) -> list[str] | None:
     return urls
 
 
-def buildings_doc(area: Area, src: CityBuildingsFile) -> dict[str, Any]:
+#: Storey heights a floors-rung height may be built from (`_src_obheights.STOREY_M`), and the rounding `floors_height` applies.
+STOREYS_M: Final = tuple(float(v) for v in obh.STOREY_M.values())
+
+
+def floors_of(b: CityBuilding, cards: obh.CardsFile) -> int | None:
+    """The row's floor count, or None. Refuses one off the `floors` rung, a `floors` row without one, and a count that x no use-based
+    storey height gives the row's h."""
+    fl = cards["floors"].get(b["src_id"])
+    if (fl is not None) != (b["hSource"] == "floors"):
+        raise ValueError(f"{b['src_id']}: hSource {b['hSource']!r} with floors {fl!r}: a floor count belongs to the floors rung alone")
+    if fl is None:
+        return None
+    if not (isinstance(cast(object, fl), int) and fl > 0 and any(abs(round(fl * s, 2) - float(b["h"])) < 0.005 for s in STOREYS_M)):
+        raise ValueError(f"{b['src_id']}: {fl!r} floors x no storey height in {STOREYS_M} gives h = {b['h']} m")
+    return fl
+
+
+def name_of(b: CityBuilding, cards: obh.CardsFile) -> str | None:
+    n = cards["names"].get(b["src_id"])
+    if n is not None and (n != " ".join(n.split()) or not n or "<" in n or ">" in n):
+        raise ValueError(f"{b['src_id']}: name {n!r} is not normalised text")
+    return n
+
+
+def exported(src: CityBuildingsFile) -> list[int]:
+    """Indices into the data file's `b` of the rows the browser gets (a row whose ring is not a polygon is dropped)."""
+    return [i for i, b in enumerate(src["b"]) if len(b["p"]) >= 6]
+
+
+def buildings_doc(area: Area, src: CityBuildingsFile, cards: obh.CardsFile | None = None) -> dict[str, Any]:
     contract = CONTRACTS[area.city]
     rows: list[list[float]] = []
     hs: list[int] = []
     hb: list[list[float] | None] = []
     hrefs: dict[str, list[str]] = {}
-    for b in src["b"]:
-        p = b["p"]
-        if len(p) < 6:                       # not a polygon: dropped here, where it can be counted
-            continue
-        rows.append([round(float(b["h"]), 2), *[round(float(v), 1) for v in p]])
+    names: dict[str, str] = {}
+    floors: dict[str, int] = {}
+    for i in exported(src):
+        b = src["b"][i]
+        rows.append([round(float(b["h"]), 2), *[round(float(v), 1) for v in b["p"]]])
         if contract.provenance:
             hs.append(H_TIERS.index(b["hSource"]))
             hb.append(band(b))
             if (urls := refs(b)) is not None:
                 hrefs[str(len(rows) - 1)] = urls
+        if cards is not None:
+            if (n := name_of(b, cards)) is not None:
+                names[str(len(rows) - 1)] = n
+            if (fl := floors_of(b, cards)) is not None:
+                floors[str(len(rows) - 1)] = fl
     doc: dict[str, Any] = {
         "name": area.id,
         "type": "",                          # zone labels live on the registry row; carried empty for shape parity
@@ -168,7 +210,36 @@ def buildings_doc(area: Area, src: CityBuildingsFile) -> dict[str, Any]:
         doc |= {"hs": hs, "hb": hb}
         if hrefs:
             doc["hRefs"] = hrefs
+    if names:
+        doc["bNames"] = names
+    if floors:
+        doc["hFloors"] = floors
     return doc
+
+
+def provenance_doc(area: Area, src: CityBuildingsFile, cards: obh.CardsFile) -> dict[str, Any]:
+    """Kolkata's `{ward}-provenance.json` shape (build-footprint-provenance.py), row-indexed against the exported `b`."""
+    if len(cards["src"]) != len(src["b"]) or len(cards["confidence"]) != len(src["b"]):
+        raise ValueError(f"{area.id}: the cards file has {len(cards['src'])} rows against {len(src['b'])} buildings: re-run fetch-city.py --layer buildings")
+    keep = exported(src)
+    srcs = [cards["src"][i] for i in keep]
+    keys = {k for k, _ in obh.DATASETS.values()}
+    if unknown := sorted(set(srcs) - keys):
+        raise ValueError(f"{area.id}: footprint datasets {unknown} are not in DATASETS")
+    return {
+        "ward": area.id,
+        "count": len(srcs),
+        "unknown": 0,
+        "source": src["source"],
+        "note": ("Footprint provenance per building, row-indexed against {ward}.json's `b`. "
+                 "`traced` sources were drawn by a human against imagery; the rest are model "
+                 "output. -1 means the source published no confidence for THAT row, never "
+                 "low confidence; coverage varies by source AND by ward."),
+        "datasets": {k: {"key": v[0], "traced": v[1]} for k, v in obh.DATASETS.items()},
+        "counts": {k: srcs.count(k) for k, _ in obh.DATASETS.values() if k in srcs},
+        "src": srcs,
+        "confidence": [cards["confidence"][i] for i in keep],
+    }
 
 
 def roads_doc(area: Area, ctx: CityContextFile) -> dict[str, Any]:
@@ -255,13 +326,17 @@ def documents(area: Area) -> dict[str, dict[str, Any]]:
     ctx = cast(CityContextFile, load(area, "context"))
     canopy = cast(CityCanopyFile, load(area, "canopy"))
     terrain = cast(CityTerrainFile, load(area, "terrain"))
-    return {
-        f"{area.id}.json": buildings_doc(area, b),
+    cards = cast(obh.CardsFile, load(area, "cards")) if CONTRACTS[area.city].cards else None
+    out: dict[str, dict[str, Any]] = {
+        f"{area.id}.json": buildings_doc(area, b, cards),
         f"{area.id}-roads.json": roads_doc(area, ctx),
         f"{area.id}-water.json": water_doc(area, ctx),
         f"{area.id}-trees.json": trees_doc(area, canopy, b["retrieved"]),
         f"{area.id}-terrain.json": terrain_doc(area, terrain),
     }
+    if cards is not None:
+        out[f"{area.id}-provenance.json"] = provenance_doc(area, b, cards)
+    return out
 
 
 def serialise(doc: dict[str, Any]) -> str:
