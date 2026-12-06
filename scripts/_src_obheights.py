@@ -39,7 +39,7 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, NamedTuple, cast, get_args
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import duckdb
 import numpy as np
@@ -197,11 +197,19 @@ def _forbidden(name: str) -> bool:
 
 # Founder licence decision E5 (6 Dec 2026): CTBUH may corroborate, never be the sole source of a shipped value.
 CTBUH_HOSTS: Final = ("skyscrapercenter.com", "ctbuh.org")
+#: Wikipedia pages whose heights are sourced to SkyscraperPage / the Skyscraper Center: CTBUH-derived, so refused as a sole source too.
+CTBUH_DERIVED_WIKI: Final = frozenset({"List_of_tallest_buildings_in_Hyderabad"})
 
 
 def _is_ctbuh(url: str) -> bool:
-    host = (urlparse(url).hostname or "").lower()
-    return any(host == h or host.endswith("." + h) for h in CTBUH_HOSTS)
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if any(host == h or host.endswith("." + h) for h in CTBUH_HOSTS):
+        return True
+    if host != "wikipedia.org" and not host.endswith(".wikipedia.org"):
+        return False
+    title = u.path.split("/wiki/", 1)[1] if u.path.startswith("/wiki/") else parse_qs(u.query).get("title", [""])[0]
+    return title.replace(" ", "_") in CTBUH_DERIVED_WIKI
 
 
 def primary_url(cell: str) -> str | None:
@@ -703,7 +711,10 @@ def self_test() -> None:
                    "J,67,published (high),built,id-c3,https://www.skyscrapercenter.com/building/j/2; http://primary-j,,",
                    # the table's residential 3.3 + 4 m height is never used; an unevidenced use ("other") has no floors rung; a hospital is 4.5 m
                    "K,70,floors estimate (medium; 3.3 m/storey +4 m ground),built,id-k,http://k,20,residential",
-                   "L,8,floors estimate (medium; 4 m/storey),built,id-l,http://l,2,other", "M,36,floors estimate (medium; 4.5 m/storey),built,id-m,http://m,8,hospital/hotel"]
+                   "L,8,floors estimate (medium; 4 m/storey),built,id-l,http://l,2,other", "M,36,floors estimate (medium; 4.5 m/storey),built,id-m,http://m,8,hospital/hotel",
+                   # Wikipedia's tallest-buildings list is CTBUH-derived: refused alone, dropped beside a primary url
+                   "W,105,published (medium),built,id-w1,https://en.wikipedia.org/w/index.php?title=List_of_tallest_buildings_in_Hyderabad&oldid=1179950927,25,residential",
+                   "X,101,published (medium),built,id-w2,https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Hyderabad; http://primary-x,,"]
         tw_head = ("name,height_m_published,status,source_url,footprint_match,overture_id,used_in_stats_audited,confidence_audited,"
                    "audit_flag,stats_group_audited")
         tw_rows = ["T1,101.05,completed,http://t1,ok,id-t1,yes,medium,,A published", "T2,153,completed,http://t2,ok,id-t2,yes,high,cited page lacks 153 m,A published",
@@ -718,11 +729,15 @@ def self_test() -> None:
         pins = {"lm.csv": hashlib.sha256(open(lmp, "rb").read()).hexdigest(), "tw.csv": hashlib.sha256(open(twp, "rb").read()).hexdigest()}
         dropped: list[str] = []
         got = read_anchors(lmp, twp, pins, dropped)
-        assert sorted(got) == ["id-a", "id-c3", "id-d", "id-g", "id-k", "id-m", "id-t1"], sorted(got)
+        assert sorted(got) == ["id-a", "id-c3", "id-d", "id-g", "id-k", "id-m", "id-t1", "id-w2"], sorted(got)
         assert (got["id-k"].height_m, got["id-m"].height_m, got["id-d"].height_m) == (66.0, 36.0, 24.0), got
         assert floors_height(25, "residential") == 82.5 and floors_height(2, "other") is None and floors_height(2, "") is None
         # E5: CTBUH-only rows (either table, either rung) fall through; a primary url beside a CTBUH one is kept and cited alone
-        assert sorted(dropped) == ["landmark-heights-v2:id-c1", "landmark-heights-v2:id-c2", "towers-audited:id-c4"], dropped
+        assert sorted(dropped) == ["landmark-heights-v2:id-c1", "landmark-heights-v2:id-c2", "landmark-heights-v2:id-w1", "towers-audited:id-c4"], dropped
+        assert got["id-w2"].ref["url"] == "http://primary-x"
+        for wiki in ("https://en.m.wikipedia.org/wiki/List_of_tallest_buildings_in_Hyderabad", "https://en.wikipedia.org/w/index.php?title=List+of+tallest+buildings+in+Hyderabad&action=history"):
+            assert primary_url(wiki) is None, wiki
+        assert primary_url("https://en.wikipedia.org/wiki/Park_Hyatt_Hyderabad") == "https://en.wikipedia.org/wiki/Park_Hyatt_Hyderabad"
         assert got["id-c3"].ref["url"] == "http://primary-j" and primary_url("") == "" and primary_url("https://skyscrapercenter.com/city/x") is None
         assert got["id-g"].rung == "published" and got["id-g"].height_m == 70.0 and got["id-g"].ref["id"] == "towers-audited:id-g", "published beats floors"
         assert got["id-d"].rung == "floors" and got["id-a"].ref == {"id": "landmark-heights-v2:id-a", "url": "http://a"}
