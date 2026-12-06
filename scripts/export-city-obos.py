@@ -63,6 +63,10 @@ AHN4_NOTE: Final = ("AHN4 DTM 0.5 m (Het Waterschapshuis, CC0) area-averaged ont
 GLO30_NOTE: Final = ("Copernicus DEM GLO-30, a digital SURFACE model (rooftops and tree canopy are in the heights; not bare earth), "
                      "area-averaged onto the solver mesh; metres relative to datumM (the mesh mean), rows north-first; nothing "
                      "removed or corrected; not smoothed, so smoothSpanM equals rawSpanM; indicative; NOT used by the simulation")
+#: Founder decision D8, verbatim: the methods card's ground sentence (src/data/hyderabad-copy.ts TERRAIN_NOTE), appended to the
+#: GLO-30 note. Plain, with no per-area figures: tests/unit/hyderabad-artefacts.test.mjs pins the note's tail to TERRAIN_NOTE.
+GLO30_GROUND_NOTE: Final = ("Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits "
+                            "about 1–3 m above laser-measured ground.")
 #: Copernicus WorldDEM-30 licence, Art. 6(c), verbatim: required in any notice covering a distribution, modified or not.
 GLO30_LIABILITY: Final = ("The organisations in charge of the Copernicus programme by law or by delegation do not incur any "
                           "liability for any use of the Copernicus WorldDEM-30.")
@@ -223,7 +227,7 @@ def terrain_text(area: Area, src: CityTerrainFile) -> dict[str, str]:
     if area.city == "hyderabad":
         if src.get("attribution") != _src_glo30.ATTRIBUTION:
             raise ValueError(f"{area.id}: the terrain file does not carry the GLO-30 modified-data credit")
-        return {"note": GLO30_NOTE, "credit": _src_glo30.ATTRIBUTION, "liability": GLO30_LIABILITY,
+        return {"note": f"{GLO30_NOTE}. {GLO30_GROUND_NOTE}", "credit": _src_glo30.ATTRIBUTION, "liability": GLO30_LIABILITY,
                 "licence": GLO30_TERMS, "licenceUri": GLO30_LICENCE_URI}
     raise ValueError(f"{area.id}: no terrain note for city {area.city!r}")
 
