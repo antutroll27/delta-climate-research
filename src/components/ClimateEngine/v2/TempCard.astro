@@ -5,7 +5,12 @@
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import Sym from './Sym.astro';
 interface Props { scope: ResolvedScope }
-const DELTA = "Modelled land-cover thermal contrast: this ward's mean surface temperature minus a fully-vegetated reference cell under identical forcing. NOT a measured urban heat island — published Kolkata surface UHI is 0.85–1.5 °C from 1 km satellite data, a different quantity.";
+const { scope } = Astro.props;
+/* THE UHI FIGURE IS KOLKATA'S, so only Kolkata's card cites it (QA M1). Hyderabad cites none: no published surface UHI is shown for
+   it. Bengaluru and Amsterdam still print Kolkata's sentence (frozen pages; the same one-line widening fixes them). */
+const KOLKATA_DELTA = "Modelled land-cover thermal contrast: this ward's mean surface temperature minus a fully-vegetated reference cell under identical forcing. NOT a measured urban heat island — published Kolkata surface UHI is 0.85–1.5 °C from 1 km satellite data, a different quantity.";
+const NO_UHI_DELTA = "Modelled land-cover thermal contrast: this area's mean surface temperature minus a fully-vegetated reference cell under identical forcing. NOT a measured urban heat island, which is a different quantity; no published figure for this city is shown here.";
+const DELTA = scope.city.id === 'hyderabad' ? NO_UHI_DELTA : KOLKATA_DELTA;
 ---
 <article class="card tc2" data-v2-card="temp" data-sections="overview heat scenarios" aria-label="Temperature">
   <div class="row"><span class="micro">Temperature</span><span class="kind modelled" data-v2-airkind>forecast</span></div>

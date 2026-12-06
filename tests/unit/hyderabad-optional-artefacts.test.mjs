@@ -93,3 +93,31 @@ test('M6: Heatwave is disabled, with its reason, for Hyderabad (no heatwave arte
   assert.equal(REGISTRY.in.cities.hyderabad.data.heatwave, null);
   assert.notEqual(REGISTRY.in.cities.kolkata.data.heatwave, null);
 });
+
+test('M1/M7: the Compare intro is Kolkata\'s for Kolkata, and for a Hyderabad pair drops Ballygunge and says why its 13:00 differs', async () => {
+  const { compareIntro, FORCING_SENTENCE, KMC_SENTENCE } = await import('../../src/scripts/climate-engine/v2/compare-v2.ts');
+  const src = readFileSync('src/components/ClimateEngine/compare/PairedBenchV2.astro', 'utf8');
+  const intro = /<p class="body-s">(One intervention package[^<]+)<\/p>/.exec(src)[1];
+  const phone = /<p class="body-s cmp-phone-note">([^<]+)<\/p>/.exec(src)[1];
+  for (const para of [intro, phone]) {
+    assert.ok(para.includes(KMC_SENTENCE), 'the static page still carries the Kolkata sentence (byte-identical for Kolkata)');
+    for (const k of ['in/kolkata/ballygunge', 'in/kolkata/baruipur', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', '']) {
+      assert.equal(compareIntro(para, k), para, `${k}: unchanged`);
+    }
+    for (const k of HYD) {
+      const h = compareIntro(para, k);
+      assert.ok(!/Ballygunge|KMC/.test(h), k);
+      assert.ok(h.includes(`one pinned forcing record. ${FORCING_SENTENCE}`), k);
+      assert.ok(h.includes('They are not a ward ranking.'), `${k}: the rest is kept`);
+    }
+  }
+  assert.ok(!/\d\s*°C/.test(FORCING_SENTENCE), 'no number that could drift from the reference record');
+  assert.match(readFileSync('src/scripts/climate-engine/v2/shell-v2.ts', 'utf8'), /bindCompareLinks\(ctx\); bindCompareIntro\(ctx\);/);
+});
+
+test('M1: the Δ disclosure cites Kolkata\'s UHI for Kolkata only; Hyderabad\'s cites no figure', () => {
+  const card = readFileSync('src/components/ClimateEngine/v2/TempCard.astro', 'utf8');
+  const hy = /const NO_UHI_DELTA = "([^"]+)";/.exec(card)[1];
+  assert.ok(!/Kolkata|0\.85|1\.5 °C/.test(hy), hy);
+  assert.match(hy, /no published figure for this city is shown here/);
+});

@@ -55,7 +55,8 @@ const COMPARE_SENTENCES = [
 ];
 const BRIEF_SENTENCES = [
   'A controlled, modelled comparison of the same intervention package in two study areas, which need not be equal: each side\'s figures, its cost included, are taken over the area named under its name. This is not a ward ranking or an investment-priority recommendation.',
-  'The current release uses an explicitly labelled interim fallback reference to verify the architecture. It is not an observed regional heat-day record. Before publication, replace it with a cited reference location, date, source, and actual 13:00/22:00 conditions.',
+  /* QA M7: the internal to-do ("Before publication, replace it with ...") is gone from the public brief; the honesty stays */
+  'Both areas run under one explicitly labelled illustrative reference forcing, the same for every city. It is not an observed regional heat-day record. Its temperatures therefore differ from the map\'s at the same hour.',
   'Screening-grade, modelled heat field',
   'ward-geometry-v1',
   'paired-coverage-v1',
@@ -187,3 +188,8 @@ for (const [path, root] of [['heat-map/compare', 'heat-compare'], ['heat-map/bri
     assert.deepEqual([...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))], [], 'duplicate ids on the page');
   });
 }
+
+test('QA M7: no internal to-do in the public brief', () => {
+  const t = text(readFileSync(V2BF, 'utf8'));
+  assert.ok(!/Before publication|replace it with a cited|verify the architecture/.test(t), 'the brief prints an internal to-do');
+});

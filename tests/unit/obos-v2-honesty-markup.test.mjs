@@ -14,8 +14,12 @@ const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
 test('H5: the Δ disclosure is v1\'s sentence, verbatim, and the label keeps its title', () => {
   const v1 = V1.deltaTitle;
   const card = V2('TempCard.astro');
-  const delta = /const DELTA = "([^"]+)";/.exec(card)?.[1];
+  const delta = /const KOLKATA_DELTA = "([^"]+)";/.exec(card)?.[1];
   assert.equal(delta, v1, 'the disclosure text is not v1\'s sentence, byte for byte');
+  /* QA M1: the sentence cites Kolkata's UHI, so Hyderabad's card prints one that cites no figure; every other city keeps v1's */
+  assert.ok(card.includes("const DELTA = scope.city.id === 'hyderabad' ? NO_UHI_DELTA : KOLKATA_DELTA;"), 'the city gate');
+  const other = /const NO_UHI_DELTA = "([^"]+)";/.exec(card)?.[1] ?? '';
+  assert.ok(other.length > 0 && !/Kolkata|\d\s*°C|UHI is/.test(other), 'Hyderabad\'s disclosure cites no city and no UHI figure');
   assert.ok(card.includes('<p class="body-s">{DELTA}</p>'), 'the disclosure body does not print DELTA');
   assert.ok(card.includes('title={DELTA}'), 'the Δ label lost its title');
 });
