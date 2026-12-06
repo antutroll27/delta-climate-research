@@ -5,6 +5,8 @@
  *   heightTiers  ordered `HSource` names, the index space of `hs`
  *   hs           per building, an index into `heightTiers`
  *   hb           per building, `[lo, hi]` metres (the 80 % band) or null
+ *   hRefs        OPTIONAL and SPARSE: `{"<row index>": ["https://...", ...]}`, the citation URLs of a `published` or `floors` row,
+ *                so the card links the source its line names (AUDIT-final M5); absent means no row has one
  * ABSENT MEANS TODAY'S BEHAVIOUR, byte for byte: `parseHeightProvenance` returns null and the card prints what it always printed,
  * so Kolkata, Bengaluru and Amsterdam do not move. PRESENT-BUT-MALFORMED THROWS: a guard that parses more loosely than the
  * contract it guards is worse than none, so a short `hs` array is a build-time failure and never a card that quietly says nothing.
@@ -46,7 +48,17 @@ export interface HeightProvenance {
   readonly tiers: readonly HSource[];
   readonly hs: readonly number[];
   readonly hb: readonly (HeightBand | null)[];
+  /** row index -> its citation URLs (published and floors rows only); empty when the file carries no `hRefs` */
+  readonly refs: ReadonlyMap<number, readonly string[]>;
 }
+
+/** The rungs a citation may sit on. */
+const CITED: ReadonlySet<HSource> = new Set<HSource>(['published', 'floors']);
+
+const isHttps = (x: unknown): x is string => {
+  if (typeof x !== 'string' || /["<>\s]/.test(x)) return false;
+  try { return new URL(x).protocol === 'https:'; } catch { return false; }
+};
 
 const isSource = (x: unknown): x is HSource => typeof x === 'string' && (H_SOURCES as readonly string[]).includes(x);
 
@@ -74,7 +86,20 @@ export function parseHeightProvenance(d: Readonly<Record<string, unknown>>, coun
   const band = (x: unknown): x is HeightBand =>
     Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0) && x[0] <= x[1];
   if (!hb.every((x) => x === null || band(x))) throw new RangeError('height provenance: an hb entry is neither null nor [lo, hi] with 0 <= lo <= hi');
-  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[] };
+  const refs = new Map<number, readonly string[]>();
+  const { hRefs } = d;
+  if (hRefs !== undefined) {
+    if (typeof hRefs !== 'object' || hRefs === null || Array.isArray(hRefs)) throw new RangeError('height provenance: hRefs must be an object');
+    for (const [k, v] of Object.entries(hRefs)) {
+      const idx = Number(k);
+      if (!/^(0|[1-9]\d*)$/.test(k) || idx >= count) throw new RangeError(`height provenance: hRefs key ${k} is not a row index`);
+      const tier = heightTiers[hs[idx] as number];
+      if (tier === undefined || !CITED.has(tier)) throw new RangeError(`height provenance: hRefs on row ${k}, a ${String(tier)} row; only published and floors rows cite a source`);
+      if (!Array.isArray(v) || v.length === 0 || !v.every(isHttps)) throw new RangeError(`height provenance: hRefs row ${k} is not a list of https URLs`);
+      refs.set(idx, v);
+    }
+  }
+  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[], refs };
 }
 
 /** The source of building `idx`. */
@@ -84,10 +109,16 @@ export function sourceOf(p: HeightProvenance, idx: number): HSource | null {
 }
 
 const metres = (v: number): string => v.toFixed(1);
+const attr = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+/** The row's source link(s), in the card's existing link form: "source", then "source 2", ... for a row that cites several. */
+const sourceLinks = (urls: readonly string[]): string => urls.map((u, i) =>
+  ` · <a href="${attr(u)}" target="_blank" rel="noopener noreferrer">source${i === 0 ? '' : ` ${i + 1}`}</a>`).join('');
 
 /**
  * The building card's Height cell for a building, as innerHTML: the number, then one small line. A band appears only on a
- * satellite estimate that has one ("likely 9–27 m (80 % range from a pooled laser comparison, buildings under 40 m)"). Null for an index the arrays do not cover.
+ * satellite estimate that has one ("likely 9–27 m (80 % range from a pooled laser comparison, buildings under 40 m)"), and a "source"
+ * link on a published or floors row whose file names one (`hRefs`). Null for an index the arrays do not cover.
  */
 export function heightCardHtml(p: HeightProvenance, idx: number, h: number): string | null {
   const src = sourceOf(p, idx);
@@ -95,7 +126,9 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
   const w = SOURCE_WORDING[src];
   const b = p.hb[idx] ?? null;
   const band = src === 'ob25d' && b !== null ? ` · likely ${Math.round(b[0])}–${Math.round(b[1])} m (80 % range from a pooled laser comparison, buildings under 40 m)` : '';
-  return `${metres(h)} m<small>${w.label} · ${w.detail}${band}</small>`;
+  const refs = p.refs.get(idx);
+  const links = refs !== undefined && CITED.has(src) ? sourceLinks(refs) : '';
+  return `${metres(h)} m<small>${w.label} · ${w.detail}${band}${links}</small>`;
 }
 
 /**

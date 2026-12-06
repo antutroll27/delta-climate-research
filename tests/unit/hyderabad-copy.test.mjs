@@ -169,6 +169,36 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.equal(heightCardHtml(p, 9, 5), null, 'an index the arrays do not cover prints nothing of its own');
 });
 
+test('hRefs: a published / floors row links its source(s) in a new tab; absent means no link; a malformed block THROWS', () => {
+  const refs = { 0: ['https://example.org/a?x=1&y="2"'], 1: ['https://example.org/b', 'https://example.org/c'] };
+  assert.throws(() => parseHeightProvenance({ ...FILE, hRefs: refs }, 5), /https URLs/, 'a quote in a URL is refused, not escaped and shipped');
+  const p = parseHeightProvenance({ ...FILE, hRefs: { 0: ['https://example.org/a?x=1&y=2'], 1: ['https://example.org/b', 'https://example.org/c'] } }, 5);
+  assert.equal(heightCardHtml(p, 0, 100.0), '100.0 m<small>Published height · a published figure with a cited source, not laser-checked'
+    + ' · <a href="https://example.org/a?x=1&amp;y=2" target="_blank" rel="noopener noreferrer">source</a></small>');
+  assert.equal(heightCardHtml(p, 1, 40.0), '40.0 m<small>From floor count · floors times a storey height for its use, not laser-checked'
+    + ' · <a href="https://example.org/b" target="_blank" rel="noopener noreferrer">source</a>'
+    + ' · <a href="https://example.org/c" target="_blank" rel="noopener noreferrer">source 2</a></small>');
+  for (const i of [2, 3, 4]) assert.ok(!heightCardHtml(p, i, 10).includes('<a '), `rung ${i}: no link`);
+  /* absent: today's card, byte for byte */
+  const bare = parseHeightProvenance(FILE, 5);
+  assert.equal(bare.refs.size, 0);
+  assert.equal(heightCardHtml(bare, 0, 153.0), '153.0 m<small>Published height · a published figure with a cited source, not laser-checked</small>');
+  const bad = (hRefs, re) => assert.throws(() => parseHeightProvenance({ ...FILE, hRefs }, 5), re, JSON.stringify(hRefs));
+  bad([], /must be an object/);
+  bad(null, /must be an object/);
+  bad({ 5: ['https://example.org'] }, /not a row index/);
+  bad({ '01': ['https://example.org'] }, /not a row index/);
+  bad({ '-1': ['https://example.org'] }, /not a row index/);
+  bad({ 2: ['https://example.org'] }, /a ob25d row; only published and floors/);
+  bad({ 4: ['https://example.org'] }, /a fill row/);
+  bad({ 3: ['https://example.org'] }, /a ob25d-unverified row/);
+  bad({ 0: [] }, /https URLs/);
+  bad({ 0: 'https://example.org' }, /https URLs/);
+  bad({ 0: ['http://example.org'] }, /https URLs/);
+  bad({ 0: ['javascript:alert(1)'] }, /https URLs/);
+  bad({ 0: ['https://example.org/a b'] }, /https URLs/);
+});
+
 test('absent arrays mean today\'s behaviour: null, for every other city\'s file; a malformed block THROWS, never half-reads', () => {
   assert.equal(parseHeightProvenance({ center: [0, 0], sizeM: 2800, b: [] }, 0), null);
   const bad = (patch, re) => assert.throws(() => parseHeightProvenance({ ...FILE, ...patch }, 5), re);

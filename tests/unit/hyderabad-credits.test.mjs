@@ -32,7 +32,8 @@ test('heights: Open Buildings 2.5D under ODbL (founder decision E1), the MEDIAN 
 });
 
 test('published heights and floor counts are credited as what ships: cited sources, never filings (the pipeline refuses filed values)', () => {
-  assert.match(text, /Published heights and sourced floor counts: developer and listing pages, news reports and reference sources \(Wikipedia, OpenStreetMap\), each cited per building in the committed data/);
+  assert.match(text, /Published heights and sourced floor counts: developer and listing pages, news reports and reference sources \(Wikipedia, OpenStreetMap\), each linked as the source on its building card and listed per building in the area data file/);
+  assert.ok(!/committed data/.test(text), 'the visitor cannot see the repository: the credit names what the card shows (AUDIT-final M5)');
   assert.ok(!/filing/i.test(text), 'no "public filings"');
 });
 

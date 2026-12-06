@@ -96,6 +96,36 @@ test('buildings: hs / hb / heightTiers satisfy the provenance contract, row for 
   }
 });
 
+/* AUDIT-final M5: the card says a published or floor-count height has a cited source, so the file carries it. SPARSE, keyed by row
+   index; only published/floors rows; https only; every such row has one; and the file has no key at all when no row cites. */
+test('buildings: hRefs carries each published / floors row\'s citation URLs, and nothing else', async () => {
+  const { parseHeightProvenance: parse } = await import('../../src/scripts/climate-engine/scope/height-provenance.ts');
+  let cited = 0;
+  for (const id of AREAS) {
+    const d = pub(id), src = data(id, 'buildings');
+    const want = {};
+    src.b.forEach((s, i) => {
+      if (s.hSource === 'published' || s.hSource === 'floors') {
+        assert.ok(s.hRef?.url, `${id} row ${i}: a ${s.hSource} row with no citation in the data file`);
+        want[String(i)] = s.hRef.url.split(';').map((u) => u.trim()).filter(Boolean);
+      } else {
+        assert.equal(s.hRef, undefined, `${id} row ${i}: a ${s.hSource} row carries a citation`);
+      }
+    });
+    if (Object.keys(want).length === 0) { assert.ok(!('hRefs' in d), `${id}: an empty hRefs is written`); continue; }
+    assert.deepEqual(d.hRefs, want, id);
+    for (const [k, urls] of Object.entries(d.hRefs)) {
+      const i = Number(k);
+      assert.ok(Number.isInteger(i) && i >= 0 && i < d.count, `${id}: key ${k}`);
+      assert.ok(['published', 'floors'].includes(TIERS[d.hs[i]]), `${id} row ${k}: ${TIERS[d.hs[i]]}`);
+      for (const u of urls) assert.equal(new URL(u).protocol, 'https:', u);
+      cited += 1;
+    }
+    assert.equal(parse(d, d.b.length).refs.size, Object.keys(want).length, `${id}: the browser reads every citation`);
+  }
+  assert.equal(cited, 6, 'the six floor-count rows of HITEC-Madhapur; a change here is a data change to look at');
+});
+
 test('buildings: rows are [h, x, z, ...] with z = NORTH: each ring sits on its own lon/lat, and the mirror is hundreds of metres off', () => {
   for (const id of AREAS) {
     const d = pub(id), src = data(id, 'buildings');

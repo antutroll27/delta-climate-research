@@ -16,7 +16,9 @@ reads row 0 = NORTH: ONE flip, here, and guard G8 (check-city-frame.py) pins it.
 HYDERABAD adds, and only Hyderabad (Amsterdam's bytes do not move):
   - per-building height provenance, the browser contract of `height-provenance.ts`: `heightTiers` becomes the ORDERED key list,
     `hs` an index into it per row, `hb` the 80 % band [lo, hi] or null (defined on the `ob25d` rung only, valid to 40 m);
-    the counts move to `heightTierCounts`;
+    the counts move to `heightTierCounts`; and `hRefs`, SPARSE, only where a row has one: `{"<row index>": ["https://..."]}`, the
+    citation URLs of a `published` or `floors` height, so the card can link the source it says exists (AUDIT-final M5). Written
+    only when non-empty, so a file with no such row keeps its bytes;
   - the ODbL `LICENCE_BLOCK` (data/licence/odbl-block.json, the file `src/scripts/standards/odbl.ts` reads) on every
     Overture-derived file: buildings, roads, water;
   - on the terrain, the GLO-30 modified-data credit and the liability sentence (Copernicus WorldDEM-30 licence, Art. 6 b-e)
@@ -48,6 +50,8 @@ W_MINOR: Final = 1
 
 #: `height-provenance.ts` H_SOURCES, in its order: the index space of `hs`.
 H_TIERS: Final[tuple[HSource, ...]] = ("published", "floors", "ob25d", "ob25d-unverified", "fill")
+#: The rungs that carry a citation (`hRef`), and must.
+CITED: Final[frozenset[HSource]] = frozenset({"published", "floors"})
 #: The 80 % band exists on the `ob25d` rung only, which ends here (the laser check covered buildings under about 40 m).
 BAND_TOP_M: Final = Metres(40.0)
 
@@ -108,11 +112,26 @@ def band(b: CityBuilding) -> list[float] | None:
     return [lo, hi]
 
 
+def refs(b: CityBuilding) -> list[str] | None:
+    """The row's citation URLs (the data file joins several with ' ; '), or None. Refuses a citation off the published/floors rungs,
+    a published/floors row without one, and anything but an https URL."""
+    ref = b.get("hRef")
+    if (ref is not None) != (b["hSource"] in CITED):
+        raise ValueError(f"{b['src_id']}: hSource {b['hSource']!r} with hRef {ref!r}: a citation belongs to {sorted(CITED)} alone")
+    if ref is None:
+        return None
+    urls = [u.strip() for u in ref["url"].split(";") if u.strip()]
+    if not urls or not all(u.startswith("https://") and not any(c in u for c in ' "<>') for u in urls):
+        raise ValueError(f"{b['src_id']}: hRef url {ref['url']!r} is not a list of https URLs")
+    return urls
+
+
 def buildings_doc(area: Area, src: CityBuildingsFile) -> dict[str, Any]:
     contract = CONTRACTS[area.city]
     rows: list[list[float]] = []
     hs: list[int] = []
     hb: list[list[float] | None] = []
+    hrefs: dict[str, list[str]] = {}
     for b in src["b"]:
         p = b["p"]
         if len(p) < 6:                       # not a polygon: dropped here, where it can be counted
@@ -121,6 +140,8 @@ def buildings_doc(area: Area, src: CityBuildingsFile) -> dict[str, Any]:
         if contract.provenance:
             hs.append(H_TIERS.index(b["hSource"]))
             hb.append(band(b))
+            if (urls := refs(b)) is not None:
+                hrefs[str(len(rows) - 1)] = urls
     doc: dict[str, Any] = {
         "name": area.id,
         "type": "",                          # zone labels live on the registry row; carried empty for shape parity
@@ -141,6 +162,8 @@ def buildings_doc(area: Area, src: CityBuildingsFile) -> dict[str, Any]:
     doc["b"] = rows
     if contract.provenance:
         doc |= {"hs": hs, "hb": hb}
+        if hrefs:
+            doc["hRefs"] = hrefs
     return doc
 
 
