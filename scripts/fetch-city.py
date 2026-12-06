@@ -70,6 +70,10 @@ def fetch_buildings_hyderabad(area: Area) -> None:
     problems = validate_buildings_file(area, doc)
     assert not problems, problems
     write_json(out_path(area, "buildings"), doc)
+    cards = obh.area_cards(area, raw, doc, anchors)
+    write_json(out_path(area, "cards"), cards)
+    print(f"  cards: {len(cards['names'])} named rows, {len(cards['floors'])} floors rows, sources "
+          f"{ {k: cards['src'].count(k) for k in sorted(set(cards['src']))} }")
     hs = [r["h"] for r in doc["b"]]
     p50, p95 = bag.percentiles(hs, (50.0, 95.0))
     print(f"\nwrote {out_path(area, 'buildings')} ({os.path.getsize(out_path(area, 'buildings')) / 1e6:.1f} MB)")
