@@ -12,7 +12,10 @@ import { asTreesFile } from '../../src/scripts/climate-engine/vegetation-layer.t
 
 const ROOT = new URL('../../', import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(p, ROOT), 'utf8'));
-const AREAS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
+const WAVE1 = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
+/** Wave 2 (next-areas/wave2/WAVE2-PLAN.md): data and exports only; the front end registers them in a later step. */
+const WAVE2 = ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'];
+const AREAS = [...WAVE1, ...WAVE2];
 const pub = (id, s = '') => json(`public/heat-map/data/${id}${s}.json`);
 const data = (id, layer) => json(`data/cities/hyderabad/${id}-${layer}.json`);
 
@@ -155,7 +158,7 @@ const S2_FVC_CROSS_CHECK = { 'jubilee-hills': 0.347, 'hitec-madhapur': 0.189, 'g
 
 test('surface: three measured rows on 280 x 280 grids, no sun floor, agreeing with the independent FVC reader', () => {
   const wards = json('public/heat-map/data/surface-meta.json').wards;
-  for (const id of AREAS) {
+  for (const id of WAVE1) {
     const m = wards[id];
     assert.ok(m, `${id}: no surface-meta.json row`);
     assert.equal(m.level, 'measured');
@@ -166,5 +169,41 @@ test('surface: three measured rows on 280 x 280 grids, no sun floor, agreeing wi
     assert.ok(Math.abs(m.fvc_mean - S2_FVC_REPRO[id]) <= 0.0002, `${id}: fvc_mean ${m.fvc_mean} against the same scenes read independently, ${S2_FVC_REPRO[id]}`);
     assert.ok(Math.abs(m.fvc_mean - S2_FVC_CROSS_CHECK[id]) <= 0.006, `${id}: fvc_mean ${m.fvc_mean} against the 44QKE-only study, ${S2_FVC_CROSS_CHECK[id]}`);
     assert.ok(existsSync(new URL(`public/heat-map/data/${id}-surface.png`, ROOT)));
+  }
+});
+
+/* Wave 2: the same exporter and reader (30 scenes each, Hussain Sagar 29). No independent reader has been run on these squares yet,
+   so the rows are pinned as measured (6 Dec 2026); `veg` in the registry is round(fvc_mean, 3). */
+const WAVE2_FVC = { 'moosapet-erragadda': 0.1757, 'ameerpet-punjagutta': 0.2643, 'hussain-sagar': 0.2035, 'kokapet-neopolis': 0.2230,
+  'financial-district': 0.2869 };
+
+test('surface: five wave-2 measured rows on 280 x 280 grids, no sun floor, as measured', () => {
+  const wards = json('public/heat-map/data/surface-meta.json').wards;
+  for (const id of WAVE2) {
+    const m = wards[id];
+    assert.ok(m, `${id}: no surface-meta.json row`);
+    assert.equal(m.level, 'measured');
+    assert.equal(m.grid, 280);
+    assert.equal(m.footprint_m, 2800);
+    assert.equal(m.sunElevationFloorDeg, undefined);
+    assert.equal(m.fvc_mean, WAVE2_FVC[id]);
+    assert.ok(m.albedo_mean > 0 && m.albedo_mean < 0.5 && m.veg_std > 0.05, `${id}: a flat or implausible surface`);
+    assert.ok(existsSync(new URL(`public/heat-map/data/${id}-surface.png`, ROOT)));
+  }
+});
+
+test('wave 2: the Buddha statue on Gibraltar Rock is not a building, and no unbuilt tower is extruded to a planned height', () => {
+  const hs = data('hussain-sagar', 'buildings');
+  assert.ok(!hs.b.some((r) => r.src_id.startsWith('e4ca15a1-153a-425a-a3b9-31276d99b48a')), 'the statue footprint must not be extruded');
+  const planned = { 'kokapet-neopolis': ['7d89e65d'], 'financial-district': ['15420350'] };    // SAS Crown 235 m, ICICI Towers 112 m (heights/REPORT.md)
+  for (const [id, ids] of Object.entries(planned)) {
+    for (const r of data(id, 'buildings').b.filter((x) => ids.some((p) => x.src_id.startsWith(p)))) {
+      assert.ok(!['published', 'floors'].includes(r.hSource), `${id} ${r.src_id}: an unbuilt tower took a ${r.hSource} height`);
+    }
+  }
+  for (const id of WAVE2) {
+    for (const r of data(id, 'buildings').b) {
+      if (r.hRef) assert.doesNotMatch(r.hRef.url, /skyscrapercenter\.com|ctbuh\.org|List_of_tallest/i, `${id} ${r.src_id}: an E5 source shipped`);
+    }
   }
 });

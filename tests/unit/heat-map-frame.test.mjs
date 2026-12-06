@@ -123,7 +123,8 @@ test('altitude keeps MapLibre\'s own metre, because heights are drawn in it', ()
    so those are what is pinned: each row's ring, through the shipped transform, against the lon/lat ring of the same building in
    `data/cities/hyderabad/{area}-buildings.json` (rows are 1:1 with the data file; hyderabad-artefacts.test.mjs pins that). The
    origin is the exported `center`. Rows carry 0.1 m rounding, so the bound is the rounding's, not the frame's. */
-const HYDERABAD = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'];
+const HYDERABAD = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit',
+  'moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'];
 
 async function measureExported(area, project) {
   const doc = JSON.parse(await readFile(join(ROOT, `public/heat-map/data/${area}.json`), 'utf8'));

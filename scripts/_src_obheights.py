@@ -868,6 +868,30 @@ def self_test() -> None:
             else:
                 raise AssertionError(f"{bad} must refuse")
 
+    # wave 2: every do_not_use reason refuses; the ground allowance is +4 m on residential floors with no podium/stilt stated, else 0
+    def w2(**kw: str) -> dict[str, str]:
+        base = {"name": "R", "best_height_m": "66", "best_height_basis": "floors estimate (medium; 3.3 m/storey)", "build_status": "built",
+                "use_class": "residential", "podium_stilt_above_ground": "", "ground_allowance_m": "0", "source_type": "press",
+                "overture_id": "id-r", "match_method": "hint (agent-identified footprint)", "in_square": "yes", "e5_db_derived": "",
+                "floors_flag": "", "do_not_use": "", "source_url": "http://r"}
+        return base | kw
+    assert wave2_skip(w2()) is None and wave2_height(w2()) == ("floors", 70.0)
+    assert wave2_height(w2(podium_stilt_above_ground="3")) == ("floors", 66.0) and wave2_height(w2(use_class="office/IT")) == ("floors", 66.0)
+    assert wave2_height(w2(best_height_basis="published (medium)")) == ("published", 66.0)
+    for kw, why in (({"do_not_use": "x"}, "do_not_use"), ({"e5_db_derived": "yes"}, "e5"), ({"best_height_basis": "floors estimate (low; 3.3"}, "basis"),
+                    ({"best_height_basis": "Open Buildings 2.5D median"}, "basis"), ({"build_status": "under construction"}, "unfinished"),
+                    ({"floors_flag": "LOWER_BOUND (not used)"}, "lower_bound"), ({"source_type": "listing"}, "listing_osm"),
+                    ({"match_method": "none within 40 m"}, "unlocated"), ({"overture_id": ""}, "unlocated"), ({"in_square": "no (outside)"}, "outside"),
+                    ({"name": "Prestige Tranquil (Towers 1-4)"}, "unreliable")):
+        assert wave2_skip(w2(**kw)) == why, (kw, wave2_skip(w2(**kw)))
+    assert wiki_list_only("https://en.wikipedia.org/w/index.php?title=List_of_tallest_buildings_in_Hyderabad&oldid=1")
+    assert not wiki_list_only("https://en.wikipedia.org/wiki/GVK_One") and not wiki_list_only("http://a; https://en.wikipedia.org/wiki/List_of_tallest_x")
+    wl = Anchor("published", Metres(101.05), {"id": "towers-audited:p", "url": "https://en.wikipedia.org/w/index.php?title=List_of_tallest_buildings_in_Hyderabad"})
+    fd = _city.AREAS["financial-district"]
+    assert anchors_for(_city.AREAS["jubilee-hills"], {"p": wl}, {}) == {"p": wl}, "wave 1 reads its anchors untouched"
+    assert anchors_for(fd, {"p": wl, "f": flo}, {"f": pub}) == {"f": pub}, "wave 2: list-only dropped, published beats floors"
+    assert ob_tiles(_city.AREAS["kokapet-neopolis"]) == ("tile_0PX-jEEaiBo.tif", "tile_f00yNfQ-CZo.tif") and ob_tiles(fd) == OB_TILES
+
     # UT-GLOBUS match: the polygon with the largest share >= 50 %, height clipped to [0, 150]; None when no polygon covers half
     foot = [shapely.box(0, 0, 10, 10), shapely.box(100, 0, 110, 10), shapely.box(200, 0, 210, 10), shapely.box(300, 0, 310, 10)]
     polys = [shapely.box(-1, -1, 7, 11), shapely.box(100, 0, 104, 10), shapely.box(200, 0, 230, 10), shapely.box(205, 0, 209, 10)]
