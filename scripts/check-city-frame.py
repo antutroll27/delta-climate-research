@@ -1005,10 +1005,14 @@ def terrain_guard(gid: str, name: str, evidence: str, grids: dict[str, npt.NDArr
         per: dict[str, dict[str, Any]] = {}
         worst, best_flip = 0.0, float("inf")
         ok = True
+        usable = [a for a in areas if len(ref_points(a, ref)[1]) >= G6_MIN_POINTS]
+        if not usable:
+            return pending(gid, name, f"no square has {G6_MIN_POINTS} ICESat-2 ground-line samples")
         for a in areas:
             xy, z = ref_points(a, ref)
-            if len(z) < G6_MIN_POINTS:
-                return pending(gid, name, f"{a.id}: {len(z)} ICESat-2 ground-line samples, under {G6_MIN_POINTS}")
+            if a not in usable:            # wave 2: Moosapet-Erragadda has 89; recorded, never passed
+                per[a.id] = {"samples": len(z), "status": f"not applicable: under {G6_MIN_POINTS} ICESat-2 ground-line samples"}
+                continue
             good, north, ctl = judge(G6_RULE, partial(rmse_only, grids[a.id], a.size_m, xy, z), m or IDENT)
             per[a.id] = {"samples": len(z), "rmseM": round(north, 3), "medianOffsetM": round(terrain_rmse(grids[a.id], a.size_m, xy, z, m or IDENT)[1], 2),
                          "controlsRmseM": {k: round(v, 2) for k, v in ctl.items()}, "passes": good}
@@ -1086,11 +1090,23 @@ def basin_moved(h: npt.NDArray[np.float64], size_m: float, ctx: CityContextFile,
     return basin_depth(h, size_m, water_polys_moved(ctx, m))
 
 
+#: The squares G6w does not judge. MEASURED on wave 2 (6 Dec 2026), the basin statistic does not discriminate there: north-up basin
+#: 4.59 / 2.02 / 4.57 / -2.00 / 6.26 m with a flip control at 1.12 / 3.63 / 2.39 / 7.09 / 6.39 m (Moosapet, Ameerpet, Hussain Sagar, Kokapet,
+#: Financial District): the Hussain Sagar bund and Necklace Road ring the lake, and the Kokapet and FD tanks sit in cut layouts. Those squares
+#: are recorded as not applicable, never passed; G6 and G8 (the land-only ICESat-2 ground line) carry their terrain registration.
+G6W_NOT_APPLICABLE: Final = frozenset(_city.HYDERABAD_WAVE2)
+
+
 def gh6w(areas: Sequence[Area]) -> GuardRecord:
     docs = {a.id: (terrain_grid(cast(CityTerrainFile, load(a, "terrain"))), cast(CityContextFile, load(a, "context"))) for a in areas}
+    skipped = [a for a in areas if a.id in G6W_NOT_APPLICABLE]
+    areas = [a for a in areas if a.id not in G6W_NOT_APPLICABLE]
+    if not areas:
+        return pending("G6w", "water basins in the terrain", "no square where the basin statistic discriminates")
 
     def run(m: Mutation | None) -> GuardRecord:
-        per: dict[str, dict[str, Any]] = {}
+        per: dict[str, dict[str, Any]] = {a.id: {"status": "not applicable: the basin statistic does not discriminate in this square (measured)",
+                                                 "basinDepthM": round(basin_moved(docs[a.id][0], a.size_m, docs[a.id][1], IDENT), 2)} for a in skipped}
         ok, worst, best = True, float("inf"), float("inf")
         for a in areas:
             h, ctx = docs[a.id]
@@ -1220,7 +1236,16 @@ class LandmarkH(TypedDict):
 HYD_LANDMARKS: Final = (("jubilee-hills", "Peddamma temple", "Q7159040", 1000.0), ("jubilee-hills", "State Art Gallery", "Q125768244", 1000.0),
                         ("jubilee-hills", "Jubilee Hills Check Post metro station", "Q64038090", 2000.0),
                         ("hitec-madhapur", "Avasa Hotel", "Q111401971", 4000.0), ("hitec-madhapur", "Raidurg metro station", "Q58814837", 1900.0),
-                        ("gachibowli-iiit", "IIIT Hyderabad", "Q1666653", 7000.0), ("gachibowli-iiit", "Gachibowli Indoor Stadium", "Q5516201", 4000.0))
+                        ("gachibowli-iiit", "IIIT Hyderabad", "Q1666653", 7000.0), ("gachibowli-iiit", "Gachibowli Indoor Stadium", "Q5516201", 4000.0),
+                        # Wave 2 (next-areas/wave2/p2c/wd_around_wave2.py: Wikidata items inside each square whose P625 lies in an Overture footprint;
+                        # 70 % rule as above). Moosapet-Erragadda has none in a footprint over 460 m2, so G4 is not applicable there. Hussain Sagar
+                        # uses a cinema only (WAVE2-PLAN section 8: no statue, memorial or civic building as a reference).
+                        ("ameerpet-punjagutta", "Ameerpet metro station", "Q56701862", 4400.0), ("ameerpet-punjagutta", "Hyderabad Central", "Q5953861", 2700.0),
+                        ("ameerpet-punjagutta", "Punjagutta Metro Station", "Q58814848", 2500.0), ("hussain-sagar", "Prasads IMAX", "Q7238450", 4100.0),
+                        ("kokapet-neopolis", "SAS Crown", "Q141253578", 10700.0), ("kokapet-neopolis", "Andhra Bank Kokapet branch", "Q73525866", 700.0),
+                        ("financial-district", "Sheraton Hyderabad Hotel", "Q111401991", 2000.0),
+                        ("financial-district", "HDFC Bank Financial District branch", "Q66651932", 2100.0),
+                        ("financial-district", "HDFC Bank Golf View, Nanakramguda branch", "Q132161690", 1100.0))
 #: A generic client name: the request carries nothing about this project.
 WIKIDATA_UA: Final = "wikidata-coordinate-check/1.0"
 
@@ -1328,7 +1353,7 @@ def gh4(areas: Sequence[Area]) -> GuardRecord:
             ar = shapely.area(np.asarray(polys, dtype=object))
             return max(nearest_large_m(polys, ar, x, y, lm["minAreaM2"]) for (x, y), lm in zip(pts, mine))
         return stat
-    return per_area_guard("G4", "landmarks", "Wikidata P625 for 7 landmarks (landmarks.json)", "largest distance from a landmark to the nearest footprint of plausible area, m",
+    return per_area_guard("G4", "landmarks", f"Wikidata P625 for {len(HYD_LANDMARKS)} landmarks (landmarks.json)", "largest distance from a landmark to the nearest footprint of plausible area, m",
                           f"north-up <= {G4_NORTH_MAX_M:g} m for EACH; every mutation pushes at least one landmark beyond it", areas, ALL_NAMES, G4_RULE, stat_of)
 
 
@@ -1368,7 +1393,7 @@ def gh5(areas: Sequence[Area]) -> GuardRecord:
     def run(m: Mutation | None) -> GuardRecord:
         good, north, ctl = judge(G5_RULE, stat, m or IDENT)
         h, _, total = pairs(m or IDENT)
-        return record("G5", "heights vs ICESat-2 roofs", "ICESat-2 ATL03 roof photons (an independent laser) at 89 crossed buildings, gap cap 200 m; paired by position",
+        return record("G5", "heights vs ICESat-2 roofs", f"ICESat-2 ATL03 roof photons (an independent laser) at {len(refd['rows'])} crossed buildings, gap cap 200 m; paired by position",
                       "Spearman rho between shipped h and the laser's roof height (-1 where under 80 % of the laser's buildings are found under its points)",
                       f"north-up >= {G5_RULE.limit:g} with >= {G5_MIN_MATCHED:.0%} of the laser buildings matched; flips <= 1/{G5_RULE.ratio:g}; shifts <= 1/{G5_RULE.margin:g}",
                       "pass" if good else "fail", north, ctl["ns-flip"], matchedShare=round(len(h) / total, 3), pairs=len(h), controls={k: round(v, 3) for k, v in ctl.items()},
