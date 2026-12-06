@@ -2,7 +2,8 @@
  * Hyderabad's user-visible words about heights and wards, in ONE file so they can be audited against their sources.
  *
  * EVERY HEIGHTS SENTENCE COMES FROM /Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md (post-audit, 2026-12-05,
- * with Amendment 1 of 2026-12-06, which supersedes its scope sentence, Amendment 3's band wording and Amendment 4's label), used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
+ * with Amendment 1 of 2026-12-06, which supersedes its scope sentence, Amendment 3's band wording, Amendment 4's label, Amendment 4a's
+ * tooltip sentence and Amendment 5's measured-in-2023 sentence), used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
  * dataset "over-reads" offices, never blames the terrain for the low bias, never gives a per-building precision, never calls a
  * tall-building or Gachibowli height "validated", and never quotes CTBUH. A test (tests/unit/hyderabad-copy.test.mjs) pins
  * the forbidden phrases out and the badge rule in.
@@ -87,6 +88,13 @@ export const HEIGHTS_BAND = '8 in 10 similar buildings fall in this range — fr
   + 'measurements and published floor counts, buildings under 40 m.';
 
 /**
+ * HEIGHTS-STATEMENT.md Amendment 5 (founder D-wave2), verbatim: part-built structures keep their measured 2023 height; no planned
+ * height ships. One sentence for ALL areas, in the methods card and at the end of every buildings file's `heightNote`
+ * (scripts/_src_obheights.py _AS_MEASURED).
+ */
+export const HEIGHTS_AS_MEASURED = 'Heights are as measured in 2023; buildings under construction then are shown at the height they had reached.';
+
+/**
  * The ground-height sentence (founder D8), verbatim. The same words end the `note` of every Hyderabad `{area}-terrain.json`
  * (scripts/export-city-obos.py GLO30_GROUND_NOTE; tests/unit/hyderabad-artefacts.test.mjs pins the two equal).
  */
@@ -135,6 +143,11 @@ export function wardsRow(area: string): { readonly k: 'Wards'; readonly v: strin
 /** The methods card's band row (HeatCards.astro), as `wardsRow`: Amendment 3's sentence for Hyderabad's areas, null elsewhere. */
 export function bandRow(area: string): { readonly k: 'Height range'; readonly v: string } | null {
   return isHyderabadAreaId(area) ? { k: 'Height range', v: HEIGHTS_BAND } : null;
+}
+
+/** The methods card's measured-when row (HeatCards.astro), as `wardsRow`: Amendment 5's sentence for Hyderabad's areas, null elsewhere. */
+export function asMeasuredRow(area: string): { readonly k: 'Height date'; readonly v: string } | null {
+  return isHyderabadAreaId(area) ? { k: 'Height date', v: HEIGHTS_AS_MEASURED } : null;
 }
 
 /**

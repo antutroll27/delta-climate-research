@@ -5,7 +5,9 @@
 // fold for the notes (rings, greenery, sources). On a phone the same card is a short peek above the sheet that grows (#bcExpand, #bcGrip); nothing is cloned.
 import Sym from './Sym.astro';
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
+import { declaresOptional } from '../../../scripts/climate-engine/scope/paths.ts';
 interface Props { scope: ResolvedScope }
+const { scope } = Astro.props;
 ---
 <div class="bcard card" id="bcard" hidden role="dialog" aria-label="Selected building" data-peek="1">
   <span class="lead" aria-hidden="true"></span>
@@ -101,6 +103,6 @@ interface Props { scope: ResolvedScope }
       <p class="bc-prov" id="bcSrc"></p>
     </details>
     {/* PHONE ONLY: the peek's one door to the whole card (the same #bcard grows; nothing is cloned). Hidden off a phone. */}
-    <button class="bc-expand" id="bcExpand" type="button" aria-controls="bcBody" aria-expanded="false">All details and payback</button>
+    <button class="bc-expand" id="bcExpand" type="button" aria-controls="bcBody" aria-expanded="false">{declaresOptional(scope.key, 'pv') ? 'All details and payback' : 'All details'}</button>
   </div>
 </div>

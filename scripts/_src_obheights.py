@@ -14,7 +14,8 @@ browser indexes):
   ob25d             Google Open Buildings 2.5D (2023) median over the footprint's positive band-2 pixels, up to 40.0 m. The pre-registered
                     ratio fit came out r = 1.0 (`height-rule.json`), so nothing is "corrected": h IS the raw median. `hb` is the 80 % band.
   ob25d-unverified  the same raw median above 40 m. OB is censored near 98 m, and nothing is verified there: no band.
-  fill              no accepted OB median (under 20 % positive pixels, or off the tiles): the shared 2.5 m.
+  fill              no accepted OB median (under 20 % positive pixels, or off the tiles), or an accepted median below 2.5 m (rule L1 of
+                    heights-PREREG Amendment A: under the shared fill height a median is not a usable building height): the shared 2.5 m.
 
 OB MEDIAN is the research routine (`height-rule/fit_ratio.py::ob_stat`) reproduced pixel for pixel: band 2, a windowed read, `geometry_mask`
 (not all-touched), nodata -99, accepted only if at least 20 % of the footprint's pixels are > 0. `height-rule/ob_stats.csv` is the PARITY
@@ -38,7 +39,7 @@ import re
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Final, Literal, NamedTuple, cast, get_args
+from typing import Any, Final, Literal, NamedTuple, TypedDict, cast, get_args
 from urllib.parse import parse_qs, urlparse
 
 import duckdb
@@ -75,6 +76,9 @@ RASTER_PAD_M: Final = 300.0
 OB_FORBIDDEN_NAMES: Final = ("Vasavi GP Trends", "Phoenix Centaurus", "Prestige High Fields Tower 9", "Prestige High Fields Tower 10",
                              "Qualcomm Commerzone")                    # HEIGHTS-STATEMENT forbidden claim 8
 UNFINISHED: Final = frozenset({"under construction", "proposed"})
+#: Rule L1 (heights-PREREG Amendment A): an accepted OB median below this is not a building height and takes the fill rung. It is the
+#: pre-existing fill height, chosen before any count; a median of exactly 2.5 m stays ob25d.
+OB_VALIDITY_FLOOR_M: Final = _city.FILL_HEIGHT_M
 
 #: sha256 of every input, by file name. Verified before the first read; a mismatch refuses.
 SHA256: Final[dict[str, str]] = {
@@ -118,6 +122,8 @@ _TOWERS: Final = (                                       # Amendment 2 (E5 in pr
 _LANDMARKS: Final = (
     "Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey height, then the Open "
     "Buildings median. They are not individually laser-verified.")
+_AS_MEASURED: Final = (                                  # Amendment 5 (founder D-wave2): one sentence, ALL areas, after the statement
+    "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached.")
 _UTGLOBUS_STATEMENT: Final = (
     "UT-GLOBUS heights are less reliable than Open Buildings 2.5D: 34 of the 130 laser-checked buildings had no match, and the values are much "
     "more scattered in HITEC City (mean absolute error 15 m against 5.6 m).")
@@ -133,8 +139,9 @@ CROSS_CHECK: Final = (f"UT-GLOBUS height of the polygon covering at least {UTGLO
 
 
 def height_note(area_id: str) -> str:
-    """The user-visible note for one area: HEIGHTS-STATEMENT sentences only (primary, this area's scope, towers, landmarks)."""
-    return " ".join((_PRIMARY, _SCOPE[area_id], _TOWERS, _LANDMARKS))
+    """The user-visible note for one area: HEIGHTS-STATEMENT sentences only (primary, this area's scope, towers, landmarks, then
+    Amendment 5's measured-in-2023 sentence)."""
+    return " ".join((_PRIMARY, _SCOPE[area_id], _TOWERS, _LANDMARKS, _AS_MEASURED))
 
 
 # ── inputs ─────────────────────────────────────────────────────────────────
@@ -193,6 +200,9 @@ class Anchor:
     rung: Literal["published", "floors"]
     height_m: Metres
     ref: HRef
+    #: the floor count behind a `floors` height (None on `published`), and the table's name for the building ("" if none)
+    floors: float | None = None
+    name: str = ""
 
 
 def _num(v: str) -> float | None:
@@ -266,7 +276,8 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
                 if refused is not None:
                     refused.append(f"landmark-heights-v2:{oid}")
                 continue
-            found.append((HEIGHT_TIERS.index(rung), 0, oid, Anchor(rung, Metres(h), {"id": f"landmark-heights-v2:{oid}", "url": url})))
+            found.append((HEIGHT_TIERS.index(rung), 0, oid, Anchor(rung, Metres(h), {"id": f"landmark-heights-v2:{oid}", "url": url},
+                                                                    fl if rung == "floors" else None, row["name"].strip())))
     with open(verify(towers_csv, pinned), encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
             oid = row["overture_id"].strip()
@@ -280,7 +291,7 @@ def read_anchors(landmarks_csv: str, towers_csv: str, pinned: dict[str, str] = S
                 if refused is not None:
                     refused.append(f"towers-audited:{oid}")
                 continue
-            found.append((0, 1, oid, Anchor("published", Metres(h), {"id": f"towers-audited:{oid}", "url": url})))
+            found.append((0, 1, oid, Anchor("published", Metres(h), {"id": f"towers-audited:{oid}", "url": url}, None, row["name"].strip())))
     out: dict[str, Anchor] = {}
     for _, _, oid, a in sorted(found, key=lambda t: (t[0], t[1])):
         out.setdefault(oid, a)
@@ -308,6 +319,7 @@ class UseOverride:
     was_m: Metres | None
     source_url: str
     quote: str
+    name: str = ""
 
 
 def read_overrides(path: str) -> list[UseOverride]:
@@ -318,7 +330,7 @@ def read_overrides(path: str) -> list[UseOverride]:
         if r["field"] != "use_class" or r["value"] not in get_args(Use):
             raise SystemExit(f"anchor override {r['overtureId']}: unsupported {r['field']}={r['value']}")
         was = None if r["wasM"] is None else Metres(float(r["wasM"]))
-        out.append(UseOverride(r["overtureId"], cast(Use, r["value"]), int(r["floors"]), was, r["sourceUrl"], r["quote"]))
+        out.append(UseOverride(r["overtureId"], cast(Use, r["value"]), int(r["floors"]), was, r["sourceUrl"], r["quote"], str(r.get("name", ""))))
     return out
 
 
@@ -332,7 +344,8 @@ def apply_overrides(anchors: dict[str, Anchor], overrides: Sequence[UseOverride]
             raise SystemExit(f"anchor override {o.overture_id}: expected {'no anchor' if o.was_m is None else f'a floors anchor of {o.was_m} m'}, found {a}")
         h = floors_height(o.floors, o.use)
         assert h is not None
-        out[o.overture_id] = Anchor("floors", h, {"id": f"anchor-overrides:{o.overture_id}", "url": o.source_url})
+        out[o.overture_id] = Anchor("floors", h, {"id": f"anchor-overrides:{o.overture_id}", "url": o.source_url}, float(o.floors),
+                                    o.name or (a.name if a is not None else ""))
     return out
 
 
@@ -574,7 +587,7 @@ def decide(rule: HeightRule, anchor: Anchor | None, ob: ObStat | None) -> Height
     """The first rung that applies. `r` is 1.0 (asserted on load), so `h` is the median itself; the band is [h + lo, h + hi], low end >= 0."""
     if anchor is not None:
         return Height(float(anchor.height_m), anchor.rung, None, anchor.ref)
-    if ob is not None and ob.median_m is not None:
+    if ob is not None and ob.median_m is not None and float(ob.median_m) >= float(OB_VALIDITY_FLOOR_M):
         h = rule.r * float(ob.median_m)
         if h <= float(rule.fit_max_m):
             return Height(h, "ob25d", [round(max(0.0, h + float(rule.band_lo)), 1), round(h + float(rule.band_hi), 1)], None)
@@ -775,6 +788,77 @@ def build_area(area: Area, raw: str, retrieved: str, rule: HeightRule, anchors: 
     return doc, rep
 
 
+# ── card fields and footprint provenance (QA M3, M10) ────────────────────────
+
+#: Overture's dataset strings -> the provenance key the browser shows, and whether a human traced it (Kolkata's table, build-footprint-provenance.py).
+DATASETS: Final[dict[str, tuple[str, bool]]] = {
+    "OpenStreetMap": ("osm", True), "Google Open Buildings": ("google", False), "Microsoft ML Buildings": ("microsoft", False)}
+
+
+class CardsFile(TypedDict):
+    """`data/cities/hyderabad/<area>-cards.json`, written beside the buildings file from the same archive read, so the export needs no raw
+    data. `names` and `floors` are keyed by the buildings file's `src_id`; `src` and `confidence` run parallel to its `b`."""
+    city: str
+    area: str
+    release: str
+    note: str
+    names: dict[str, str]
+    floors: dict[str, int]
+    src: list[str]
+    confidence: list[float]
+
+
+def clean_name(raw: str | None) -> str | None:
+    """Whitespace stripped and collapsed; None when empty. A name carrying `<` or `>` is refused (it would reach a card as text)."""
+    if raw is None:
+        return None
+    s = " ".join(raw.split())
+    if "<" in s or ">" in s:
+        raise SystemExit(f"building name {s!r} carries '<' or '>': refused")
+    return s or None
+
+
+def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, tuple[str | None, str, float | None]]:
+    """id -> (names.primary, first source's dataset, its confidence), for exactly `ids`, from the sha-verified buildings archive."""
+    con = duckdb.connect()
+    rows = con.execute(f"SELECT id, names.primary, sources[1].dataset, sources[1].confidence FROM read_parquet('{verify(parquet)}') "
+                       "WHERE id IN (SELECT unnest(?::VARCHAR[])) ORDER BY id", [sorted(ids)]).fetchall()
+    out = {str(i): (None if n is None else str(n), str(d or ""), None if c is None else float(c)) for i, n, d, c in rows}
+    if missing := ids - set(out):
+        raise SystemExit(f"{len(missing)} footprint id(s) are not in the archive, e.g. {sorted(missing)[:3]}")
+    return out
+
+
+def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor]) -> CardsFile:
+    """The card fields of each row: a name (Overture `names.primary`, else the landmark table's name on an anchored row), the integer floor
+    count of a `floors` row (the count its height was computed from), and the footprint's source dataset with its confidence (-1: none)."""
+    meta = read_overture_meta(os.path.join(raw, "overture", "overture-2026-11-18.0-buildings.parquet"),
+                              {r["src_id"].split("#")[0] for r in doc["b"]})
+    names: dict[str, str] = {}
+    floors: dict[str, int] = {}
+    src: list[str] = []
+    conf: list[float] = []
+    for r in doc["b"]:
+        oid = r["src_id"].split("#")[0]
+        primary, dataset, c = meta[oid]
+        a = anchors.get(oid) if r["hSource"] in ("published", "floors") else None
+        if (name := clean_name(primary) or (clean_name(a.name) if a is not None else None)) is not None:
+            names[r["src_id"]] = name
+        if r["hSource"] == "floors":
+            if a is None or a.floors is None or not float(a.floors).is_integer() or a.floors <= 0:
+                raise SystemExit(f"{r['src_id']}: a floors row without a positive whole floor count ({a})")
+            floors[r["src_id"]] = int(a.floors)
+        if dataset not in DATASETS:
+            raise SystemExit(f"{r['src_id']}: footprint dataset {dataset!r} is not in DATASETS")
+        src.append(DATASETS[dataset][0])
+        conf.append(round(c, 3) if c is not None else -1.0)
+    return CardsFile(city=area.city, area=area.id, release="Overture Maps 2026-11-18.0",
+                     note=("names: Overture names.primary (OpenStreetMap contributors, ODbL 1.0), else the landmark table's name on a "
+                           "published/floors row; floors: the floor count a floors-rung height is computed from; src/confidence: each row's "
+                           "footprint dataset and its published confidence (-1: none published), parallel to the buildings file's b"),
+                     names=names, floors=floors, src=src, confidence=conf)
+
+
 # ── self-test ──────────────────────────────────────────────────────────────
 
 def _write_tile(path: str, left: float, top: float, band2: npt.NDArray[np.float32]) -> None:
@@ -806,6 +890,26 @@ def self_test() -> None:
     assert decide(rule, None, ob(97.5)).rung == "ob25d-unverified"
     f = decide(rule, None, ob(None))
     assert (f.rung, f.h, f.hb) == ("fill", 2.5, None) and decide(rule, None, None).rung == "fill"
+    # rule L1: an accepted median below 2.5 m takes the fill rung (h 2.5, no band); 2.5 m itself stays ob25d
+    assert float(OB_VALIDITY_FLOOR_M) == 2.5
+    for med in (0.01, 1.0, 2.49, 2.4999):
+        lo = decide(rule, None, ob(med))
+        assert (lo.rung, lo.h, lo.hb, lo.ref) == ("fill", 2.5, None, None), (med, lo)
+    at = decide(rule, None, ob(2.5))
+    assert (at.rung, at.h, at.hb) == ("ob25d", 2.5, [0.0, 9.6]), at
+    assert decide(rule, flo, ob(1.0)).rung == "floors"                 # an anchor still wins over a sub-floor median
+    assert _AS_MEASURED == "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached."
+    for area in _SCOPE:                                                 # Amendment 5 ends every area's note, after the statement
+        assert height_note(area).endswith(f"{_LANDMARKS} {_AS_MEASURED}"), area
+    # card names: whitespace normalised, empty dropped, markup refused
+    assert clean_name("  My Home\tTwitza \n") == "My Home Twitza" and clean_name(" ") is None and clean_name(None) is None
+    for markup in ("<b>x</b>", "a > b"):
+        try:
+            clean_name(markup)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError(f"{markup!r} must refuse")
     # the band's low end clamps at 0
     assert decide(rule, None, ob(3.0)).hb == [0.0, 10.1] and decide(rule, None, ob(6.22)).hb == [0.0, 13.3]
     assert HEIGHT_TIERS == ("published", "floors", "ob25d", "ob25d-unverified", "fill")
@@ -894,10 +998,11 @@ def self_test() -> None:
         # a use override re-types a floors anchor of the stated height; any other anchor state refuses
         ov = UseOverride("id-d", "office/IT", 20, Metres(24.0), "http://dev", "q")
         moved = apply_overrides(got, [ov])
-        assert moved["id-d"] == Anchor("floors", Metres(80.0), {"id": "anchor-overrides:id-d", "url": "http://dev"}) and got["id-d"].height_m == 24.0
+        assert moved["id-d"] == Anchor("floors", Metres(80.0), {"id": "anchor-overrides:id-d", "url": "http://dev"}, 20.0, got["id-d"].name) \
+            and got["id-d"].height_m == 24.0 and got["id-d"].floors is not None
         # an override of a footprint the tables leave without an anchor (was_m None) supplies the floors itself
         assert apply_overrides(got, [UseOverride("id-zz", "residential", 25, None, "http://dev2", "q")])["id-zz"] == \
-            Anchor("floors", Metres(82.5), {"id": "anchor-overrides:id-zz", "url": "http://dev2"})
+            Anchor("floors", Metres(82.5), {"id": "anchor-overrides:id-zz", "url": "http://dev2"}, 25.0, "")
         for bad in (UseOverride("id-a", "office/IT", 20, Metres(50.0), "u", "q"), UseOverride("id-d", "office/IT", 20, Metres(70.0), "u", "q"),
                     UseOverride("id-zz", "office/IT", 20, Metres(24.0), "u", "q"), UseOverride("id-d", "office/IT", 20, None, "u", "q")):
             try:

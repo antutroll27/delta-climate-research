@@ -368,9 +368,7 @@ export function layerAvailability(id: LayerId, key: AreaKey, caps: Capabilities)
   if (typeof needs === 'object') {
     if (caps[needs.cap]) return AVAILABLE;
     return refuse(
-      `no ${needs.cap} token — this layer is served from the ${needs.cap} API, not from a `
-      + 'shipped artefact, and the whole feature is tree-shaken out of a build whose '
-      + 'token is unset');
+      `not available on this site — this layer comes from ${needs.cap}, which is not connected here`);
   }
 
   /* `area` is non-null from here — the page-level refusal above returned on the

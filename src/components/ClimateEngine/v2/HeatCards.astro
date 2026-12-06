@@ -4,14 +4,14 @@
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import Sym from './Sym.astro';
 import { heatAccuracyClaim } from '../../../scripts/climate-engine/scope/accuracy-claim.ts';
-import { bandRow, terrainRow, wardsRow } from '../../../data/hyderabad-copy.ts';
+import { asMeasuredRow, bandRow, terrainRow, wardsRow } from '../../../data/hyderabad-copy.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
 /* The tier decides whether this city may print Kolkata's bands, caveats and "checked" wording (scope/accuracy-claim.ts). */
 const claim = heatAccuracyClaim(scope.tier, scope.city.id);
 /* Hyderabad only (each null elsewhere), printed whatever the claim, beside "ward boundary": what the card's "likely X–Y m" band
-   means (D4), the ground height (D8), and which ward map the body's numbers come from. */
-const notes = [bandRow(scope.area.id), terrainRow(scope.area.id), wardsRow(scope.area.id)].filter((r) => r !== null);
+   means (D4), when the heights were measured (Amendment 5), the ground height (D8), and which ward map the body's numbers come from. */
+const notes = [bandRow(scope.area.id), asMeasuredRow(scope.area.id), terrainRow(scope.area.id), wardsRow(scope.area.id)].filter((r) => r !== null);
 ---
 <article class="card" data-v2-card="heat-legend" data-sections="heat" data-ramp-words="abs">
   <div class="row"><span class="micro">What the colours mean</span><span class="kind modelled">modelled</span></div>

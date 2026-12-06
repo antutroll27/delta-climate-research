@@ -94,11 +94,11 @@ export const LICENCES: Readonly<Record<string, { readonly licence: string; reado
   },
   'ECOSTRESS L2T LSTE v002': {
     licence: 'NASA data policy (open)', holder: 'NASA JPL / LP DAAC', url: 'https://lpdaac.usgs.gov/products/eco_l2t_lstev002/',
-    note: 'thermal validation only — never a model input.',
+    note: 'thermal check only — never a model input.',
   },
   'ICESat-2': {
     licence: 'NASA data policy (open)', holder: 'NASA / NSIDC', url: 'https://nsidc.org/data/icesat-2',
-    note: 'height validation transects. Verdict: underpowered (see HEIGHTS).',
+    note: 'height check transects. Verdict: underpowered (see HEIGHTS).',
   },
   'Met Norway': {
     licence: 'NLOD-2.0 / CC-BY-4.0', holder: 'Norwegian Meteorological Institute', url: 'https://api.met.no/doc/License',
@@ -155,8 +155,8 @@ const KOLKATA_LAYERS: readonly { readonly layer: string; readonly dataset: strin
   { layer: 'canopy / trees',              dataset: 'Meta / WRI Canopy Height Map' },
   { layer: 'meteorological forcing',      dataset: 'NASA POWER' },
   { layer: 'live ambient readout',        dataset: 'Met Norway' },
-  { layer: 'thermal validation',          dataset: 'ECOSTRESS L2T LSTE v002' },
-  { layer: 'height validation',           dataset: 'ICESat-2' },
+  { layer: 'thermal check',               dataset: 'ECOSTRESS L2T LSTE v002' },
+  { layer: 'height check',                dataset: 'ICESat-2' },
 ];
 
 /* ---------------------------------------------------------------- boundary */

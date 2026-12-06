@@ -39,6 +39,14 @@ a published number.
     python3 scripts/fetch-road-labels.py            # all three wards
     python3 scripts/fetch-road-labels.py --check    # asserts over the committed files
     python3 scripts/fetch-road-labels.py --ward ballygunge   # one ward
+
+HYDERABAD (`--city hyderabad [--check]`) never calls Overpass. Its names come from the sha-pinned local Overture
+2026-11-18.0 transportation/segment archive (`names.primary`, OpenStreetMap's `name`), the same archive the area's
+`-roads.json` is clipped from, so a label sits on a drawn road by construction; guard G10 of check-city-frame.py proves
+it numerically (and that a flipped, mirrored, transposed or 100 m shifted copy fails). Same classes as Kolkata (a link
+keeps its parent class with a `_link` suffix), same 40 m stub floor, lon/lat at 6 dp, the ODbL licence block. A way
+is kept if any vertex lies inside the area square. `--check` asserts the same contract offline and, when the
+archive is staged, that a fresh build is byte-identical to the committed file.
 """
 from __future__ import annotations
 
@@ -56,6 +64,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import _types  # noqa: E402  (path first — scripts are not a package)
+import _city  # noqa: E402
+import _src_overture as ovt  # noqa: E402
+import _src_obheights as obh  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
 OUT_DIR = os.path.join(ROOT, "public", "heat-map", "data")
@@ -212,12 +223,103 @@ def check() -> int:
     return bad
 
 
+# ── Hyderabad: the local Overture archive ───────────────────────────────────
+
+HYD_SOURCE = ("OpenStreetMap contributors via Overture Maps 2026-11-18.0 (ODbL 1.0): transportation/segment names.primary, "
+              "from a local archive")
+HYD_NOTE = ("Major classes only (motorway, trunk, primary, secondary, tertiary and their links). OpenStreetMap names few "
+            "residential and service streets here, so labelling the minor classes would imply the unnamed majority have no name.")
+#: Kolkata's MAJOR base classes, as Overture spells them (a link is subclass='link').
+HYD_BASE = ("motorway", "trunk", "primary", "secondary", "tertiary")
+
+
+def hyd_archive() -> str:
+    return ovt.context_parquet(os.path.join(_city.raw_dir("hyderabad"), "overture"), "roads", "2026-11-18.0")
+
+
+def hyd_areas() -> list[_city.Area]:
+    return [a for a in _city.AREAS.values() if a.city == "hyderabad"]
+
+
+def hyd_inside(area: _city.Area, coords: list[list[float]], slack_m: float = 0.0) -> bool:
+    half = area.size_m / 2.0 + slack_m
+    return any(abs(x) <= half and abs(y) <= half for x, y in (_city.to_local(area, lon, lat) for lon, lat in coords))
+
+
+def hyd_build(area: _city.Area) -> dict[str, Any]:
+    import duckdb
+    import shapely
+    src = hyd_archive()
+    if (got := ovt._sha256(src)) != ovt.ARCHIVE_SHA256["roads"]:
+        raise SystemExit(f"{src}: sha256 {got} != pinned {ovt.ARCHIVE_SHA256['roads']}")
+    w, s, e, n = _city.bounds(area, 100.0)
+    rows = duckdb.connect().execute(
+        f"SELECT id, names.primary, class, subclass, geometry FROM read_parquet('{src}') "
+        f"WHERE subtype = 'road' AND class IN {HYD_BASE} AND names.primary IS NOT NULL "
+        f"AND bbox.xmin <= {e} AND bbox.xmax >= {w} AND bbox.ymin <= {n} AND bbox.ymax >= {s} ORDER BY id").fetchall()
+    features: list[dict[str, Any]] = []
+    for _id, primary, cls, sub, geom in rows:
+        name = obh.clean_name(str(primary))
+        g = shapely.from_wkb(bytes(geom))
+        if name is None or g.geom_type != "LineString":
+            continue
+        coords = [[round(float(x), 6), round(float(y), 6)] for x, y in g.coords]
+        local = [_city.to_local(area, lon, lat) for lon, lat in coords]
+        length = sum(((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 for (ax, ay), (bx, by) in zip(local, local[1:]))
+        if len(coords) < 2 or length < MIN_LENGTH_M or not hyd_inside(area, coords):
+            continue
+        features.append({"type": "Feature", "properties": {"name": name, "cls": f"{cls}_link" if sub == "link" else str(cls)},
+                         "geometry": {"type": "LineString", "coordinates": coords}})
+    features.sort(key=lambda f: (f["properties"]["name"], f["geometry"]["coordinates"][0], f["geometry"]["coordinates"][-1]))
+    with open(os.path.join(_city.ROOT, "data", "licence", "odbl-block.json"), encoding="utf-8") as fh:
+        licence = json.load(fh)
+    return {"type": "FeatureCollection", "ward": area.id, "source": HYD_SOURCE, "note": HYD_NOTE, "licence": licence,
+            "count": len(features), "names": sorted({f["properties"]["name"] for f in features}), "features": features}
+
+
+def hyd_text(doc: dict[str, Any]) -> str:
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def hyd_check() -> int:
+    """Offline: the contract over the committed files. With the archive staged: a fresh build is byte-identical."""
+    bad = 0
+    staged = os.path.isfile(hyd_archive())
+    for area in hyd_areas():
+        path = out_path(area.id)
+        if not os.path.isfile(path):
+            print(f"  MISSING {os.path.relpath(path, ROOT)}"); bad += 1; continue
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        doc = json.loads(text)
+        feats = doc["features"]
+        ok = (doc["ward"] == area.id and doc["count"] == len(feats) and doc["names"] == sorted({f["properties"]["name"] for f in feats})
+              and all(f["properties"]["name"] == obh.clean_name(f["properties"]["name"]) and f["properties"]["cls"] in MAJOR
+                      and len(f["geometry"]["coordinates"]) >= 2 and hyd_inside(area, f["geometry"]["coordinates"], 1.0) for f in feats))
+        if not ok:
+            print(f"  {area.id}: the committed labels break the contract"); bad += 1
+        if staged and hyd_text(hyd_build(area)) != text:
+            print(f"  {area.id}: differs from a fresh build of the archive"); bad += 1
+        print(f"  {area.id}: {doc['count']} ways, {len(doc['names'])} names" + ("" if staged else " (archive not staged: determinism skipped)"))
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true",
                     help="assert over the committed artefacts, without fetching")
     ap.add_argument("--ward", choices=sorted(_types.WARDS), default=None)
+    ap.add_argument("--city", choices=["hyderabad"], default=None, help="build from the local Overture archive (no network)")
     args = ap.parse_args()
+    if args.city == "hyderabad":
+        if args.check:
+            return 1 if hyd_check() else 0
+        for area in hyd_areas():
+            doc = hyd_build(area)
+            with open(out_path(area.id), "w", encoding="utf-8") as fh:
+                fh.write(hyd_text(doc))
+            print(f"  {area.id}: {doc['count']} ways, {len(doc['names'])} names, {os.path.getsize(out_path(area.id)) / 1024:.1f} KB")
+        return 0
     if args.check:
         return 1 if check() else 0
     os.makedirs(OUT_DIR, exist_ok=True)

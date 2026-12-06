@@ -20,7 +20,7 @@
  * model URL comes from scope/paths.ts, never from the explore model loader.
  */
 import { areaKeysInCity, splitKey, type AreaKey } from './scope/registry.ts';
-import { modelPath, paths, wardMaskPath } from './scope/paths.ts';
+import { modelPath, optionalUrl, paths, wardMaskPath, type AreaPaths, type OptionalArtefact } from './scope/paths.ts';
 
 export interface PrefetchConnection {
   readonly saveData?: boolean;
@@ -34,6 +34,18 @@ export function shouldPrefetch(connection: PrefetchConnection | undefined): bool
   return connection.effectiveType !== 'slow-2g' && connection.effectiveType !== '2g';
 }
 
+/**
+ * The per-area files a switch to `key` fetches, so every one of them is warm: loadWard's JSON, surface-raster's two PNGs, and the
+ * layers manifest that renderSources (heat-map-app.ts) re-reads on every switch. An optional file the area does not declare
+ * (scope/paths.ts `declaresOptional`, QA M10) is not warmed: the switch will not ask for it, so warming it would only be a 404.
+ * Every area that declares nothing keeps the full eleven, in this order.
+ */
+export function wardFiles(key: string, p: AreaPaths): string[] {
+  const opt = (a: OptionalArtefact): string[] => { const u = optionalUrl(key, p, a); return u === null ? [] : [u]; };
+  return [p.ward, p.terrain, p.water, p.roads, ...opt('labels'), ...opt('provenance'),
+    p.trees, p.surface, ...opt('canopy'), ...opt('layers'), ...opt('pv')];
+}
+
 /** One URL list per other ward in the city: the files a switch to that ward fetches. */
 export function prefetchPlan(key: AreaKey): string[][] {
   return areaKeysInCity(key)
@@ -41,11 +53,7 @@ export function prefetchPlan(key: AreaKey): string[][] {
     .flatMap((sibling): string[][] => {
       const p = paths(sibling);
       if (p === null) return [];
-      /* The same files a switch fetches for a ward, so every one of them is warm:
-         loadWard's JSON, surface-raster's two PNGs, and the layers manifest that
-         renderSources (heat-map-app.ts) re-reads on every switch. */
-      const urls = [p.ward, p.terrain, p.water, p.roads, p.labels, p.provenance,
-        p.trees, p.surface, p.canopy, p.layers, p.pv];
+      const urls = wardFiles(sibling, p);
       const model = modelPath(splitKey(sibling).area);
       const mask = wardMaskPath(sibling);
       return [[...urls, ...(model === null ? [] : [model]), ...(mask === null ? [] : [mask])]];

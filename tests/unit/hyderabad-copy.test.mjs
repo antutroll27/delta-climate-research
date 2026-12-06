@@ -8,8 +8,8 @@ import test from 'node:test';
 
 import {
   BADGE_SCOPE, HEIGHT_BADGE, HEIGHTS_BAND, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, TERRAIN_NOTE, WARD_NUMBERS_NOTE,
-  WARD_NUMBERS_NOTE_WAVE2, WAVE2_AREAS, GROUND_ABOVE_LASER_M, terrainNote, BADGED_SOURCE, bandRow, heightBadge, heightBadgeLabel, hyderabadHeightsNote,
-  isHyderabadAreaId, terrainRow, wardsRow,
+  WARD_NUMBERS_NOTE_WAVE2, WAVE2_AREAS, GROUND_ABOVE_LASER_M, terrainNote, BADGED_SOURCE, HEIGHTS_AS_MEASURED, asMeasuredRow, bandRow,
+  heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
   FILL_HEIGHT_M, H_SOURCES, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, bandWords, heightCardHtml, parseBuildingNames,
@@ -78,7 +78,7 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
   assert.ok(h.startsWith(`Heights: Not yet checked. ${BADGE_SCOPE} `));
   assert.ok(g.startsWith(`Heights: Not yet checked. ${BADGE_SCOPE} `));
   /* Amendment 4: the label is the AREA's check against the laser, never this building's */
-  assert.equal(BADGE_SCOPE, 'The check is of this area\'s heights against the laser, never of the individual building.');
+  assert.equal(BADGE_SCOPE, 'The check is of this area\'s heights against the laser, never of the individual building.', 'Amendment 4a, exactly');
   assert.ok(b.includes('conclusive') && !b.includes('too few laser crossings'));
   assert.ok(h.includes('not yet enough laser crossings') && !h.includes('conclusive'));
   assert.ok(g.includes('too few laser crossings') && !g.includes('conclusive'));
@@ -108,6 +108,18 @@ test('Amendment 3: the band sentence, verbatim, follows the badge in the tooltip
   assert.ok(!ALL_NOTES.some((n) => n !== null && /80 % range|pooled comparison/.test(n)), 'the old parenthetical is gone');
 });
 
+test('Amendment 5: the measured-in-2023 sentence, verbatim, in the methods card for Hyderabad areas only', () => {
+  assert.equal(HEIGHTS_AS_MEASURED, 'Heights are as measured in 2023; buildings under construction then are shown at the height they had reached.');
+  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.deepEqual(asMeasuredRow(id), { k: 'Height date', v: HEIGHTS_AS_MEASURED }, id);
+  for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) assert.equal(asMeasuredRow(id), null, id);
+  /* the same words end every Hyderabad buildings file's heightNote (scripts/_src_obheights.py) and the exported heightsNote */
+  for (const a of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) {
+    const note = JSON.parse(readFileSync(`data/cities/hyderabad/${a}-buildings.json`, 'utf8')).heightNote;
+    assert.ok(typeof note === 'string' && note.endsWith(`${HEIGHTS_LANDMARKS} ${HEIGHTS_AS_MEASURED}`), `${a}: heightNote ends with Amendment 5`);
+    assert.equal(JSON.parse(readFileSync(`public/heat-map/data/${a}.json`, 'utf8')).heightsNote, note, `${a}: exported as written`);
+  }
+});
+
 test('D8: the ground sentence, verbatim', () => {
   assert.equal(TERRAIN_NOTE, 'Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about 1–3 m above laser-measured ground.');
 });
@@ -124,7 +136,7 @@ test('the methods card carries the 2016-wards sentence, for Hyderabad areas only
   for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) { assert.equal(bandRow(id), null, id); assert.equal(terrainRow(id), null, id); }
   /* never a caveat row: the caveat fold is band-only, so a row there would be invisible for Hyderabad (and doubled if it ever got a band) */
   for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit', 'ballygunge', 'mg-road', 'canal-ring', undefined]) {
-    assert.ok(!caveatRows(id).some((r) => r.k === 'Wards' || r.k === 'Height range' || r.k === 'Ground'), String(id));
+    assert.ok(!caveatRows(id).some((r) => r.k === 'Wards' || r.k === 'Height range' || r.k === 'Height date' || r.k === 'Ground'), String(id));
   }
 });
 
@@ -137,13 +149,14 @@ test('HeatCards prints the band, ground and wards rows for a Hyderabad scope wha
     assert.deepEqual(wardsRow(s.area.id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, k);
     assert.deepEqual(bandRow(s.area.id), { k: 'Height range', v: HEIGHTS_BAND }, k);
     assert.deepEqual(terrainRow(s.area.id), { k: 'Ground', v: TERRAIN_NOTE.replace('1–3 m', `1–3${NBSP}m`) }, k);
+    assert.deepEqual(asMeasuredRow(s.area.id), { k: 'Height date', v: HEIGHTS_AS_MEASURED }, k);
   }
   for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring']) {
     const id = resolve(k).area.id;
-    assert.deepEqual([bandRow(id), terrainRow(id), wardsRow(id)], [null, null, null], k);
+    assert.deepEqual([bandRow(id), asMeasuredRow(id), terrainRow(id), wardsRow(id)], [null, null, null, null], k);
   }
   const src = readFileSync('src/components/ClimateEngine/v2/HeatCards.astro', 'utf8');
-  assert.match(src, /const notes = \[bandRow\(scope\.area\.id\), terrainRow\(scope\.area\.id\), wardsRow\(scope\.area\.id\)\]\.filter\(\(r\) => r !== null\);/);
+  assert.match(src, /const notes = \[bandRow\(scope\.area\.id\), asMeasuredRow\(scope\.area\.id\), terrainRow\(scope\.area\.id\), wardsRow\(scope\.area\.id\)\]\.filter\(\(r\) => r !== null\);/);
   const render = src.indexOf('{notes.length > 0 && <ul class="method" data-hyderabad-notes>{notes.map((r) => <li data-note={r.k}><span class="micro">{r.k}</span><span class="foot">{r.v}</span></li>)}</ul>}');
   assert.ok(render > 0, 'the row is rendered with the method-list markup');
   const bandOpen = src.indexOf("{claim.kind === 'band' ?");
@@ -151,7 +164,7 @@ test('HeatCards prints the band, ground and wards rows for a Hyderabad scope wha
   assert.ok(bandOpen > 0 && bandClose > bandOpen, 'the band conditional is where it was');
   assert.ok(render > bandClose, 'the wards row must sit after (outside) the band conditional');
   assert.equal((src.match(/data-hyderabad-notes/g) ?? []).length, 1, 'printed once');
-  assert.equal((src.match(/bandRow\(|terrainRow\(|wardsRow\(/g) ?? []).length, 3, 'each row asked for once');
+  assert.equal((src.match(/bandRow\(|asMeasuredRow\(|terrainRow\(|wardsRow\(/g) ?? []).length, 4, 'each row asked for once');
 });
 
 /* WAVE 2: five areas, all "Not yet checked" (the lead's Amendment 4); their scope sentences are HEIGHTS-STATEMENT Amendment 4's, verbatim; the ground sentence states each

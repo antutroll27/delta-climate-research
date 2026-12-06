@@ -39,6 +39,8 @@ html[data-ui="v2"] .obos-v2 .pill[aria-pressed="true"] { background: var(--ink-1
 html[data-ui="v2"] .obos-v2 .seg { display: flex; gap: 2px; padding: 2px; background: var(--well); border-radius: 13px; }
 html[data-ui="v2"] .obos-v2 .seg button { border: 0; background: transparent; padding: 5px 9px; border-radius: 11px; font-size: 11.5px; font-weight: 500; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
 html[data-ui="v2"] .obos-v2 .seg button[aria-pressed="true"] { background: var(--ink-1); color: var(--on-ink); }
+/* the diurnal phase's Heatwave where the city ships no heatwave scenario (InterventionPane.astro, QA M6): visibly off, its reason is the tooltip */
+html[data-ui="v2"] .obos-v2 #segPhase button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* ── provenance badge: SOLID dot = measured/observed; OUTLINED dashed ring = modelled/estimated */
 html[data-ui="v2"] .obos-v2 .kind { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
   padding: 1px 7px 1px 5px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); white-space: nowrap; line-height: 1.6; }
