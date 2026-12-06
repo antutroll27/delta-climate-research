@@ -295,7 +295,8 @@ test('H16/S5.2: Scenarios keeps v1\'s statement (renamed to v2\'s place) and the
   const sc = V2('ScenarioCards.astro');
   const v1 = V1.scenariosNote;
   assert.ok(sc.includes(v1.replace('under Map', 'under Overview')), 'the statement is not v1\'s, bar the one renamed place (spec §4.7, founder sign-off)');
-  assert.ok(sc.includes('The scoring model it would draw on is already here'));
+  assert.ok(sc.includes('The scoring model it would draw on is already built into the twin'));
+  assert.ok(!/src\/scripts|\.ts\b|<code>/.test(sc.slice(sc.indexOf('---', 3) + 3)), 'QA M8: no source path in a user-facing pane');
   assert.ok(sc.includes('Withdrawn on 17 Sep 2026. No score is shown until it returns.'));
   assert.ok(sc.includes('data-sections="scenarios"'));
 });

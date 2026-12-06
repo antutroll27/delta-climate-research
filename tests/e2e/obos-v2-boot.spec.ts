@@ -156,7 +156,7 @@ test.describe('@v2 boot', () => {
     const card = page.locator('[data-v2-card="scenario"]');
     await expect(card).toBeVisible();
     await expect(card).toContainText('Not built yet. The toolbox under Overview runs one scenario at a time and keeps none of them');
-    await expect(card).toContainText('src/scripts/climate-engine/dc-urs-scenario.ts');
+    await expect(card).toContainText('The scoring model it would draw on is already built into the twin');
     await expect(card).toContainText('Resilience Score');
     await expect(card).toContainText('Coming soon');
     await expect(card).toContainText('Withdrawn on 17 Sep 2026. No score is shown until it returns.');
