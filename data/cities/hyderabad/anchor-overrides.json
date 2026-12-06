@@ -1,5 +1,5 @@
 {
-  "note": "Floors anchors re-typed from a primary source. Applied by scripts/_src_obheights.apply_overrides after the landmark tables are read; the research csvs are not edited. An override refuses unless the table still gives the footprint a floors anchor of wasM.",
+  "note": "Floors anchors re-typed from a primary source. Applied by scripts/_src_obheights.apply_overrides after the landmark tables are read; the research csvs are not edited. An override refuses unless the table still gives the footprint a floors anchor of wasM (floors above ground x the table use's storey height, no ground allowance), or no anchor at all when wasM is null.",
   "overrides": [
     {
       "overtureId": "1aa8c761-2b41-4907-9be0-f80fabff0c1c",
@@ -8,7 +8,7 @@
       "from": "residential",
       "value": "office/IT",
       "floors": 20,
-      "wasM": 70.0,
+      "wasM": 66.0,
       "sourceUrl": "https://www.myhomeconstructions.com/my-home-twitza",
       "quote": "My Home Twitza is a 20-story building with 1.2 million sq. ft. of space, a 4-level parking facility, and a pre-certification for a Gold Rating from the Indian Green Building Council (IGBC). [same page, project record] \"status\":\"Commercial\", \"bhks\":\"Grade A Office Spaces\", \"description\":\"Grade A office spaces with column-free floor plates, helipad-ready architecture and futuristic systems.\"",
       "corroboration": "https://www.myhomeconstructions.com/projects lists my-home-twitza as Commercial, Grade A Office Spaces (beside my-home-hub and my-home-jupally, Office Spaces); every other project there is Residential.",
