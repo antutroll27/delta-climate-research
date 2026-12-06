@@ -360,6 +360,7 @@ test('the visible height badge: on the ob25d rung only (Checked in Jubilee Hills
   const rules = css.split('\n').filter((l) => l.includes('bc-hbadge'));
   assert.equal(rules.length, 1, 'one rule');
   assert.match(rules[0], /font: 600 10px\/1\.35 var\(--sans\); letter-spacing: 0\.06em; text-transform: uppercase; color: var\(--ink-2\);/);
+  assert.match(rules[0], /white-space: nowrap;/, 'the label never wraps (phone, 390 px): it moves to its own line as a unit');
   assert.ok(!/border|radius|background|box-shadow|outline|::?before|::?after|:hover|display: none|visibility|opacity/.test(rules[0]), rules[0]);
   assert.ok(!/bc-hbadge/.test(readFileSync('src/styles/obos-v2/phone.css', 'utf8')), 'nothing hides it on a phone');
 });

@@ -51,8 +51,8 @@ html[data-ui="v2"] .obos-v2 #bcard dd small { display: block; font: 400 10px/1.3
 html[data-ui="v2"] .obos-v2 #bcard #bcH { cursor: help; }
 /* Hyderabad only: the number and its unit never part ("13.5" / "m", QA M2); the app joins them with a no-break space too */
 html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hv { white-space: nowrap; }
-/* Hyderabad only: the heights badge (Checked | Not yet checked) after the number, set in the card's own label type; printed, never boxed */
-html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hbadge { margin-left: 6px; font: 600 10px/1.35 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+/* Hyderabad only: the heights badge (Checked | Not yet checked) after the number, set in the card's own label type; printed, never boxed; nowrap so "Not yet checked" never splits on a phone (it drops to its own line as a unit) */
+html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hbadge { margin-left: 6px; font: 600 10px/1.35 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats dd { text-align: left; font-size: 15px; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats dd small { margin-top: 1px; }
 /* the rooftop solar block: one column of rows; Raised and Worth side by side; the capacity floor is the chip inside Installable's own small line */
