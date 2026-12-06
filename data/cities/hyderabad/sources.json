@@ -103,6 +103,12 @@
      "file": "tile_0PX-jEEaiBo.tif",
      "bytes": 848247904,
      "sha256": "cd47a9f567e06a22a3764819d5e25130f72bc5a070ea3e465a0283a518f31cd6"
+    },
+    {
+     "file": "tile_f00yNfQ-CZo.tif",
+     "bytes": 318136252,
+     "sha256": "97a0539929c8d50f838dc0b949c40c1b3a5f355d87a4d6f06028f6470c019397",
+     "note": "read by kokapet-neopolis only (with tile_0PX-jEEaiBo); fetched 6 Dec 2026 for wave 2"
     }
    ],
    "licence": "CC BY 4.0"
@@ -142,6 +148,33 @@
    "role": "parity oracle only: the research run's per-footprint Open Buildings median/max; every footprint the build shares with it must reproduce it to 1e-6 m",
    "file": "ob_stats.csv",
    "sha256": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"
+  },
+  {
+   "id": "landmark-heights-wave2",
+   "role": "published and floors-based anchors for the five wave-2 squares (ladder rungs published / floors)",
+   "files": [
+    {
+     "file": "wave2-sanathnagar-moosapet.csv",
+     "sha256": "72233f5828b1065e4470a9a62f80d47f3a0946c014582a4795d87267266573f7"
+    },
+    {
+     "file": "wave2-ameerpet-punjagutta.csv",
+     "sha256": "00693efc7c181fd6da76885ac98e44d164d603787f5674d34e81c3b59843ef59"
+    },
+    {
+     "file": "wave2-hussainsagar-necklace.csv",
+     "sha256": "8993285878ed7152f0f6f048ec376fbcbbd0655618507e8a27350a31993ba686"
+    },
+    {
+     "file": "wave2-kokapet-neopolis.csv",
+     "sha256": "3d4697a8e0c584ac890283874c07c14925151c2a4ce09fe2218e6466a593badb"
+    },
+    {
+     "file": "wave2-financial-district.csv",
+     "sha256": "94065b68f6b526b92635d0d9756bda02ed69065444ba76e0838e07077e32b896"
+    }
+   ],
+   "note": "next-areas/wave2/heights/*.csv (REPORT.md). Every do_not_use reason honoured; +4 m ground allowance on residential floors with no podium/stilt (the v2 table's rule at 97e10ef0); read by the wave-2 squares only."
   }
  ]
 }
