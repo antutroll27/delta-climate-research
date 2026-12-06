@@ -101,7 +101,7 @@ _SCOPE: Final[dict[str, str]] = {
                       "(23 buildings under 40 m).",
     "gachibowli-iiit": "The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.",
     # Wave 2: the deciding (gap-capped) run of next-areas/wave2/icesat2/RESULT.md judged none of the five squares (n under 40 m: 3, 22,
-    # 5, 19, 22; statistics withheld below 30). HEIGHTS-STATEMENT Amendment 4 (2026-12-06) adopts them verbatim.
+    # 5, 19, 22; statistics withheld below 30). HEIGHTS-STATEMENT "Amendment 4 (wave 2)" (2026-12-06) adopts them verbatim.
     "moosapet-erragadda": "The Moosapet–Erragadda area had too few laser crossings (3 buildings under 40 m without bridged ground) to be "
                           "assessed.",
     "ameerpet-punjagutta": "For Ameerpet–Punjagutta there are not yet enough laser crossings once long bridged ground gaps are excluded "

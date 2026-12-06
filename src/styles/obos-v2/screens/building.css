@@ -42,12 +42,16 @@ html[data-ui="v2"] .obos-v2 #bcard .bc-stats > div[hidden] { display: none; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-h { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 8px;
   font: 600 10px/1.35 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
 html[data-ui="v2"] .obos-v2 #bcard #bcId { font-variant-numeric: tabular-nums; color: var(--ink-1); }
+/* a named building (the area file's bNames, QA M3): a name is longer than "#825", so the title steps down a size and may wrap */
+html[data-ui="v2"] .obos-v2 #bcard #bcId.bc-named { font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; }
 html[data-ui="v2"] .obos-v2 #bcard dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 14px; margin: 0; font-size: 13px; }
 html[data-ui="v2"] .obos-v2 #bcard dt { font: 600 10px/1.35 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); align-self: baseline; }
 html[data-ui="v2"] .obos-v2 #bcard dd { margin: 0; text-align: right; font-weight: 500; letter-spacing: -0.01em; color: var(--ink-1); font-variant-numeric: tabular-nums; }
 html[data-ui="v2"] .obos-v2 #bcard dd small { display: block; font: 400 10px/1.3 var(--sans); letter-spacing: -0.005em; text-transform: none; color: var(--ink-3); }
 html[data-ui="v2"] .obos-v2 #bcard #bcH { cursor: help; }
-/* Hyderabad only: the heights badge (Checked | Planned) after the number, set in the card's own label type; printed, never boxed */
+/* Hyderabad only: the number and its unit never part ("13.5" / "m", QA M2); the app joins them with a no-break space too */
+html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hv { white-space: nowrap; }
+/* Hyderabad only: the heights badge (Checked | Not yet checked) after the number, set in the card's own label type; printed, never boxed */
 html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hbadge { margin-left: 6px; font: 600 10px/1.35 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats dd { text-align: left; font-size: 15px; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats dd small { margin-top: 1px; }

@@ -2,20 +2,21 @@
  * Hyderabad's user-visible words about heights and wards, in ONE file so they can be audited against their sources.
  *
  * EVERY HEIGHTS SENTENCE COMES FROM /Volumes/OBOSLab/research/new-cities/hyderabad/HEIGHTS-STATEMENT.md (post-audit, 2026-12-05,
- * with Amendment 1 of 2026-12-06, which supersedes its scope sentence, and Amendment 3's band wording), used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
+ * with Amendment 1 of 2026-12-06, which supersedes its scope sentence, Amendment 3's band wording and Amendment 4's label), used exactly or shortened, and none of that file's eleven forbidden claims is made. In particular this file never says the
  * dataset "over-reads" offices, never blames the terrain for the low bias, never gives a per-building precision, never calls a
  * tall-building or Gachibowli height "validated", and never quotes CTBUH. A test (tests/unit/hyderabad-copy.test.mjs) pins
  * the forbidden phrases out and the badge rule in.
  *
  * THE BADGE. Heights are "Checked" for Jubilee Hills ONLY (conclusive laser check: 61 buildings under 40 m, 52 with ground
- * measured without bridging gaps over 200 m; Amendment 1). HITEC-Madhapur is "Planned": not yet enough laser crossings once long
- * bridged ground gaps are excluded (23 buildings under 40 m), and it flips only if a capped re-run reaches n >= 30 (P0-AUDIT change
- * 13). Gachibowli-IIIT is "Planned": 9 crossings without bridged ground, 11 in all. The badge never says Validated or Calibrated
+ * measured without bridging gaps over 200 m; Amendment 1). HITEC-Madhapur is "Not yet checked": not yet enough laser crossings once
+ * long bridged ground gaps are excluded (23 buildings under 40 m), and it flips only if a capped re-run reaches n >= 30 (P0-AUDIT
+ * change 13). Gachibowli-IIIT is "Not yet checked": 9 crossings without bridged ground, 11 in all. The word was "Planned" until
+ * HEIGHTS-STATEMENT Amendment 4 (QA M2): beside a building it read as "this building is planned". The badge never says Validated or Calibrated
  * (founder 2026-11-09; tests/unit/accuracy-tier-gate.test.mjs). It is printed ONLY beside a building on the `ob25d` rung, the
  * population the check describes (AUDIT-final B2): never beside a fill value, an unverified (> 40 m), published or floor-count height.
  *
  * WAVE 2 (Moosapet-Erragadda, Ameerpet-Punjagutta, Hussain Sagar-Necklace Road, Kokapet-Neopolis, Financial District-Nanakramguda) is
- * "Planned" throughout: the capped laser run judged none of the five (HEIGHTS-STATEMENT Amendment 4, whose scope sentences are used verbatim).
+ * "Not yet checked" throughout: the capped laser run judged none of the five (HEIGHTS-STATEMENT "Amendment 4 (wave 2)", whose scope sentences are used verbatim; the label is the lead's Amendment 4).
  *
  * THE AREA NAME is "Jubilee Hills" (founder D5), id `jubilee-hills`; the same square was "Banjara-Jubilee Hills" before D5.
  *
@@ -24,8 +25,8 @@
 
 import type { HSource } from '../scripts/climate-engine/scope/height-provenance.ts';
 
-/** The only two words a height badge may print. */
-export type HeightBadge = 'Checked' | 'Planned';
+/** The only two labels a height badge may print (HEIGHTS-STATEMENT Amendment 4). */
+export type HeightBadge = 'Checked' | 'Not yet checked';
 
 /** The Hyderabad areas, by bare id (the keys of `REGISTRY.in.cities.hyderabad.areas`). */
 export type HyderabadAreaId = 'jubilee-hills' | 'hitec-madhapur' | 'gachibowli-iiit'
@@ -37,15 +38,15 @@ export const WAVE2_AREAS: readonly HyderabadAreaId[] = Object.freeze(
 
 export const HEIGHT_BADGE: Readonly<Record<HyderabadAreaId, HeightBadge>> = Object.freeze({
   'jubilee-hills': 'Checked',
-  'hitec-madhapur': 'Planned',
-  'gachibowli-iiit': 'Planned',
-  /* Wave 2: all "Planned". The capped ICESat-2 run (next-areas/wave2/icesat2/RESULT.md) judged none of the five (n under 40 m without
-     bridged ground: 3, 22, 5, 19, 22; statistics are withheld below 30). */
-  'moosapet-erragadda': 'Planned',
-  'ameerpet-punjagutta': 'Planned',
-  'hussain-sagar': 'Planned',
-  'kokapet-neopolis': 'Planned',
-  'financial-district': 'Planned',
+  'hitec-madhapur': 'Not yet checked',
+  'gachibowli-iiit': 'Not yet checked',
+  /* Wave 2: all "Not yet checked" (Amendment 4, lead). The capped ICESat-2 run (next-areas/wave2/icesat2/RESULT.md) judged none of the
+     five (n under 40 m without bridged ground: 3, 22, 5, 19, 22; statistics are withheld below 30). */
+  'moosapet-erragadda': 'Not yet checked',
+  'ameerpet-punjagutta': 'Not yet checked',
+  'hussain-sagar': 'Not yet checked',
+  'kokapet-neopolis': 'Not yet checked',
+  'financial-district': 'Not yet checked',
 });
 
 /** HEIGHTS-STATEMENT.md "Primary sentence", verbatim, with Amendment 1's area name ("Jubilee Hills"). */
@@ -54,7 +55,7 @@ export const HEIGHTS_PRIMARY = 'Building heights from Google Open Buildings 2.5D
   + 'median difference is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset '
   + 'cannot show heights above about 98 m, so towers taller than that use published heights.';
 
-/** HEIGHTS-STATEMENT.md Amendment 1 "Scope sentence", verbatim: one sentence per area; the wave-2 sentences are Amendment 4's, verbatim
+/** HEIGHTS-STATEMENT.md Amendment 1 "Scope sentence", verbatim: one sentence per area; the wave-2 sentences are "Amendment 4 (wave 2)"'s, verbatim
  *  (scripts/_src_obheights.py `_SCOPE` writes the same words into each buildings file's heightNote). */
 export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.freeze({
   'jubilee-hills': 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).',
@@ -70,6 +71,12 @@ export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.f
 /** HEIGHTS-STATEMENT.md "Towers sentence" as Amendment 2 ships it, verbatim: no CTBUH-only figure (E5), so no "153 m Lodha" parenthetical. */
 export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m; '
   + 'in the model, towers above about 60-90 m take published heights where we have them.';
+
+/**
+ * HEIGHTS-STATEMENT.md Amendment 4, its tooltip rule as a sentence: what the label beside a building is OF. "Checked" and "Not yet
+ * checked" both describe the AREA's laser comparison, never the building they sit beside (forbidden claim 4).
+ */
+export const BADGE_SCOPE = 'The check is of this area\'s heights against the laser, never of the individual building.';
 
 /** HEIGHTS-STATEMENT.md "What the heights in the landmark table are", verbatim. */
 export const HEIGHTS_LANDMARKS = 'Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey '
@@ -130,9 +137,13 @@ export function bandRow(area: string): { readonly k: 'Height range'; readonly v:
   return isHyderabadAreaId(area) ? { k: 'Height range', v: HEIGHTS_BAND } : null;
 }
 
-/** The methods card's ground row (HeatCards.astro), as `wardsRow`: the D8 sentence for Hyderabad's areas, null elsewhere. */
+/**
+ * The methods card's ground row (HeatCards.astro), as `wardsRow`: the D8 sentence for Hyderabad's areas, null elsewhere. Rendered
+ * with a no-break space in "1–3 m", so the desktop card never wraps "1–3" / "m"; the words are D8's, unchanged.
+ */
 export function terrainRow(area: string): { readonly k: 'Ground'; readonly v: string } | null {
-  return isHyderabadAreaId(area) ? { k: 'Ground', v: terrainNote(area) } : null;
+  /* the figure and its unit never wrap apart: "1–3\u00a0m" (wave 1, as v1 ships it), "4.5\u00a0m" (wave 2) */
+  return isHyderabadAreaId(area) ? { k: 'Ground', v: terrainNote(area).replace(/(\d) m above/, '$1\u00a0m above') } : null;
 }
 
 export function isHyderabadAreaId(id: string): id is HyderabadAreaId {
@@ -154,19 +165,20 @@ export function heightBadge(areaKey: string): HeightBadge | null {
 export const BADGED_SOURCE: HSource = 'ob25d';
 
 /**
- * The building card's VISIBLE height badge for an area key and the building's rung: the word printed beside the height (`text`) and
- * the label's accessible name (`name`, e.g. "Heights: Checked"), so a phone, which has no tooltip, still shows it. Null for any area
+ * The building card's VISIBLE height badge for an area key and the building's rung: the label printed beside the height (`text`) and
+ * the label's accessible name (`name`, e.g. "Area heights: Checked"), so a phone, which has no tooltip, still shows it. The name
+ * says "Area": the check is of the area's heights against the laser, never of this building (Amendment 4; forbidden claim 4). Null for any area
  * that is not Hyderabad's, and for every rung but `ob25d` (BADGED_SOURCE).
  */
 export function heightBadgeLabel(areaKey: string, source: HSource | null): { readonly text: HeightBadge; readonly name: string } | null {
   const badge = heightBadge(areaKey);
-  return badge === null || source !== BADGED_SOURCE ? null : { text: badge, name: `Heights: ${badge}` };
+  return badge === null || source !== BADGED_SOURCE ? null : { text: badge, name: `Area heights: ${badge}` };
 }
 
 /**
  * The height tooltip for a Hyderabad area and the building's rung: the statement, THIS area's scope clause and the towers sentence,
- * area-level. It opens with the badge ("Heights: Checked. ") only on the rung the badge is printed on, so no tooltip vouches for a
- * building the label does not. `band` is whether the card shows "likely X–Y m" (height-provenance.ts `shownBand` is not null); only
+ * area-level. It opens with the badge and what it is of ("Heights: Checked. " then BADGE_SCOPE, Amendment 4's own words) only on the
+ * rung the badge is printed on, so no tooltip vouches for a building the label does not. `band` is whether the card shows "likely X–Y m" (height-provenance.ts `shownBand` is not null); only
  * then, and only on that rung, does Amendment 3's band sentence follow the badge, so "this range" always has a range beside it.
  * Null for any other area, so it can never reach Kolkata's tooltip (accuracy-claim.ts `heightsNote` stays Kolkata-only).
  */
@@ -174,7 +186,7 @@ export function hyderabadHeightsNote(areaKey: string, source: HSource | null, ba
   const badge = heightBadge(areaKey);
   if (badge === null) return null;
   const area = areaKey.split('/')[2] as HyderabadAreaId;
-  const lead = source === BADGED_SOURCE ? `Heights: ${badge}. ` : '';
+  const lead = source === BADGED_SOURCE ? `Heights: ${badge}. ${BADGE_SCOPE} ` : '';
   const range = source === BADGED_SOURCE && band ? `${HEIGHTS_BAND} ` : '';
   return `${lead}${range}${HEIGHTS_PRIMARY} ${HEIGHTS_SCOPE[area]} ${HEIGHTS_TOWERS}`;
 }

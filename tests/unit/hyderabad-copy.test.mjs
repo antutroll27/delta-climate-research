@@ -1,16 +1,19 @@
 // tests/unit/hyderabad-copy.test.mjs
 // The height words (src/data/hyderabad-copy.ts, scope/height-provenance.ts). Every sentence comes from HEIGHTS-STATEMENT.md; the
-// eleven forbidden claims of that file are pinned OUT, and the badge rule (Checked for Jubilee Hills only) is pinned IN.
+// eleven forbidden claims of that file are pinned OUT, and the badge rule (Checked for Jubilee Hills only, Not yet checked for the
+// other two: Amendment 4) is pinned IN.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
-  HEIGHT_BADGE, HEIGHTS_BAND, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, TERRAIN_NOTE, WARD_NUMBERS_NOTE,
-  WARD_NUMBERS_NOTE_WAVE2, WAVE2_AREAS, GROUND_ABOVE_LASER_M, terrainNote, BADGED_SOURCE, bandRow, heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
+  BADGE_SCOPE, HEIGHT_BADGE, HEIGHTS_BAND, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, TERRAIN_NOTE, WARD_NUMBERS_NOTE,
+  WARD_NUMBERS_NOTE_WAVE2, WAVE2_AREAS, GROUND_ABOVE_LASER_M, terrainNote, BADGED_SOURCE, bandRow, heightBadge, heightBadgeLabel, hyderabadHeightsNote,
+  isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
-  H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, showFloorsRow, shownBand, sourceOf,
+  FILL_HEIGHT_M, H_SOURCES, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, bandWords, heightCardHtml, parseBuildingNames,
+  parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
 import { heatAccuracyClaim, heightsNote } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
@@ -25,13 +28,14 @@ const RUNGS = ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'];
 /** Every tooltip the card can show: each of the eight areas on each rung, with and without a band, and with no provenance at all. */
 const ALL_NOTES = ALL_KEYS.flatMap((k) => [...RUNGS, null].flatMap((r) => [false, true].map((band) => hyderabadHeightsNote(k, r, band))));
 
-test('the badge: Checked for Jubilee Hills ONLY; HITEC-Madhapur and Gachibowli-IIIT are Planned; no other word, no other city', () => {
-  assert.deepEqual(HEIGHT_BADGE, { 'jubilee-hills': 'Checked', 'hitec-madhapur': 'Planned', 'gachibowli-iiit': 'Planned',
-    'moosapet-erragadda': 'Planned', 'ameerpet-punjagutta': 'Planned', 'hussain-sagar': 'Planned', 'kokapet-neopolis': 'Planned',
-    'financial-district': 'Planned' });
-  assert.deepEqual(ALL_KEYS.map(heightBadge), ['Checked', 'Planned', 'Planned', 'Planned', 'Planned', 'Planned', 'Planned', 'Planned']);
+test('the badge: Checked for Jubilee Hills ONLY; HITEC-Madhapur, Gachibowli-IIIT and the five of wave 2 are Not yet checked; no other word, no other city', () => {
+  const N = 'Not yet checked';
+  assert.deepEqual(HEIGHT_BADGE, { 'jubilee-hills': 'Checked', 'hitec-madhapur': N, 'gachibowli-iiit': N,
+    'moosapet-erragadda': N, 'ameerpet-punjagutta': N, 'hussain-sagar': N, 'kokapet-neopolis': N, 'financial-district': N });
+  assert.deepEqual(ALL_KEYS.map(heightBadge), ['Checked', N, N, N, N, N, N, N]);
   for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', 'in/hyderabad/nowhere', 'us/hyderabad/jubilee-hills', '']) assert.equal(heightBadge(k), null, k);
-  assert.ok(Object.values(HEIGHT_BADGE).every((b) => b === 'Checked' || b === 'Planned'));
+  assert.ok(Object.values(HEIGHT_BADGE).every((b) => b === 'Checked' || b === 'Not yet checked'));
+  assert.ok(!Object.values(HEIGHT_BADGE).some((b) => /Planned|validated|calibrated/i.test(b)), 'Amendment 4: never Planned, Validated or Calibrated');
   assert.deepEqual(Object.keys(HEIGHT_BADGE).sort(), Object.keys(REGISTRY.in.cities.hyderabad.areas).sort(), 'a badge for every registered area, and no more');
   assert.ok(isHyderabadAreaId('hitec-madhapur') && !isHyderabadAreaId('ballygunge'));
 });
@@ -70,9 +74,11 @@ test('none of HEIGHTS-STATEMENT.md\'s eleven forbidden claims, in any visible he
 
 test('the tooltip: the badge first, then the statement, THIS area\'s scope clause and the towers sentence; null off Hyderabad', () => {
   const [b, h, g] = KEYS.map((k) => hyderabadHeightsNote(k, 'ob25d', false));
-  assert.ok(b.startsWith('Heights: Checked. Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2'));
-  assert.ok(h.startsWith('Heights: Planned. '));
-  assert.ok(g.startsWith('Heights: Planned. '));
+  assert.ok(b.startsWith(`Heights: Checked. ${BADGE_SCOPE} Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2`));
+  assert.ok(h.startsWith(`Heights: Not yet checked. ${BADGE_SCOPE} `));
+  assert.ok(g.startsWith(`Heights: Not yet checked. ${BADGE_SCOPE} `));
+  /* Amendment 4: the label is the AREA's check against the laser, never this building's */
+  assert.equal(BADGE_SCOPE, 'The check is of this area\'s heights against the laser, never of the individual building.');
   assert.ok(b.includes('conclusive') && !b.includes('too few laser crossings'));
   assert.ok(h.includes('not yet enough laser crossings') && !h.includes('conclusive'));
   assert.ok(g.includes('too few laser crossings') && !g.includes('conclusive'));
@@ -80,7 +86,7 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
   /* off the badged rung the tooltip is the same area-level statement WITHOUT the badge: it never sits under a label that is not there */
   for (const k of ALL_KEYS) for (const r of [...RUNGS.filter((x) => x !== 'ob25d'), null]) {
     const n = hyderabadHeightsNote(k, r, false);
-    assert.equal(n, hyderabadHeightsNote(k, 'ob25d', false).replace(/^Heights: (Checked|Planned)\. /, ''), `${k} ${r}`);
+    assert.equal(n, hyderabadHeightsNote(k, 'ob25d', false).replace(/^Heights: (Checked|Not yet checked)\. /, '').replace(`${BADGE_SCOPE} `, ''), `${k} ${r}`);
     assert.equal(hyderabadHeightsNote(k, r, true), n, `${k} ${r}: no band sentence off the ob25d rung, whatever the flag`);
     assert.ok(n.startsWith('Building heights from Google Open Buildings 2.5D (2023)') && !/^Heights:/.test(n), `${k} ${r}`);
   }
@@ -95,7 +101,7 @@ test('Amendment 3: the band sentence, verbatim, follows the badge in the tooltip
   for (const k of ALL_KEYS) {
     const withBand = hyderabadHeightsNote(k, 'ob25d', true);
     const without = hyderabadHeightsNote(k, 'ob25d', false);
-    assert.match(withBand, /^Heights: (Checked|Planned)\. 8 in 10 similar buildings fall in this range — /, k);
+    assert.ok(withBand.startsWith(`Heights: ${HEIGHT_BADGE[k.split('/')[2]]}. ${BADGE_SCOPE} 8 in 10 similar buildings fall in this range — `), k);
     assert.equal(withBand.replace(`${HEIGHTS_BAND} `, ''), without, `${k}: the band sentence is the only difference`);
     assert.ok(!without.includes('8 in 10'), `${k}: no band, no sentence`);
   }
@@ -112,7 +118,8 @@ test('the methods card carries the 2016-wards sentence, for Hyderabad areas only
   for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) assert.equal(wardsRow(id), null, id);
   for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) {
     assert.deepEqual(bandRow(id), { k: 'Height range', v: HEIGHTS_BAND }, id);
-    assert.deepEqual(terrainRow(id), { k: 'Ground', v: TERRAIN_NOTE }, id);
+    assert.deepEqual(terrainRow(id), { k: 'Ground', v: TERRAIN_NOTE.replace('1–3 m', `1–3${NBSP}m`) }, id);
+    assert.equal(terrainRow(id).v.replace(NBSP, ' '), TERRAIN_NOTE, 'layout only: the words are D8\'s');
   }
   for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) { assert.equal(bandRow(id), null, id); assert.equal(terrainRow(id), null, id); }
   /* never a caveat row: the caveat fold is band-only, so a row there would be invisible for Hyderabad (and doubled if it ever got a band) */
@@ -129,7 +136,7 @@ test('HeatCards prints the band, ground and wards rows for a Hyderabad scope wha
     assert.equal(heatAccuracyClaim(s.tier, s.city.id).kind, 'none', `${k}: no band, so the caveat fold does not render`);
     assert.deepEqual(wardsRow(s.area.id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, k);
     assert.deepEqual(bandRow(s.area.id), { k: 'Height range', v: HEIGHTS_BAND }, k);
-    assert.deepEqual(terrainRow(s.area.id), { k: 'Ground', v: TERRAIN_NOTE }, k);
+    assert.deepEqual(terrainRow(s.area.id), { k: 'Ground', v: TERRAIN_NOTE.replace('1–3 m', `1–3${NBSP}m`) }, k);
   }
   for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring']) {
     const id = resolve(k).area.id;
@@ -147,11 +154,11 @@ test('HeatCards prints the band, ground and wards rows for a Hyderabad scope wha
   assert.equal((src.match(/bandRow\(|terrainRow\(|wardsRow\(/g) ?? []).length, 3, 'each row asked for once');
 });
 
-/* WAVE 2: five areas, all "Planned"; their scope sentences are HEIGHTS-STATEMENT Amendment 4's, verbatim; the ground sentence states each
+/* WAVE 2: five areas, all "Not yet checked" (the lead's Amendment 4); their scope sentences are HEIGHTS-STATEMENT Amendment 4's, verbatim; the ground sentence states each
    area's own figure from frame-guard.json; the methods sentence explains 2016 wards against the unpublished 2025-26 boundaries. */
-test('wave 2: Planned badges, Amendment 4 scope sentences verbatim, own ground figure, 2016-wards methods sentence', () => {
+test('wave 2: Not yet checked badges, the wave-2 scope sentences verbatim, own ground figure, 2016-wards methods sentence', () => {
   assert.deepEqual([...WAVE2_AREAS], WAVE2);
-  assert.deepEqual(KEYS2.map(heightBadge), WAVE2.map(() => 'Planned'));
+  assert.deepEqual(KEYS2.map(heightBadge), WAVE2.map(() => 'Not yet checked'));
   assert.deepEqual(Object.fromEntries(WAVE2.map((i) => [i, HEIGHTS_SCOPE[i]])), {
     'moosapet-erragadda': 'The Moosapet–Erragadda area had too few laser crossings (3 buildings under 40 m without bridged ground) to be assessed.',
     'ameerpet-punjagutta': 'For Ameerpet–Punjagutta there are not yet enough laser crossings once long bridged ground gaps are excluded (22 buildings under 40 m).',
@@ -167,13 +174,13 @@ test('wave 2: Planned badges, Amendment 4 scope sentences verbatim, own ground f
   }
   for (const k of KEYS2) {
     const n = hyderabadHeightsNote(k, 'ob25d', false);
-    assert.ok(n.startsWith('Heights: Planned. ') && n.includes(HEIGHTS_SCOPE[k.split('/')[2]]) && n.endsWith(HEIGHTS_TOWERS), k);
+    assert.ok(n.startsWith(`Heights: Not yet checked. ${BADGE_SCOPE} `) && n.includes(HEIGHTS_SCOPE[k.split('/')[2]]) && n.endsWith(HEIGHTS_TOWERS), k);
     assert.ok(!/conclusive/.test(n), `${k}: never "conclusive"`);
   }
   assert.deepEqual({ ...GROUND_ABOVE_LASER_M }, { 'moosapet-erragadda': '1.5', 'ameerpet-punjagutta': '4.5', 'hussain-sagar': '3', 'kokapet-neopolis': '0.5', 'financial-district': '0.5' });
   for (const id of WAVE2) {
     assert.equal(terrainNote(id), `Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about ${GROUND_ABOVE_LASER_M[id]} m above laser-measured ground.`);
-    assert.deepEqual(terrainRow(id), { k: 'Ground', v: terrainNote(id) }, id);
+    assert.deepEqual(terrainRow(id), { k: 'Ground', v: terrainNote(id).replace(` ${GROUND_ABOVE_LASER_M[id]} m`, ` ${GROUND_ABOVE_LASER_M[id]}\u00a0m`) }, `${id}: figure and unit never wrap apart`);
     assert.deepEqual(bandRow(id), { k: 'Height range', v: HEIGHTS_BAND }, id);
     assert.deepEqual(wardsRow(id), { k: 'Wards', v: WARD_NUMBERS_NOTE_WAVE2 }, id);
   }
@@ -218,7 +225,8 @@ function emittedProvenanceStrings() {
 
 test('the band and the rung lines never say checked, validated or calibrated (forbidden claim 5), only "not laser-checked"', () => {
   const all = emittedProvenanceStrings();
-  assert.ok(all.some((x) => /likely \d+–\d+ m<\/small>$/.test(x)), 'the band is emitted, as "likely X–Y m" and nothing more (Amendment 3)');
+  assert.ok(all.some((x) => new RegExp(`likely \\d+–\\d+${NBSP}m</small>$`).test(x)), 'the band is emitted, as "likely X–Y m" and nothing more (Amendment 3)');
+  assert.ok(all.some((x) => new RegExp(`up to \\d+${NBSP}m</small>$`).test(x)), 'or as "up to Y m" when its lower end is the fill height (rule L2)');
   assert.ok(!all.some((x) => /80 %|pooled|range from/.test(x)), 'the old parenthetical is gone: its meaning is the tooltip\'s and the methods card\'s sentence');
   for (const x of all) {
     const rest = x.replace(/not laser-checked/g, '');
@@ -230,15 +238,16 @@ test('the band and the rung lines never say checked, validated or calibrated (fo
 test('the card: the number, one small line, a band only on a satellite estimate that has one', () => {
   const p = parseHeightProvenance(FILE, 5);
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => sourceOf(p, i)), FILE.heightTiers);
-  assert.equal(heightCardHtml(p, 0, 153.0), '153.0 m<small>Published height · a published figure with a cited source, not laser-checked</small>');
-  assert.match(heightCardHtml(p, 1, 22.4), /^22\.4 m<small>From floor count · /);
-  assert.equal(heightCardHtml(p, 2, 18.0), '18.0 m<small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27 m</small>');
-  assert.match(heightCardHtml(p, 3, 97.5), /^97\.5 m<small>Unverified height · from satellite data above the range of the laser comparison/);
+  assert.equal(heightCardHtml(p, 0, 153.0), `<span class="bc-hv">153.0${NBSP}m</span><small>Published height · a published figure with a cited source, not laser-checked</small>`);
+  assert.ok(heightCardHtml(p, 1, 22.4).startsWith(`<span class="bc-hv">22.4${NBSP}m</span><small>From floor count · `));
+  assert.equal(heightCardHtml(p, 2, 18.0), `<span class="bc-hv">18.0${NBSP}m</span><small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27${NBSP}m</small>`);
+  assert.ok(heightCardHtml(p, 3, 97.5).startsWith(`<span class="bc-hv">97.5${NBSP}m</span><small>Unverified height · from satellite data above the range of the laser comparison`));
+  assert.ok(!/ m</.test(heightCardHtml(p, 2, 18.0)), 'no breakable space before a unit (QA M2)');
   assert.ok(!/likely/.test(heightCardHtml(p, 3, 97.5)), 'an unverified height shows no band');
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => shownBand(p, i)), [null, null, [9.2, 26.8], null, null], 'the band is shown on ob25d only');
   const everyRungBand = parseHeightProvenance({ ...FILE, hb: FILE.hs.map(() => [9.2, 26.8]) }, 5);
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => shownBand(everyRungBand, i)), [null, null, [9.2, 26.8], null, null], 'a band on another rung is never shown');
-  assert.match(heightCardHtml(p, 4, 2.5), /^2\.5 m<small>No height data · 2\.5 m fill value, not a measurement/);
+  assert.ok(heightCardHtml(p, 4, 2.5).startsWith(`<span class="bc-hv">2.5${NBSP}m</span><small>No height data · 2.5 m fill value, not a measurement`));
   assert.equal(heightCardHtml(p, 9, 5), null, 'an index the arrays do not cover prints nothing of its own');
 });
 
@@ -246,16 +255,16 @@ test('hRefs: a published / floors row links its source(s) in a new tab; absent m
   const refs = { 0: ['https://example.org/a?x=1&y="2"'], 1: ['https://example.org/b', 'https://example.org/c'] };
   assert.throws(() => parseHeightProvenance({ ...FILE, hRefs: refs }, 5), /https URLs/, 'a quote in a URL is refused, not escaped and shipped');
   const p = parseHeightProvenance({ ...FILE, hRefs: { 0: ['https://example.org/a?x=1&y=2'], 1: ['https://example.org/b', 'https://example.org/c'] } }, 5);
-  assert.equal(heightCardHtml(p, 0, 100.0), '100.0 m<small>Published height · a published figure with a cited source, not laser-checked'
+  assert.equal(heightCardHtml(p, 0, 100.0), `<span class="bc-hv">100.0${NBSP}m</span><small>Published height · a published figure with a cited source, not laser-checked`
     + ' · <a href="https://example.org/a?x=1&amp;y=2" target="_blank" rel="noopener noreferrer">source</a></small>');
-  assert.equal(heightCardHtml(p, 1, 40.0), '40.0 m<small>From floor count · floors times a storey height for its use, not laser-checked'
+  assert.equal(heightCardHtml(p, 1, 40.0), `<span class="bc-hv">40.0${NBSP}m</span><small>From floor count · floors times a storey height for its use, not laser-checked`
     + ' · <a href="https://example.org/b" target="_blank" rel="noopener noreferrer">source</a>'
     + ' · <a href="https://example.org/c" target="_blank" rel="noopener noreferrer">source 2</a></small>');
   for (const i of [2, 3, 4]) assert.ok(!heightCardHtml(p, i, 10).includes('<a '), `rung ${i}: no link`);
   /* absent: today's card, byte for byte */
   const bare = parseHeightProvenance(FILE, 5);
   assert.equal(bare.refs.size, 0);
-  assert.equal(heightCardHtml(bare, 0, 153.0), '153.0 m<small>Published height · a published figure with a cited source, not laser-checked</small>');
+  assert.equal(heightCardHtml(bare, 0, 153.0), `<span class="bc-hv">153.0${NBSP}m</span><small>Published height · a published figure with a cited source, not laser-checked</small>`);
   const bad = (hRefs, re) => assert.throws(() => parseHeightProvenance({ ...FILE, hRefs }, 5), re, JSON.stringify(hRefs));
   bad([], /must be an object/);
   bad(null, /must be an object/);
@@ -300,11 +309,11 @@ test('the heat-map app wires the card to the arrays and the tooltip to the area,
 /* AUDIT-final B2: the label speaks for the laser check's population only. Every area x every rung, pinned. */
 const BADGE_MATRIX = {
   'in/hyderabad/jubilee-hills': { published: null, floors: null, 'ob25d': 'Checked', 'ob25d-unverified': null, fill: null },
-  'in/hyderabad/hitec-madhapur': { published: null, floors: null, 'ob25d': 'Planned', 'ob25d-unverified': null, fill: null },
-  'in/hyderabad/gachibowli-iiit': { published: null, floors: null, 'ob25d': 'Planned', 'ob25d-unverified': null, fill: null },
+  'in/hyderabad/hitec-madhapur': { published: null, floors: null, 'ob25d': 'Not yet checked', 'ob25d-unverified': null, fill: null },
+  'in/hyderabad/gachibowli-iiit': { published: null, floors: null, 'ob25d': 'Not yet checked', 'ob25d-unverified': null, fill: null },
 };
 
-test('the visible height badge: on the ob25d rung only (Checked in Jubilee Hills, Planned elsewhere); never on fill, unverified, published or floors', () => {
+test('the visible height badge: on the ob25d rung only (Checked in Jubilee Hills, Not yet checked elsewhere); never on fill, unverified, published or floors', () => {
   assert.equal(BADGED_SOURCE, 'ob25d');
   assert.deepEqual(Object.keys(BADGE_MATRIX), KEYS);
   for (const [k, row] of Object.entries(BADGE_MATRIX)) {
@@ -312,7 +321,7 @@ test('the visible height badge: on the ob25d rung only (Checked in Jubilee Hills
     for (const r of RUNGS) {
       const got = heightBadgeLabel(k, r);
       const want = row[r];
-      assert.deepEqual(got, want === null ? null : { text: want, name: `Heights: ${want}` }, `${k} × ${r}`);
+      assert.deepEqual(got, want === null ? null : { text: want, name: `Area heights: ${want}` }, `${k} × ${r}`);
       if (got !== null) assert.ok(!/validated|calibrated/i.test(`${got.text} ${got.name}`), `${k} × ${r}`);
     }
     assert.equal(heightBadgeLabel(k, null), null, `${k}: no provenance, no label`);
@@ -342,12 +351,67 @@ test('the visible height badge: on the ob25d rung only (Checked in Jubilee Hills
   assert.ok(!/bc-hbadge/.test(readFileSync('src/styles/obos-v2/phone.css', 'utf8')), 'nothing hides it on a phone');
 });
 
-test('the Floors row: hidden for EVERY rung when a file carries provenance; always shown when it carries none', () => {
+test('the Floors row: on a provenance file, shown ONLY on a floors row that exports its count, printing that count (QA M3)', () => {
   const p = parseHeightProvenance(FILE, 5);
-  assert.equal(showFloorsRow(p), false, 'h / 3.2 is not a sourced count on any rung (T-Hub 2.0: 10 floors sourced, h 40 m would print 13)');
-  assert.equal(Math.max(1, Math.round(40 / 3.2)), 13, 'the number the row would have printed for T-Hub 2.0');
-  assert.equal(showFloorsRow(null), true, 'no provenance (Kolkata, Bengaluru, Amsterdam): the row is as it always was');
+  for (let i = 0; i < 5; i++) assert.equal(showFloorsRow(p, i), false, `rung ${FILE.heightTiers[i]}: no hFloors, no row (h / 3.2 is not a counted number)`);
+  assert.equal(Math.max(1, Math.round(40 / 3.2)), 13, 'the number the row would have printed for T-Hub 2.0 (10 floors sourced)');
+  const counted = parseHeightProvenance({ ...FILE, hFloors: { 1: 10 } }, 5);
+  assert.equal(sourcedFloors(counted, 1), 10);
+  assert.equal(showFloorsRow(counted, 1), true, 'the floors rung with its exported count');
+  for (const i of [0, 2, 3, 4]) assert.equal(showFloorsRow(counted, i), false, `rung ${FILE.heightTiers[i]}`);
+  assert.equal(showFloorsRow(null, 0), true, 'no provenance (Kolkata, Bengaluru, Amsterdam): the row is as it always was');
   const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
-  assert.match(app, /floorsRow\.hidden = !showFloorsRow\(heightProv\);/);
-  assert.match(app, /setText\('bcF', b\.fill \? '—' : String\(Math\.max\(1, Math\.round\(b\.h \/ 3\.2\)\)\)\);/, 'the no-provenance value is unchanged');
+  assert.match(app, /floorsRow\.hidden = !showFloorsRow\(heightProv, b\.idx\);/);
+  assert.match(app, /setText\('bcF', counted !== null \? String\(counted\) : b\.fill \? '—' : String\(Math\.max\(1, Math\.round\(b\.h \/ 3\.2\)\)\)\);/,
+    'the exported count where there is one; the no-provenance value is unchanged');
+});
+
+test('hFloors: absent means an empty map; present-but-malformed THROWS, in hRefs\' strict style', () => {
+  assert.equal(parseHeightProvenance(FILE, 5).floors.size, 0);
+  const ok = parseHeightProvenance({ ...FILE, hFloors: { 1: 22 } }, 5);
+  assert.deepEqual([...ok.floors], [[1, 22]]);
+  const bad = (hFloors, re) => assert.throws(() => parseHeightProvenance({ ...FILE, hFloors }, 5), re, JSON.stringify(hFloors));
+  bad([], /hFloors must be an object/);
+  bad(null, /hFloors must be an object/);
+  bad({ 5: 3 }, /not a row index/);
+  bad({ '01': 3 }, /not a row index/);
+  bad({ '1.0': 3 }, /not a row index/);
+  for (const i of [0, 2, 3, 4]) bad({ [i]: 3 }, /only floors rows carry a floor count/);
+  bad({ 1: 0 }, /integer from 1 to 200/);
+  bad({ 1: 2.5 }, /integer from 1 to 200/);
+  bad({ 1: '22' }, /integer from 1 to 200/);
+  bad({ 1: MAX_FLOORS + 1 }, /integer from 1 to 200/);
+  bad({ 1: null }, /integer from 1 to 200/);
+});
+
+test('bNames: a sparse name per row, independent of the ladder; absent means an empty map; malformed THROWS', () => {
+  assert.equal(parseBuildingNames({ b: [] }, 0).size, 0, 'every city today: no names, "#825" as before');
+  const names = parseBuildingNames({ bNames: { 0: 'My Home Twitza', 4: 'T-hub 2.0' } }, 5);
+  assert.deepEqual([...names], [[0, 'My Home Twitza'], [4, 'T-hub 2.0']]);
+  assert.equal(parseBuildingNames({ bNames: { 2: 'x'.repeat(MAX_NAME_CHARS) } }, 5).get(2).length, MAX_NAME_CHARS);
+  const bad = (bNames, re) => assert.throws(() => parseBuildingNames({ bNames }, 5), re, JSON.stringify(bNames));
+  bad([], /bNames must be an object/);
+  bad(null, /bNames must be an object/);
+  bad('Twitza', /bNames must be an object/);
+  bad({ 5: 'A' }, /not a row index/);
+  bad({ '-1': 'A' }, /not a row index/);
+  bad({ '007': 'A' }, /not a row index/);
+  for (const v of ['', ' Twitza', 'Twitza ', 'x'.repeat(MAX_NAME_CHARS + 1), 'a\nb', '<b>Twitza</b>', 7, null, ['Twitza']]) {
+    bad({ 0: v }, /not a trimmed name/);
+  }
+  const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
+  assert.match(app, /buildingNames = parseBuildingNames\(d, d\.b\.length\)/);
+  assert.match(app, /setText\('bcId', bName \?\? `#\$\{b\.idx\}`\);/, 'the name in the title row, else "#825" exactly as before');
+});
+
+test('rule L2 (heights-PREREG Amendment A): "up to Y m" when the band\'s lower end is at or below the fill height; else "likely X–Y m"', () => {
+  assert.equal(FILL_HEIGHT_M, 2.5);
+  assert.equal(bandWords([0, 8.6]), `up to 9${NBSP}m`);
+  assert.equal(bandWords([2.5, 12.2]), `up to 12${NBSP}m`, 'at the fill height exactly');
+  assert.equal(bandWords([2.6, 12.2]), `likely 3–12${NBSP}m`, 'just above it');
+  assert.equal(bandWords([16.8, 30.1]), `likely 17–30${NBSP}m`);
+  const p = parseHeightProvenance({ ...FILE, hb: [null, null, [0, 8.6], null, null] }, 5);
+  assert.equal(heightCardHtml(p, 2, 1.5), `<span class="bc-hv">1.5${NBSP}m</span><small>Satellite estimate · Open Buildings 2.5D, median over the footprint · up to 9${NBSP}m</small>`);
+  assert.deepEqual(shownBand(p, 2), [0, 8.6], 'display only: the numbers are unchanged');
+  assert.ok(!/likely 0–/.test(heightCardHtml(p, 2, 1.5)));
 });
