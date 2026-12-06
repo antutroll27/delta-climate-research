@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import {
   HEIGHT_BADGE, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, WARD_NUMBERS_NOTE,
-  heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, wardsRow,
+  BADGED_SOURCE, heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
   H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, showFloorsRow, sourceOf,
@@ -18,6 +18,9 @@ import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
 import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 
 const KEYS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'].map((i) => `in/hyderabad/${i}`);
+const RUNGS = ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'];
+/** Every tooltip the card can show: each area on each rung, and with no provenance at all. */
+const ALL_NOTES = KEYS.flatMap((k) => [...RUNGS, null].map((r) => hyderabadHeightsNote(k, r)));
 
 test('the badge: Checked for Jubilee Hills ONLY; HITEC-Madhapur and Gachibowli-IIIT are Planned; no other word, no other city', () => {
   assert.deepEqual(HEIGHT_BADGE, { 'jubilee-hills': 'Checked', 'hitec-madhapur': 'Planned', 'gachibowli-iiit': 'Planned' });
@@ -44,7 +47,7 @@ test('the statement is HEIGHTS-STATEMENT.md\'s: the numbers the file supports, i
 });
 
 test('none of HEIGHTS-STATEMENT.md\'s eleven forbidden claims, in any visible height or provenance string', () => {
-  const all = [HEIGHTS_PRIMARY, HEIGHTS_TOWERS, HEIGHTS_LANDMARKS, ...Object.values(HEIGHTS_SCOPE), ...KEYS.map(hyderabadHeightsNote),
+  const all = [HEIGHTS_PRIMARY, HEIGHTS_TOWERS, HEIGHTS_LANDMARKS, ...Object.values(HEIGHTS_SCOPE), ...ALL_NOTES,
     ...Object.values(SOURCE_WORDING).flatMap((w) => [w.label, w.detail])].join('\n');
   assert.ok(!/over-?reads?/i.test(all), '1: "Open Buildings over-reads" (an artefact of the max statistic)');
   assert.ok(!/20-30 m|20.30 m/.test(all), '1: the 20-30 m');
@@ -61,7 +64,7 @@ test('none of HEIGHTS-STATEMENT.md\'s eleven forbidden claims, in any visible he
 });
 
 test('the tooltip: the badge first, then the statement, THIS area\'s scope clause and the towers sentence; null off Hyderabad', () => {
-  const [b, h, g] = KEYS.map(hyderabadHeightsNote);
+  const [b, h, g] = KEYS.map((k) => hyderabadHeightsNote(k, 'ob25d'));
   assert.ok(b.startsWith('Heights: Checked. Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2'));
   assert.ok(h.startsWith('Heights: Planned. '));
   assert.ok(g.startsWith('Heights: Planned. '));
@@ -69,7 +72,13 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
   assert.ok(h.includes('not yet enough laser crossings') && !h.includes('conclusive'));
   assert.ok(g.includes('too few laser crossings') && !g.includes('conclusive'));
   for (const n of [b, h, g]) assert.ok(n.endsWith(HEIGHTS_TOWERS));
-  assert.equal(hyderabadHeightsNote('in/kolkata/ballygunge'), null);
+  /* off the badged rung the tooltip is the same area-level statement WITHOUT the badge: it never sits under a label that is not there */
+  for (const k of KEYS) for (const r of [...RUNGS.filter((x) => x !== 'ob25d'), null]) {
+    const n = hyderabadHeightsNote(k, r);
+    assert.equal(n, hyderabadHeightsNote(k, 'ob25d').replace(/^Heights: (Checked|Planned)\. /, ''), `${k} ${r}`);
+    assert.ok(n.startsWith('Building heights from Google Open Buildings 2.5D (2023)') && !/^Heights:/.test(n), `${k} ${r}`);
+  }
+  for (const r of [...RUNGS, null]) assert.equal(hyderabadHeightsNote('in/kolkata/ballygunge', r), null);
   /* Kolkata's own tooltip is untouched and no other city gains one */
   assert.equal(heightsNote('hyderabad'), null);
   assert.match(heightsNote('kolkata'), /ICESat-2/);
@@ -179,24 +188,41 @@ test('the heat-map app wires the card to the arrays and the tooltip to the area,
   const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
   assert.match(app, /parseHeightProvenance\(d, d\.b\.length\)/);
   assert.match(app, /heightCardHtml\(heightProv, b\.idx, b\.h\)/);
-  assert.match(app, /hyderabadHeightsNote\(state\.ward\)/);
+  assert.match(app, /const hRung = heightProv \? sourceOf\(heightProv, b\.idx\) : null;/);
+  assert.match(app, /hyderabadHeightsNote\(state\.ward, hRung\)/);
   assert.match(app, /heightsNote\(resolve\(state\.ward\)\.city\.id\)/, 'the per-city rule is still asked');
   assert.match(app, /provHtml \?\? \(b\.fill/, 'a file with no provenance falls through to the fill-value wording it always had');
 });
 
-test('the visible height badge: Checked for Jubilee Hills, Planned for the other two, nothing for any other city, drawn as a label', () => {
-  assert.deepEqual(KEYS.map(heightBadgeLabel), [
-    { text: 'Checked', name: 'Heights: Checked' },
-    { text: 'Planned', name: 'Heights: Planned' },
-    { text: 'Planned', name: 'Heights: Planned' },
-  ]);
-  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', 'in/hyderabad/nowhere', '']) assert.equal(heightBadgeLabel(k), null, k);
-  for (const l of KEYS.map(heightBadgeLabel)) assert.ok(!/validated|calibrated/i.test(`${l.text} ${l.name}`), l.name);
+/* AUDIT-final B2: the label speaks for the laser check's population only. Every area x every rung, pinned. */
+const BADGE_MATRIX = {
+  'in/hyderabad/jubilee-hills': { published: null, floors: null, 'ob25d': 'Checked', 'ob25d-unverified': null, fill: null },
+  'in/hyderabad/hitec-madhapur': { published: null, floors: null, 'ob25d': 'Planned', 'ob25d-unverified': null, fill: null },
+  'in/hyderabad/gachibowli-iiit': { published: null, floors: null, 'ob25d': 'Planned', 'ob25d-unverified': null, fill: null },
+};
+
+test('the visible height badge: on the ob25d rung only (Checked in Jubilee Hills, Planned elsewhere); never on fill, unverified, published or floors', () => {
+  assert.equal(BADGED_SOURCE, 'ob25d');
+  assert.deepEqual(Object.keys(BADGE_MATRIX), KEYS);
+  for (const [k, row] of Object.entries(BADGE_MATRIX)) {
+    assert.deepEqual(Object.keys(row), RUNGS, 'every rung of the ladder');
+    for (const r of RUNGS) {
+      const got = heightBadgeLabel(k, r);
+      const want = row[r];
+      assert.deepEqual(got, want === null ? null : { text: want, name: `Heights: ${want}` }, `${k} × ${r}`);
+      if (got !== null) assert.ok(!/validated|calibrated/i.test(`${got.text} ${got.name}`), `${k} × ${r}`);
+    }
+    assert.equal(heightBadgeLabel(k, null), null, `${k}: no provenance, no label`);
+  }
+  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring', 'in/hyderabad/nowhere', '']) {
+    for (const r of [...RUNGS, null]) assert.equal(heightBadgeLabel(k, r), null, `${k} × ${r}`);
+  }
   /* the app prints it in #bcH after the number, before the provenance line, only inside the Hyderabad branch, with its name */
   const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
   const branch = app.slice(app.indexOf('if (hyHeightsNote !== null) {'), app.indexOf("} else if (hCell?.hasAttribute('data-heights-badge'))"));
   assert.ok(branch.length > 0, 'the Hyderabad branch is where it was');
-  assert.match(branch, /const badgeLabel = heightBadgeLabel\(state\.ward\);/);
+  assert.match(branch, /const badgeLabel = heightBadgeLabel\(state\.ward, hRung\);/);
+  assert.match(branch, /hCell\?\.setAttribute\('data-heights-badge', badgeLabel\?\.text \?\? ''\);/, 'the printed word, or none');
   assert.match(branch, /tag\.className = 'bc-hbadge';/);
   assert.match(branch, /tag\.setAttribute\('aria-label', badgeLabel\.name\);/);
   assert.match(branch, /tag\.textContent = badgeLabel\.text;/);

@@ -78,8 +78,8 @@ import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
-import { heightCardHtml, parseHeightProvenance, showFloorsRow, type HeightProvenance } from './scope/height-provenance.ts';
-import { heightBadge, heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
+import { heightCardHtml, parseHeightProvenance, showFloorsRow, sourceOf, type HeightProvenance } from './scope/height-provenance.ts';
+import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
@@ -898,15 +898,18 @@ export function mountHeatMap(): () => void {
     setHTML('bcH', provHtml ?? (b.fill
       ? '2.5 m<small>fill value · unmeasured</small>'
       : `${b.h.toFixed(1)} m`));
-    /* Hyderabad only: the area's height badge (Checked | Planned) rides on the cell as data, is printed as a small label after the
-       number (before the provenance line), and its statement is the tooltip. The label goes in after setHTML above, which rewrites
-       the cell on every paint, so no other area ever keeps one. Kolkata's tooltip is set once at start-up above and is not touched. */
-    const hyHeightsNote = hyderabadHeightsNote(state.ward);
+    /* Hyderabad only: the area's height badge (Checked | Planned) is printed as a small label after the number (before the
+       provenance line) ONLY on the `ob25d` rung, the population the laser check describes (AUDIT-final B2); the statement is the
+       tooltip on every rung, opening with the badge only where the label is. The cell carries the printed word as data ('' for no
+       label), which also marks it as Hyderabad's for the hand-back below. The label goes in after setHTML above, which rewrites the
+       cell on every paint, so no other building or area ever keeps one. Kolkata's tooltip is set once at start-up and not touched. */
+    const hRung = heightProv ? sourceOf(heightProv, b.idx) : null;
+    const hyHeightsNote = hyderabadHeightsNote(state.ward, hRung);
     const hCell = el('bcH');
     if (hyHeightsNote !== null) {
       hCell?.setAttribute('title', hyHeightsNote);
-      hCell?.setAttribute('data-heights-badge', heightBadge(state.ward) ?? '');
-      const badgeLabel = heightBadgeLabel(state.ward);
+      const badgeLabel = heightBadgeLabel(state.ward, hRung);
+      hCell?.setAttribute('data-heights-badge', badgeLabel?.text ?? '');
       if (hCell && badgeLabel !== null) {
         const tag = document.createElement('span');
         tag.className = 'bc-hbadge';
