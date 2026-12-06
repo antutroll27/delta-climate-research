@@ -128,6 +128,95 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
   assert.equal(cited, 6, 'the six floor-count rows of HITEC-Madhapur; a change here is a data change to look at');
 });
 
+/* QA M3: the card's Landmark and Floors rows. SPARSE, keyed by exported row index, written only when non-empty. bNames: normalised text
+   with no markup, from the cards file. hFloors: positive integers on floors rows ONLY, and floors x a use-based storey height (residential
+   3.3, office/IT 4.0, hospital/hotel 4.5 m: _src_obheights.STOREY_M) is the row's h. */
+test('buildings: bNames and hFloors are sparse, in range, and agree with the data file', () => {
+  const STOREYS = [3.3, 4.0, 4.5];
+  for (const id of AREAS) {
+    const d = pub(id), src = data(id, 'buildings'), cards = data(id, 'cards');
+    assert.equal(src.b.length, d.count);
+    const wantNames = {}, wantFloors = {};
+    src.b.forEach((s, i) => {
+      if (s.src_id in cards.names) wantNames[String(i)] = cards.names[s.src_id];
+      if (s.src_id in cards.floors) wantFloors[String(i)] = cards.floors[s.src_id];
+    });
+    for (const [field, want] of [['bNames', wantNames], ['hFloors', wantFloors]]) {
+      if (Object.keys(want).length === 0) assert.ok(!(field in d), `${id}: an empty ${field} is written`);
+      else assert.deepEqual(d[field], want, `${id} ${field}`);
+    }
+    for (const [k, name] of Object.entries(d.bNames ?? {})) {
+      const i = Number(k);
+      assert.ok(Number.isInteger(i) && i >= 0 && i < d.count && String(i) === k, `${id}: bNames key ${k}`);
+      assert.ok(typeof name === 'string' && name.length > 0 && name === name.trim().replace(/\s+/g, ' ') && !/[<>]/.test(name), `${id} row ${k}: ${name}`);
+    }
+    src.b.forEach((s, i) => {
+      const fl = d.hFloors?.[String(i)];
+      if (s.hSource !== 'floors') { assert.equal(fl, undefined, `${id} row ${i}: a ${s.hSource} row carries hFloors`); return; }
+      assert.ok(Number.isInteger(fl) && fl > 0, `${id} row ${i}: a floors row without a positive integer floor count (${fl})`);
+      assert.ok(STOREYS.some((st) => Math.abs(Math.round(fl * st * 100) / 100 - d.b[i][0]) < 0.005), `${id} row ${i}: ${fl} floors x no storey gives ${d.b[i][0]} m`);
+    });
+  }
+});
+
+/* QA M10: Kolkata's footprint provenance shape, row-indexed against b, for /attribution's per-ward footprint table. */
+test('provenance: one source per exported building, from the cards file, in Kolkata\'s shape', () => {
+  const kol = pub('ballygunge', '-provenance');
+  for (const id of AREAS) {
+    const p = pub(id, '-provenance'), d = pub(id), cards = data(id, 'cards');
+    assert.deepEqual(Object.keys(p).sort(), Object.keys(kol).sort());
+    assert.equal(p.ward, id);
+    assert.equal(p.count, d.count);
+    assert.equal(p.src.length, d.count);
+    assert.equal(p.confidence.length, d.count);
+    assert.equal(p.unknown, 0);
+    assert.deepEqual(p.datasets, kol.datasets);
+    assert.deepEqual(p.src, cards.src);
+    assert.deepEqual(p.confidence, cards.confidence);
+    const keys = new Set(Object.values(p.datasets).map((v) => v.key));
+    const counts = {};
+    for (const k of p.src) { assert.ok(keys.has(k), `${id}: ${k}`); counts[k] = (counts[k] ?? 0) + 1; }
+    assert.deepEqual(p.counts, counts);
+    for (const c of p.confidence) assert.ok(c === -1 || (c >= 0 && c <= 1), `${id}: confidence ${c}`);
+  }
+});
+
+/* QA M10: street names. lon/lat GeoJSON from the same Overture segments as -roads.json; check-city-frame.py G10 proves each label vertex sits
+   on a drawn road and that a flipped copy does not. Here: the contract, and the mirror test at off-centre vertices. */
+test('road labels: major classes, named, inside the square, and on the drawn roads (a mirror is not)', () => {
+  const MAJOR = new Set(['primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'trunk', 'trunk_link', 'motorway', 'motorway_link']);
+  for (const id of AREAS) {
+    const lab = json(`public/heat-map/data/${id}-road-labels.geojson`), roads = pub(id, '-roads'), d = pub(id);
+    assert.equal(lab.type, 'FeatureCollection');
+    assert.equal(lab.count, lab.features.length);
+    assert.deepEqual(lab.licence, LICENCE_BLOCK);
+    assert.deepEqual(lab.names, [...new Set(lab.features.map((f) => f.properties.name))].sort());
+    const [lat0, lon0] = d.center;
+    const east = 111_320 * Math.cos((lat0 * Math.PI) / 180), north = 110_540;
+    const segs = roads.ways.flatMap((w) => w.p.slice(0, -2).filter((_, k) => k % 2 === 0).map((_, j) => w.p.slice(2 * j, 2 * j + 4)));
+    const dist = (x, y) => Math.min(...segs.map(([ax, ay, bx, by]) => {
+      const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy;
+      const t = L > 0 ? Math.min(Math.max(((x - ax) * vx + (y - ay) * vy) / L, 0), 1) : 0;
+      return Math.hypot(x - ax - t * vx, y - ay - t * vy);
+    }));
+    const pts = [];
+    for (const f of lab.features) {
+      assert.ok(MAJOR.has(f.properties.cls), `${id}: ${f.properties.cls}`);
+      assert.ok(f.properties.name && f.properties.name === f.properties.name.trim() && !/[<>]/.test(f.properties.name));
+      for (const [lon, lat] of f.geometry.coordinates) {
+        const x = (lon - lon0) * east, y = (lat - lat0) * north;
+        if (Math.abs(x) < 1300 && Math.abs(y) < 1300 && Math.abs(y) > 200) pts.push([x, y]);
+      }
+    }
+    const sample = pts.filter((_, i) => i % Math.max(1, Math.floor(pts.length / 60)) === 0);
+    assert.ok(sample.length >= 10, `${id}: ${sample.length} off-centre label vertices`);
+    const median = (a) => a.sort((p, q) => p - q)[a.length >> 1];
+    const on = median(sample.map(([x, y]) => dist(x, y))), mirrored = median(sample.map(([x, y]) => dist(x, -y)));
+    assert.ok(on < 1, `${id}: label vertices sit ${on.toFixed(2)} m from the drawn roads`);
+    assert.ok(mirrored > 5, `${id}: a mirrored label set is only ${mirrored.toFixed(2)} m off: the check has no teeth`);
+  }
+});
+
 test('buildings: rows are [h, x, z, ...] with z = NORTH: each ring sits on its own lon/lat, and the mirror is hundreds of metres off', () => {
   for (const id of AREAS) {
     const d = pub(id), src = data(id, 'buildings');
