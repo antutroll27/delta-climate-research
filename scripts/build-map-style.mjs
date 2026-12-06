@@ -29,6 +29,8 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+/* Node 24 strips the types of this module on import; it is erasable-syntax only and imports nothing at runtime. */
+import { boundaryRole, scrubBoundaries } from '../src/scripts/climate-engine/basemap-boundaries.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -327,6 +329,13 @@ function build(upstream, name, T) {
   if (at < 0) throw new Error('no `building` layer upstream — cannot place building_3d');
   style.layers.splice(at + 1, 0, building3dFor(T));
 
+  /* INDIA'S OFFICIAL BOUNDARY. Hide every layer that draws an admin_level-2 line (the OSM LoC/LAC de facto lines run across
+     India's official territory) and scrub the sub-national ones; our own Natural Earth India-POV line is drawn at runtime
+     instead. The runtime applies the same function on every style load, so this is the build-time half of two. */
+  style.layers = scrubBoundaries(style).layers;
+  const stillDrawn = style.layers.filter((l) => boundaryRole(l) === 'country' && l.layout?.visibility !== 'none').map((l) => l.id);
+  if (stillDrawn.length) throw new Error(`country-line layers still visible: ${stillDrawn.join(', ')}`);
+
   style.light = lightFor(name);
   style.name = `OBOS ${name[0].toUpperCase()}${name.slice(1)}`;
   style.metadata = {
@@ -352,6 +361,9 @@ mkdirSync(dirname(OUT), { recursive: true });
 for (const [name, tokens] of Object.entries(VARIANTS)) {
   const style = build(upstream, name, tokens);
   const path = join(dirname(OUT), `obos-${name}.json`);
-  writeFileSync(path, `${JSON.stringify(style, null, 2)}\n`);
+  /* Number pairs on one line: the boundary policy embeds lon/lat polygons in ~15 filters (basemap-boundaries.ts), which
+     pretty-printed one number per line came to ~0.5 MB. */
+  const text = JSON.stringify(style, null, 2).replace(/\[\s+(-?\d+(?:\.\d+)?),\s+(-?\d+(?:\.\d+)?)\s+\]/g, '[$1,$2]');
+  writeFileSync(path, `${text}\n`);
   console.log(`  ${style.name.padEnd(12)} ${style.layers.length} layers  ->  ${path.replace(ROOT, '.')}`);
 }

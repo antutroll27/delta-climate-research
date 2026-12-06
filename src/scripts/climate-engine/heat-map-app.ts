@@ -60,6 +60,9 @@ import {
 import { createCoreFieldLayer, CORE_FIELD_SOURCE, WARD_OUTLINE_SOURCE } from './explore/core-field-layer';
 import { CLASSIC, LAB_HOOK } from './explore/look';
 import { paperStyle } from './explore/look-paper';
+import {
+  MAP_MIN_ZOOM, NATIONAL_LINES_SOURCE, applyBoundaryPolicy, ensureNationalLines, wantsNationalLines, withBoundaryPolicy,
+} from './basemap-boundaries';
 import type { PreparedBuildings, ReliefRenderer, ReliefWardBundle, ReliefVisualState } from './explore/relief-contract';
 import { sheetByCode, sheetKey, sheetOf, type SheetCode } from './scope/sheets';
 import type { CityStream, CityStreamHooks, SheetBundle } from './streaming-host/city-stream';
@@ -417,6 +420,11 @@ export function mountHeatMap(): () => void {
   try {
     map = new maplibregl.Map({
       container: mapContainer, style: STYLES.dark,
+      /* INDIA'S OFFICIAL BOUNDARY (Criminal Law (Amendment) Act 1961 s.2(2)). The zoom floor is defence in depth behind the
+         basemap's hidden country lines and our own Natural Earth India-POV layer; see basemap-boundaries.ts. Before this the
+         map could be zoomed out to z0. No `maxBounds`: it would have to be per area, and the floor plus the hidden lines
+         already keep every disputed line off screen. */
+      minZoom: MAP_MIN_ZOOM,
       center: [wardOf(INITIAL_AREA).lon, wardOf(INITIAL_AREA).lat], zoom: 15.3, pitch: 60, bearing: -18,
       /* MSAA for the custom layer: three is handed MapLibre's context, so its own
          `antialias` is ignored and this is the only place the attribute is decided.
@@ -4312,7 +4320,8 @@ export function mountHeatMap(): () => void {
        and it is what makes `style.load` mean what this file has always assumed. */
     /* Clay's positron is recoloured to the paper palette on the way in (look-paper.ts);
        `?look=classic` keeps stock positron. */
-    map.setStyle(STYLES[e as 'dark' | 'studio'], { diff: false, ...(!CLASSIC && s ? { transformStyle: paperStyle } : {}) });
+    /* Every basemap goes through the boundary policy (country lines hidden, sub-national lines scrubbed), Clay's paper recolour first. */
+    map.setStyle(STYLES[e as 'dark' | 'studio'], { diff: false, transformStyle: withBoundaryPolicy(!CLASSIC && s ? paperStyle : undefined) });
   }
   document.querySelectorAll('#envchip button').forEach(b => onEl(b, 'click', () => setEnv((b as HTMLElement).dataset.e!)));
   /* ── THE SIX LAYERS, AND THE TWO CONTROLS THAT REACH TWO OF THEM ──────────────
@@ -4562,6 +4571,12 @@ export function mountHeatMap(): () => void {
    */
   const STYLE_ADDITIONS: ReadonlyArray<{ source: string | null; restore: () => void }> = [
     {
+      /* Natural Earth India-POV national lines, the replacement for the OSM country lines `applyBoundaryPolicy` hides.
+         First, so every other addition paints over it; fetched lazily (only once the camera is out past z14). */
+      source: NATIONAL_LINES_SOURCE,
+      restore: () => ensureNationalLines(map, env),
+    },
+    {
       source: CORE_FIELD_SOURCE,
       restore: () => {
         const wardData = cache[state.ward];
@@ -4597,6 +4612,8 @@ export function mountHeatMap(): () => void {
   ];
 
   const onStyleLoad = () => {
+    /* FIRST, before anything is drawn on the new style: the basemap's OSM country lines must never reach a frame. */
+    applyBoundaryPolicy(map);
     for (const { restore } of STYLE_ADDITIONS) restore();
     /* NOT IN THE LIST ABOVE, because that list is about sources and layers this app
        ADDED — `setStyle({diff:false})` drops those. The sky is a property OF the
@@ -4612,6 +4629,12 @@ export function mountHeatMap(): () => void {
     map.triggerRepaint();
   };
   map.on('style.load', onStyleLoad);
+  /* The national lines are fetched when the camera first goes out past z14, not at page load. */
+  const onZoomForLines = () => {
+    if (!wantsNationalLines(map.getZoom()) || map.getSource(NATIONAL_LINES_SOURCE)) return;
+    try { ensureNationalLines(map, env); } catch { /* the style is mid-swap: its style.load restores this */ }
+  };
+  map.on('zoom', onZoomForLines);
 
 
   /** Streamed areas' file URLs: R2 for every area but Canal Ring (streaming/data-source.ts, one helper with the controller's `sheetUrls`). Loaded with the dev wiring. */
@@ -4746,7 +4769,7 @@ export function mountHeatMap(): () => void {
     cv.removeEventListener('pointerdown', onDown as EventListener); cv.removeEventListener('pointermove', onMove as EventListener);
     cv.removeEventListener('pointerup', onUp); cv.removeEventListener('pointercancel', onUp);
     document.removeEventListener('visibilitychange', onVis);
-    map.off('style.load', onStyleLoad); map.off('load', onMapLoad);
+    map.off('style.load', onStyleLoad); map.off('zoom', onZoomForLines); map.off('load', onMapLoad);
     cleanup.forEach(fn => fn());
     closeStreetView();
     relief?.dispose();
