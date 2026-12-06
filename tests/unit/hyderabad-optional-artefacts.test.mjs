@@ -121,3 +121,10 @@ test('M1: the Δ disclosure cites Kolkata\'s UHI for Kolkata only; Hyderabad\'s 
   assert.ok(!/Kolkata|0\.85|1\.5 °C/.test(hy), hy);
   assert.match(hy, /no published figure for this city is shown here/);
 });
+
+test('M11: /attribution says "check", never "validation", for ECOSTRESS and ICESat-2 (shared copy, founder #102)', () => {
+  const rec = readFileSync('src/scripts/standards/ward-record.ts', 'utf8');
+  assert.match(rec, /\{ layer: 'thermal check', +dataset: 'ECOSTRESS L2T LSTE v002' \}/);
+  assert.match(rec, /\{ layer: 'height check', +dataset: 'ICESat-2' \}/);
+  assert.ok(!/(thermal|height) validation/.test(rec + readFileSync('src/pages/attribution.astro', 'utf8')), 'no "validation" row, note or credit');
+});
