@@ -748,10 +748,10 @@ def self_test() -> None:
     at = decide(rule, None, ob(2.5))
     assert (at.rung, at.h, at.hb) == ("ob25d", 2.5, [0.0, 9.6]), at
     assert decide(rule, flo, ob(1.0)).rung == "floors"                 # an anchor still wins over a sub-floor median
-    # card names: whitespace normalised, empty dropped, markup refused
     assert _AS_MEASURED == "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached."
-    for a in _SCOPE:                                                    # Amendment 5 ends every area's note, after the statement
-        assert height_note(a).endswith(f"{_LANDMARKS} {_AS_MEASURED}"), a
+    for area in _SCOPE:                                                 # Amendment 5 ends every area's note, after the statement
+        assert height_note(area).endswith(f"{_LANDMARKS} {_AS_MEASURED}"), area
+    # card names: whitespace normalised, empty dropped, markup refused
     assert clean_name("  My Home\tTwitza \n") == "My Home Twitza" and clean_name(" ") is None and clean_name(None) is None
     for markup in ("<b>x</b>", "a > b"):
         try:
