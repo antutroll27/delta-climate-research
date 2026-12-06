@@ -166,7 +166,7 @@ async function publicSurfaces(page: Page, code: string, how: string): Promise<vo
     recordNote: document.querySelector('[data-v2-card="record"] [data-streamed-note]')?.textContent ?? null,
     solar: document.getElementById('solPaneSum')?.textContent ?? '',
     reportLink: (() => { const a = document.getElementById('report-link'); return a === null ? 'absent' : a.hasAttribute('hidden') ? 'hidden' : 'shown'; })(),
-    caveat: (document.getElementById('conf')?.textContent ?? '').includes('Heat accuracy not yet validated for this city'),      // textContent: on a phone the card is folded away, but it is written
+    caveat: (document.getElementById('conf')?.textContent ?? '').includes('Heat accuracy not yet checked for this city'),      // textContent: on a phone the card is folded away, but it is written
     dev: typeof (window as unknown as { __obosStream?: unknown }).__obosStream,
   }));
   expect(s.dev, `${how}: no dev hook in a public build`).toBe('undefined');
@@ -181,7 +181,7 @@ async function publicSurfaces(page: Page, code: string, how: string): Promise<vo
     expect(s.title, `${how}: the tab names ${code}`).toContain(`Area ${code}`);
     expect(s.title).toContain(names[code]!.name);
     expect(s.title + s.description, `${how}: nothing says Canal Ring for ${code}`).not.toContain('Canal Ring');
-    expect(s.description).toContain('not yet validated');
+    expect(s.description).toContain('not yet checked');
     expect(s.compare.href, `${how}: Compare is withdrawn for ${code} (it would open Kolkata's pair)`).toBeNull();
     expect(s.compare.off).toContain('Not available');
     expect(s.brief.href).toBeNull();

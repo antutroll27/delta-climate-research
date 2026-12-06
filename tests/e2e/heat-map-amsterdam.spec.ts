@@ -81,7 +81,7 @@ test.describe('Amsterdam, canal ring', () => {
 
     /* NO BAND, NO CURRENCY. The temperature must have painted first, or an empty readout would pass for the wrong reason. */
     await expect(page.locator('#lst')).toContainText(/\d\d\.\d|\d\.\d/, { timeout: 180_000 });
-    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet validated for this city', { timeout: 30_000 });
+    await expect(page.locator('#conf')).toHaveText('Heat accuracy not yet checked for this city', { timeout: 30_000 });
     expect(await page.locator('#lst .band').count()).toBe(0);
     /* ITS ONE MEASURED FINDING rides beside the unchanged line (scope/accuracy-claim.ts CITY_CAVEATS): visible, and on the chip's tooltip */
     await expect(page.locator('#seasonNote')).toBeVisible();

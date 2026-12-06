@@ -89,7 +89,7 @@ const WEATHER = line(['Live weather © Met Norway'], CC_BY_4);
 const INDIA_STACK: readonly CreditEntry[] = Object.freeze([
   BASEMAP,
   line(['Footprints © ', link('Overture Maps Foundation', 'https://overturemaps.org')], ODBL),
-  line(['Heights Google Open Buildings 2.5D'], CC_BY_4),
+  line(['Heights Google Open Buildings 2.5D'], ODBL),
   line(['Water © OpenStreetMap'], ODBL),
   SENTINEL,
   line(['Ground SRTM via AWS terrain tiles, ', { slotId: 'terrLab', text: 'indicative' }]),

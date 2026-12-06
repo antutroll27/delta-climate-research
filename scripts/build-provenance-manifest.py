@@ -135,7 +135,7 @@ def build(ward_id: str, sentinel: dict[str, object]) -> prov.LayerManifest:
         ),
         layer(
             "heights", "Building heights", "derived",
-            "Google Open Buildings 2.5D Temporal", CCBY4,
+            "Google Open Buildings 2.5D Temporal", ODBL,
             ["zonal-mean height per footprint from the 2.5D raster",
              "known ~17% low bias vs OSM levels (averaging pulls in courtyards/annexes); unvalidated, ground truth needs LiDAR"],
             collection="google:open-buildings-temporal", resolution="~4 m", vintage="2023 epoch",

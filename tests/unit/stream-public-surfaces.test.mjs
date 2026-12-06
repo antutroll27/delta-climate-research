@@ -36,7 +36,7 @@ test('page title and description: name the open area, never Canal Ring, and keep
     assert.ok(title.includes(name) && title.includes(`Area ${s.code}`), title);
     assert.ok(description.includes(name), description);
     assert.ok(!/Canal Ring/.test(title + description), `${s.code} must not read as Canal Ring`);
-    assert.ok(/not yet validated/.test(description), 'the description carries the heat-accuracy caveat');
+    assert.ok(/not yet checked/.test(description), 'the description carries the heat-accuracy caveat');
     assert.ok(!/No measured heat artefacts ship/.test(description), 'the "registered, nothing ships" sentence is false for a streamed area');
   }
 });

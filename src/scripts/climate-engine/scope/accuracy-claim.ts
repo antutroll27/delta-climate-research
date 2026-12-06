@@ -32,7 +32,7 @@ import type { CityTier } from './resolve.ts';
 import type { CityKey } from './registry.ts';
 
 /** The single replacement line, shown wherever a band would have been. */
-export const NOT_VALIDATED_LINE = 'Heat accuracy not yet validated for this city';
+export const NOT_VALIDATED_LINE = 'Heat accuracy not yet checked for this city';
 
 /**
  * What a satellite check HAS found in a city whose accuracy is still not validated,
@@ -144,7 +144,7 @@ const FIGURES: HeatAccuracyFigures = Object.freeze({
   chip(phase: Phase, transition: boolean, seasonChip: string): ChipView {
     const a = ACCURACY[phase];
     if (transition) {
-      return { html: `Outside validation · ${fig(`~±${TRANSITION_RMSE_K.toFixed(1)} °C`)} at this hour${seasonChip}`, confidence: 'indicative' };
+      return { html: `Outside checked range · ${fig(`~±${TRANSITION_RMSE_K.toFixed(1)} °C`)} at this hour${seasonChip}`, confidence: 'indicative' };
     }
     return a.confidence === 'quantitative'
       /* The night band is a CITY-WIDE level, not ward detail (accuracy.ts NIGHT_AIR_OFFSET_LOO_RMSE_K), and the chip says so. */

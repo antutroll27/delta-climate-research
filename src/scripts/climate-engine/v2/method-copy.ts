@@ -7,7 +7,7 @@ export interface Row { readonly k: string; readonly v: string }
 const hm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
 /** The chip applyConfidence prints in the transition window (heat-map-app.ts, applyConfidence), as plain text. */
-export function transitionChip(): string { return `Outside validation · ~±${TRANSITION_RMSE_K.toFixed(1)} °C at this hour`; }
+export function transitionChip(): string { return `Outside checked range · ~±${TRANSITION_RMSE_K.toFixed(1)} °C at this hour`; }
 
 export function checkedRows(): readonly Row[] {
   const n = ACCURACY.night, p = ACCURACY.peak;
