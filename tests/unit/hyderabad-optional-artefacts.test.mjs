@@ -13,7 +13,8 @@ import { prefetchPlan, wardFiles } from '../../src/scripts/climate-engine/ward-p
 import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { NO_SOLAR_REASON } from '../../src/scripts/climate-engine/v2/sections.ts';
 
-const HYD = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'].map((a) => `in/hyderabad/${a}`);
+const HYD = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit', 'moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar',
+  'kokapet-neopolis', 'financial-district'].map((a) => `in/hyderabad/${a}`);
 const FROZEN = ['in/kolkata/ballygunge', 'in/kolkata/baruipur', 'in/kolkata/barrackpore', 'in/bengaluru/indiranagar',
   'in/bengaluru/mg-road', 'in/bengaluru/whitefield', 'nl/amsterdam/canal-ring'];
 

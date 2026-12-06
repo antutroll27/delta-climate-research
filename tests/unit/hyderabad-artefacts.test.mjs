@@ -130,8 +130,8 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
     assert.equal(parse(d, d.b.length).refs.size, Object.keys(want).length, `${id}: the browser reads every citation`);
   }
   /* wave 1: the six floor-count rows of HITEC-Madhapur; wave 2: Moosapet 13 (Rainbow Vistas), Ameerpet 3, Kokapet 7 (Tarkshya, Regalia),
-     Financial District 9. A change here is a data change to look at. */
-  assert.equal(cited, 6 + 32, 'cited rows: 6 in wave 1, 32 in wave 2');
+     Financial District 7 (round 3: Meenakshi Technova 12.5 and Microsoft Building 4 6.5 floors leave, part floors). A change here is a data change to look at. */
+  assert.equal(cited, 6 + 30, 'cited rows: 6 in wave 1, 30 in wave 2');
 });
 
 /* QA M3: the card's Landmark and Floors rows. SPARSE, keyed by exported row index, written only when non-empty. bNames: normalised text

@@ -43,6 +43,7 @@
  * fetching them.
  */
 
+import type { HyderabadAreaId } from '../../../data/hyderabad-copy.ts';
 import { DEFAULT_AREA, REGISTRY, splitKey, type AreaKey } from './registry.ts';
 
 /** The tool's URL root. The one literal; the data directory and every area page compose it. */
@@ -244,10 +245,16 @@ export type OptionalArtefact = (typeof OPTIONAL_ARTEFACTS)[number];
  * ({area}-layers.json) the layer manifest. Every area ships its street names and footprint provenance; no canopy raster, layer
  * manifest or PV screen yet.
  */
-export const HYDERABAD_OPTIONAL_ARTEFACTS: Readonly<Record<'jubilee-hills' | 'hitec-madhapur' | 'gachibowli-iiit', readonly OptionalArtefact[]>> = {
+export const HYDERABAD_OPTIONAL_ARTEFACTS: Readonly<Record<HyderabadAreaId, readonly OptionalArtefact[]>> = {
   'jubilee-hills': ['labels', 'provenance'],
   'hitec-madhapur': ['labels', 'provenance'],
   'gachibowli-iiit': ['labels', 'provenance'],
+  /* wave 2: the same two files, on disk for all five */
+  'moosapet-erragadda': ['labels', 'provenance'],
+  'ameerpet-punjagutta': ['labels', 'provenance'],
+  'hussain-sagar': ['labels', 'provenance'],
+  'kokapet-neopolis': ['labels', 'provenance'],
+  'financial-district': ['labels', 'provenance'],
 };
 
 const DECLARED_OPTIONAL: ReadonlyMap<string, readonly OptionalArtefact[]> = new Map(

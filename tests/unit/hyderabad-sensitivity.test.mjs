@@ -17,7 +17,7 @@ const WAVE2 = ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'ko
 
 /** Every file an area ships: its committed layers and its browser exports (the surface PNG is pixels, not words, and is left out). */
 function shipped(id) {
-  const mine = (dir) => readdirSync(dir).filter((f) => (f === `${id}.json` || f.startsWith(`${id}-`)) && f.endsWith('.json')).map((f) => `${dir}/${f}`);
+  const mine = (dir) => readdirSync(dir).filter((f) => (f === `${id}.json` || f.startsWith(`${id}-`)) && /\.(geo)?json$/.test(f)).map((f) => `${dir}/${f}`);
   const files = [...mine(DATA), ...mine(PUB)];
   assert.ok(files.length >= 9, `${id}: expected its committed layers and exports, found ${files.length}`);
   return files;
@@ -47,7 +47,8 @@ test('Hussain Sagar: no water-quality, pollution or immersion layer, annotation 
 
 test('Hussain Sagar: no labels but the lake, Tank Bund and Necklace Road; no feature in any layer carries a name', () => {
   /* the area's own title (the buildings file's `name`) is the card heading, not a map label */
-  const ALLOWED = new Set(['Hussain Sagar', 'Tank Bund', 'Necklace Road', 'Hussain Sagar–Necklace Road']);
+  const ALLOWED = new Set(['Hussain Sagar', 'Tank Bund', 'Necklace Road', 'Hussain Sagar–Necklace Road', 'Tank Bund Road', 'Lower Tank Bund Road',
+    'Upper Tank Bund Road']);
   for (const f of shipped('hussain-sagar')) {
     const named = [];
     const walk = (v, key) => {
@@ -63,6 +64,13 @@ test('Hussain Sagar: no labels but the lake, Tank Bund and Necklace Road; no fea
     const rows = d.ways ?? d.trees;
     assert.ok(rows.every((r) => Array.isArray(r) || !Object.keys(r).some((k) => /name|label|title/i.test(k))), `${f}: a feature carries a name`);
   }
+  /* no building card carries a name there (_src_obheights.CARD_NAMES_OFF): no bNames on the export, no names in the cards file */
+  assert.ok(!('bNames' in JSON.parse(readFileSync(`${PUB}/hussain-sagar.json`, 'utf8'))), 'a Hussain Sagar building card is named');
+  assert.deepEqual(JSON.parse(readFileSync(`${DATA}/hussain-sagar-cards.json`, 'utf8')).names, {}, 'the cards file names a Hussain Sagar building');
+  /* the road labels (fetch-road-labels.py HYD_LABEL_ALLOW) name Tank Bund and Necklace Road only */
+  const labels = JSON.parse(readFileSync(`${PUB}/hussain-sagar-road-labels.geojson`, 'utf8'));
+  assert.ok(labels.features.length > 0, 'Tank Bund and Necklace Road are labelled');
+  for (const f of labels.features) assert.match(f.properties.name, /^((Lower |Upper )?Tank Bund Road|Necklace Road)$/, f.properties.name);
   /* no statue or POI: the Buddha statue footprint is dropped from the buildings layer (not a building, and not a label) */
   assert.ok(!/buddha|statue|gibraltar/i.test(words('hussain-sagar')), 'a statue or POI name in a Hussain Sagar artefact');
 });
@@ -79,7 +87,8 @@ test('Kokapet and the Financial District: construction land is bare ground; no p
     for (const p of PLANNED_M) assert.ok(!hs.includes(p), `${id}: ships the planned height ${p} m`);
     /* the tallest shipped building is a measured or built one: Vamsiram SD Tech Park, 32 floors x 4.0 m (a completed office), in the FD */
     assert.ok(Math.max(...hs) <= 128, `${id}: max ${Math.max(...hs)} m is above any built tower in the square`);
-    const pub = readFileSync(`${PUB}/${id}.json`, 'utf8');
+    /* the founder's Amendment 5 methods line is the one permitted mention: it says part-built 2023 structures show the height they had reached */
+    const pub = readFileSync(`${PUB}/${id}.json`, 'utf8').replace(copy.HEIGHTS_AS_MEASURED, '');
     assert.ok(!/under construction|proposed|planned height|launching/i.test(pub), `${id}: the export speaks of unbuilt towers`);
   }
 });

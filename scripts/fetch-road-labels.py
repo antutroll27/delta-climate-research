@@ -51,8 +51,9 @@ archive is staged, that a fresh build is byte-identical to the committed file.
 from __future__ import annotations
 
 import argparse
-from typing import Any, cast
+from typing import Any, Final, cast
 import json
+import re
 import os
 import sys
 import time
@@ -246,6 +247,16 @@ def hyd_inside(area: _city.Area, coords: list[list[float]], slack_m: float = 0.0
     return any(abs(x) <= half and abs(y) <= half for x, y in (_city.to_local(area, lon, lat) for lon, lat in coords))
 
 
+#: Founder sensitivity rule (wave 2, 6 Dec 2026): in Hussain Sagar-Necklace Road the only labels are the lake, Tank Bund and Necklace Road,
+#: so its road labels keep those two roads and drop every other name (NTR Marg, Raj Bhavan Road, the flyovers, ...). Other areas: all names.
+HYD_LABEL_ALLOW: Final[dict[str, re.Pattern[str]]] = {"hussain-sagar": re.compile(r"^(Lower |Upper )?Tank Bund Road$|^Necklace Road$")}
+
+
+def hyd_label_allowed(area_id: str, name: str) -> bool:
+    allow = HYD_LABEL_ALLOW.get(area_id)
+    return allow is None or allow.match(name) is not None
+
+
 def hyd_build(area: _city.Area) -> dict[str, Any]:
     import duckdb
     import shapely
@@ -261,7 +272,7 @@ def hyd_build(area: _city.Area) -> dict[str, Any]:
     for _id, primary, cls, sub, geom in rows:
         name = obh.clean_name(str(primary))
         g = shapely.from_wkb(bytes(geom))
-        if name is None or g.geom_type != "LineString":
+        if name is None or g.geom_type != "LineString" or not hyd_label_allowed(area.id, name):
             continue
         coords = [[round(float(x), 6), round(float(y), 6)] for x, y in g.coords]
         local = [_city.to_local(area, lon, lat) for lon, lat in coords]
@@ -295,7 +306,8 @@ def hyd_check() -> int:
         feats = doc["features"]
         ok = (doc["ward"] == area.id and doc["count"] == len(feats) and doc["names"] == sorted({f["properties"]["name"] for f in feats})
               and all(f["properties"]["name"] == obh.clean_name(f["properties"]["name"]) and f["properties"]["cls"] in MAJOR
-                      and len(f["geometry"]["coordinates"]) >= 2 and hyd_inside(area, f["geometry"]["coordinates"], 1.0) for f in feats))
+                      and len(f["geometry"]["coordinates"]) >= 2 and hyd_inside(area, f["geometry"]["coordinates"], 1.0)
+                      and hyd_label_allowed(area.id, f["properties"]["name"]) for f in feats))
         if not ok:
             print(f"  {area.id}: the committed labels break the contract"); bad += 1
         if staged and hyd_text(hyd_build(area)) != text:

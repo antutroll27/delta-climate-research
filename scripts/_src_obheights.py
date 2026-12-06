@@ -375,7 +375,7 @@ WAVE2_NOT_A_BUILDING: Final = frozenset({"e4ca15a1-153a-425a-a3b9-31276d99b48a"}
 WIKI_LIST_RE: Final = re.compile(r"wikipedia\.org/.*List_of_tallest", re.IGNORECASE)
 
 Wave2Skip = Literal["do_not_use", "e5", "basis", "unfinished", "lower_bound", "listing_osm", "unlocated", "outside", "unreliable",
-                    "forbidden", "no_height", "no_storey"]
+                    "forbidden", "no_height", "no_storey", "part_floor"]
 
 
 def ob_tiles(area: Area) -> tuple[str, ...]:
@@ -459,8 +459,15 @@ def read_wave2_anchors(paths: Sequence[str], pinned: dict[str, str] = PINS_ALL,
                         skipped.setdefault("no_storey", []).append(row["name"])
                     continue
                 rung, h = rh
+                fl = _num(row["floors_above_ground"]) if rung == "floors" else None
+                if rung == "floors" and (fl is None or not fl.is_integer()):
+                    # a card states a whole floor count (QA M3); a part-floor estimate (Meenakshi Technova, 12.5) falls to the OB median
+                    if skipped is not None:
+                        skipped.setdefault("part_floor", []).append(row["name"])
+                    continue
                 for oid in (o.strip() for o in row["overture_id"].split(";") if o.strip()):
-                    found.append((HEIGHT_TIERS.index(rung), k, oid, Anchor(rung, h, {"id": f"landmark-heights-wave2:{oid}", "url": url})))
+                    found.append((HEIGHT_TIERS.index(rung), k, oid, Anchor(rung, h, {"id": f"landmark-heights-wave2:{oid}", "url": url}, fl,
+                                                                          row["name"].strip())))
                     k += 1
     out: dict[str, Anchor] = {}
     for _, _, oid, a in sorted(found, key=lambda t: (t[0], t[1])):
@@ -474,7 +481,9 @@ def anchors_for(area: Area, base: dict[str, Anchor], wave2: dict[str, Anchor]) -
     published height beats a floors one, and at the same rung the base table (audited earlier) wins."""
     if not is_wave2(area):
         return base
-    out = {k: a for k, a in base.items() if not wiki_list_only(a.ref["url"])}
+    # ... and without a part-floor estimate (the card states a whole floor count; Microsoft Building 4, 6.5 floors, sits in the FD square)
+    out = {k: a for k, a in base.items() if not wiki_list_only(a.ref["url"])
+           and not (a.rung == "floors" and (a.floors is None or not float(a.floors).is_integer()))}
     for oid, a in wave2.items():
         cur = out.get(oid)
         if cur is None or (cur.rung == "floors" and a.rung == "published"):
@@ -829,6 +838,16 @@ def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, tuple[str | Non
     return out
 
 
+#: Founder sensitivity rules (wave 2, 6 Dec 2026) as they reach a building card's name: Hussain Sagar-Necklace Road names nothing but the
+#: lake, Tank Bund and Necklace Road, so its buildings carry no card name; and no card anywhere names the Secretariat.
+CARD_NAMES_OFF: Final = frozenset({"hussain-sagar"})
+CARD_NAME_BANNED: Final = re.compile(r"secretariat", re.IGNORECASE)
+
+
+def card_name(area_id: str, name: str | None) -> str | None:
+    return None if name is None or area_id in CARD_NAMES_OFF or CARD_NAME_BANNED.search(name) else name
+
+
 def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor]) -> CardsFile:
     """The card fields of each row: a name (Overture `names.primary`, else the landmark table's name on an anchored row), the integer floor
     count of a `floors` row (the count its height was computed from), and the footprint's source dataset with its confidence (-1: none)."""
@@ -842,7 +861,7 @@ def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, 
         oid = r["src_id"].split("#")[0]
         primary, dataset, c = meta[oid]
         a = anchors.get(oid) if r["hSource"] in ("published", "floors") else None
-        if (name := clean_name(primary) or (clean_name(a.name) if a is not None else None)) is not None:
+        if (name := card_name(area.id, clean_name(primary) or (clean_name(a.name) if a is not None else None))) is not None:
             names[r["src_id"]] = name
         if r["hSource"] == "floors":
             if a is None or a.floors is None or not float(a.floors).is_integer() or a.floors <= 0:
@@ -903,6 +922,8 @@ def self_test() -> None:
         assert height_note(area).endswith(f"{_LANDMARKS} {_AS_MEASURED}"), area
     # card names: whitespace normalised, empty dropped, markup refused
     assert clean_name("  My Home\tTwitza \n") == "My Home Twitza" and clean_name(" ") is None and clean_name(None) is None
+    assert card_name("hussain-sagar", "Prasads") is None and card_name("ameerpet-punjagutta", "Telangana State Secretariat") is None
+    assert card_name("jubilee-hills", "My Home Twitza") == "My Home Twitza" and card_name("moosapet-erragadda", None) is None
     for markup in ("<b>x</b>", "a > b"):
         try:
             clean_name(markup)
@@ -1035,6 +1056,8 @@ def self_test() -> None:
     fd = _city.AREAS["financial-district"]
     assert anchors_for(_city.AREAS["jubilee-hills"], {"p": wl}, {}) == {"p": wl}, "wave 1 reads its anchors untouched"
     assert anchors_for(fd, {"p": wl, "f": flo}, {"f": pub}) == {"f": pub}, "wave 2: list-only dropped, published beats floors"
+    half = Anchor("floors", Metres(26.0), {"id": "landmark-heights-v2:h", "url": "u"}, 6.5, "Half")
+    assert anchors_for(fd, {"h": half}, {}) == {} and anchors_for(_city.AREAS["jubilee-hills"], {"h": half}, {}) == {"h": half}, "part floors: wave 2 only"
     assert ob_tiles(_city.AREAS["kokapet-neopolis"]) == ("tile_0PX-jEEaiBo.tif", "tile_f00yNfQ-CZo.tif") and ob_tiles(fd) == OB_TILES
 
     # UT-GLOBUS match: the polygon with the largest share >= 50 %, height clipped to [0, 150]; None when no polygon covers half

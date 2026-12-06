@@ -1,6 +1,6 @@
 {
  "city": "hyderabad",
- "measuredAt": "2026-12-06",
+ "measuredAt": "2026-12-07",
  "inputs": {
   "jubilee-hills-buildings.json": "20042a1e7b1d4a6d6afd85674bd19c4dbf419603fc3673521cead212f3dc3235",
   "jubilee-hills-canopy.json": "25c3547cd2ced7fa23419cd66cbd10e0571a56cc68620c7613924582334a6e7b",
@@ -8,15 +8,15 @@
   "hitec-madhapur-canopy.json": "3c01767e37fe7e9efbe224a90673dca981210682550e0a76b503bf4533681ae1",
   "gachibowli-iiit-buildings.json": "ab141c429b053cc5e07a219e4273d1fc962af8afbf6fa5a697c86cb403ca9225",
   "gachibowli-iiit-canopy.json": "bbfe360ac0c27bb6f34d3019f8a11b89bad034cba37103d623d76aceb425bc82",
-  "moosapet-erragadda-buildings.json": "b74504a3a99e4fb60d1a53f8c5d8557e3fe7dcd20dde697513734811a7ff4571",
+  "moosapet-erragadda-buildings.json": "a78a8a3e84d913a9c3a2df49b0aad71d8ad712403716060be55fd54d778e4450",
   "moosapet-erragadda-canopy.json": "1fb906ad7ffb78a54af252f5e412436b54409b522586416df9369e0c71640cf9",
-  "ameerpet-punjagutta-buildings.json": "8e42b3419645ed52c46fc9640435e482450f592ee2c71b4c7694513e40bc6519",
+  "ameerpet-punjagutta-buildings.json": "9e1876087ba9fa9b458aa16981ef327257c83e945fbd244baee2ce5d2fa7d9ae",
   "ameerpet-punjagutta-canopy.json": "4692a4652d29b618027c96bc00233d58ece4dc54427b5f425cb145ae421381b3",
-  "hussain-sagar-buildings.json": "effa8a8ae077b6766ccac75e79683042c4c8094a9e3481ee01a9fb932f8cce7d",
+  "hussain-sagar-buildings.json": "9d4a171d7c2e89ea27783a14788834eed0c0d99f48f628dcb990638ee5f4fc4a",
   "hussain-sagar-canopy.json": "047afa40126e01020d3277d0cfdde76e20d0f3cfff383933aff4336cf7b63382",
-  "kokapet-neopolis-buildings.json": "4ee913545446c40aadb7bf866f664cf1b6f6ad6c3e5893018ca96013c1a956f6",
+  "kokapet-neopolis-buildings.json": "63b712dd5360e37861f8ac46acbb7b30701d82d6e06446cc157497279da099ba",
   "kokapet-neopolis-canopy.json": "93827b37e29d5319914620bf7f8903496dc53c9e4266b3fc3f46334717d004ac",
-  "financial-district-buildings.json": "9cf60bc65f38ceb14059e11ac4348b7423d39ff930fe0b9d82014ab630b29466",
+  "financial-district-buildings.json": "e822700e6a0db96c47879f838e4c45760ea15543387e6796ed890dcb57d3010f",
   "financial-district-canopy.json": "7417a3ca8e6a974b7ddacf97629ef6a91f3237c6c53934483554567fb182ed8d",
   "icesat2-roofs.json": "8b4d0c41ef38b2e7a4527e36823f5750c9070f69c8bdcef0ba993c025cd300a6",
   "moosapet-erragadda-terrain.json": "67b767f5101c51914b464473f8a132a48c7c9dbe80361764e80984411987ceb0",
@@ -290,7 +290,7 @@
    }
   },
   {
-   "id": "G10",
+   "id": "G11",
    "name": "terrain vs its own roofs and crowns",
    "evidence": "Open Buildings 2.5D heights (band 2) and the Meta/WRI canopy height model, each through its own geotransform",
    "statistic": "Pearson r of the mesh's 150 m high-pass against max(building, canopy) height (committed and exported mesh)",
