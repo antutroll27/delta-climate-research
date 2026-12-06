@@ -283,7 +283,7 @@ STOREY_M: Final[dict[Use, Metres]] = {"residential": Metres(3.3), "office/IT": M
 def floors_height(floors: float, use: str) -> Metres | None:
     """Floors above ground x the use's storey height (podium and stilt levels only as the source counts them in `floors`); None when the
     use has no evidenced storey height."""
-    return Metres(round(floors * STOREY_M[cast(Use, use)], 2)) if use in STOREY_M else None
+    return Metres(round(floors * STOREY_M[use], 2)) if use in STOREY_M else None
 
 
 @dataclass(frozen=True, slots=True)
