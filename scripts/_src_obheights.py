@@ -87,7 +87,7 @@ SHA256: Final[dict[str, str]] = {
     "height-rule.json": "20a8585285d782f16825b8aa15bba19b8285112b2922a797b5f6d691f05c10c9",
     "ob_stats.csv": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"}
 
-#: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendment 1 of 2026-12-06), verbatim. The first area is named "Jubilee Hills" in
+#: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendments 1 and 2 of 2026-12-06), verbatim. The first area is named "Jubilee Hills" in
 #: sentence text and its id is `jubilee-hills` (founder D5). Amendment 1's scope sentence is one sentence per area.
 _PRIMARY: Final = (
     "Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 buildings (116 in "
@@ -100,9 +100,9 @@ _SCOPE: Final[dict[str, str]] = {
     "hitec-madhapur": "For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded "
                       "(23 buildings under 40 m).",
     "gachibowli-iiit": "The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed."}
-_TOWERS: Final = (
-    "For towers, Open Buildings 2.5D under-reads and tops out near 98 m (the 153 m Lodha towers read about 98 m); in the model, towers above "
-    "about 60-90 m take published heights where we have them.")
+_TOWERS: Final = (                                       # Amendment 2 (E5 in prose): no CTBUH-only figure
+    "For towers, Open Buildings 2.5D under-reads and tops out near 98 m; in the model, towers above about 60-90 m take published heights "
+    "where we have them.")
 _LANDMARKS: Final = (
     "Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey height, then the Open "
     "Buildings median. They are not individually laser-verified.")
@@ -768,7 +768,7 @@ def self_test() -> None:
     assert sorted(_SCOPE) == sorted(a.id for a in _city.AREAS.values() if a.city == "hyderabad"), sorted(_SCOPE)
     for aid, own in _SCOPE.items():
         note = height_note(aid)
-        for banned in ("validated", "calibrated", "over-read", "accurate to", "censored", "4 of 8", "banjara"):
+        for banned in ("validated", "calibrated", "over-read", "accurate to", "censored", "4 of 8", "banjara", "lodha", "153 m"):
             assert banned not in (note + CROSS_CHECK).lower(), (aid, banned)
         assert own in note and not any(o in note for k, o in _SCOPE.items() if k != aid), aid
         assert note.startswith("Building heights from Google Open Buildings 2.5D (2023)") and _TOWERS in note, aid

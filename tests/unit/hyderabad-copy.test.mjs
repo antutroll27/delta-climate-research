@@ -38,7 +38,8 @@ test('the statement is HEIGHTS-STATEMENT.md\'s: the numbers the file supports, i
   assert.equal(HEIGHTS_SCOPE['hitec-madhapur'], 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).');
   assert.equal(HEIGHTS_SCOPE['gachibowli-iiit'], 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.');
   assert.ok(!/consistent but|statistically powered/.test(Object.values(HEIGHTS_SCOPE).join(' ')), 'Amendment 1 drops "consistent but" for HITEC');
-  assert.match(HEIGHTS_TOWERS, /under-reads and tops out near 98 m \(the 153 m Lodha towers read about 98 m\)/);
+  /* Amendment 2, verbatim: the CTBUH-only "153 m Lodha" parenthetical is gone */
+  assert.equal(HEIGHTS_TOWERS, 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m; in the model, towers above about 60-90 m take published heights where we have them.');
   assert.match(HEIGHTS_LANDMARKS, /not individually laser-verified/);
 });
 
@@ -53,6 +54,7 @@ test('none of HEIGHTS-STATEMENT.md\'s eleven forbidden claims, in any visible he
   assert.ok(!/decimet/i.test(all), '9: no decimetre precision');
   assert.ok(!/validated|calibrated/i.test(all), 'a badge or a note never says Validated or Calibrated');
   assert.ok(!/CTBUH/.test(all), '11: no CTBUH figures');
+  assert.ok(!/Lodha|153 m/.test(all), 'Amendment 2: the CTBUH-only Lodha 153 m figure never returns (E5)');
   assert.ok(!/UT-GLOBUS/.test(all), 'no UT-GLOBUS comparison on the card (6)');
   for (const [name, h] of [['Vasavi', 92], ['Centaurus', 90]]) assert.ok(!all.includes(`${name}`) || !all.includes(`${h} m`), `8: ${name}`);
   assert.ok(!/HITEC.*validated|validated.*HITEC/i.test(all), '5: never "validated" for HITEC');

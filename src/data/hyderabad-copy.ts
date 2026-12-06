@@ -43,8 +43,8 @@ export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.f
   'gachibowli-iiit': 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.',
 });
 
-/** HEIGHTS-STATEMENT.md "Towers sentence", verbatim. */
-export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m (the 153 m Lodha towers read about 98 m); '
+/** HEIGHTS-STATEMENT.md "Towers sentence" as Amendment 2 ships it, verbatim: no CTBUH-only figure (E5), so no "153 m Lodha" parenthetical. */
+export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m; '
   + 'in the model, towers above about 60-90 m take published heights where we have them.';
 
 /** HEIGHTS-STATEMENT.md "What the heights in the landmark table are", verbatim. */
