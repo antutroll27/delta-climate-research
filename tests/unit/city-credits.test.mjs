@@ -192,7 +192,8 @@ test('Kolkata and Bengaluru: the key popover and the credits chip are character-
     const old = await renderedKeyAndChip(before, 'old/Overlays.astro', { chipLead: OLD_CHIP_LEAD, chipRequired: null, showAqiBands: true });
     const neu = await renderedKeyAndChip(now, 'new/Overlays.astro', freshVars(scope));
     assert.ok(old.includes('India AQI bands') && old.includes(`<span class="at-lead">${OLD_CHIP_LEAD}</span>Credits`), `${key}: the old render is the real key and chip`);
-    assert.equal(neu, old, key);
+    /* the one deliberate addition since the template was cut: the phone chip's short credit, "Natural Earth" (data-req + .at-req) */
+    assert.equal(neu, old.replace('<button class="attrib"', '<button class="attrib"').replace(/(<button class="attrib"[^>]*?)>(<span class="at-lead">)/, '$1 data-req><span class="at-req">Natural Earth</span>$2'), key);
   }
 });
 
@@ -201,9 +202,11 @@ test('the chip lead: Kolkata and Bengaluru keep today\'s string byte for byte; A
   assert.equal(CITY_CHIP_LEAD.bengaluru, OLD_CHIP_LEAD);
   assert.ok(CITY_CHIP_LEAD.amsterdam.startsWith('© 3DBAG by tudelft3d and 3DGI · '));
   assert.ok(!/Overture · |India/.test(CITY_CHIP_LEAD.amsterdam.replace('OpenStreetMap/Overture', '')));
-  assert.equal(CITY_CHIP_REQUIRED.kolkata, null, 'nothing new on the Kolkata chip');
-  assert.equal(CITY_CHIP_REQUIRED.bengaluru, null, 'nothing new on the Bengaluru chip');
-  assert.equal(CITY_CHIP_REQUIRED.amsterdam, '© 3DBAG');
+  /* the phone's short credit: Natural Earth on every drawable city (the India point-of-view boundary), 3D BAG's required credit first on Amsterdam */
+  assert.equal(CITY_CHIP_REQUIRED.kolkata, 'Natural Earth');
+  assert.equal(CITY_CHIP_REQUIRED.bengaluru, 'Natural Earth');
+  assert.equal(CITY_CHIP_REQUIRED.amsterdam, '© 3DBAG · Natural Earth');
+  for (const key of PUBLIC_AREA_KEYS) assert.match(CITY_CHIP_REQUIRED[splitKey(key).city] ?? '', /Natural Earth/, `${key}: the phone chip names Natural Earth`);
 });
 
 test('Amsterdam\'s key popover has no India AQI bands, and its chip carries the desktop lead and the phone credit', async () => {
@@ -214,7 +217,7 @@ test('Amsterdam\'s key popover has no India AQI bands, and its chip carries the 
   const html = await renderedKeyAndChip(now, 'new/Overlays.astro', freshVars(scope));
   assert.ok(!/India|CPCB|aq-good|aq-severe/.test(html), 'no Indian AQI wording or colours on the Amsterdam key');
   assert.ok(html.includes('<p class="foot">Red and orange belong to the heat ramp.</p>'));
-  assert.ok(html.includes(`<span class="at-req">© 3DBAG</span><span class="at-lead">${CITY_CHIP_LEAD.amsterdam}</span>Credits`));
+  assert.ok(html.includes(`<span class="at-req">© 3DBAG · Natural Earth</span><span class="at-lead">${CITY_CHIP_LEAD.amsterdam}</span>Credits`));
   assert.match(html, /<button class="attrib"[^>]* data-req(?:="")?>/);
 });
 

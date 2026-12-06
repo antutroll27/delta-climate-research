@@ -148,14 +148,14 @@ test.describe('Amsterdam on a phone', () => {
   test.setTimeout(180_000);
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('the chip keeps "© 3DBAG" where the long lead is hidden', async ({ page }) => {
+  test('the chip keeps "© 3DBAG · Natural Earth" where the long lead is hidden', async ({ page }) => {
     await page.addInitScript(() => { try { sessionStorage.setItem('obos:entry-note-seen', '1'); sessionStorage.setItem('obos:rotate-nudge-dismissed', '1'); } catch { /* none */ } });
     await page.goto(PATH, { waitUntil: 'domcontentloaded' });
     const chip = page.locator('.attrib').first();
     await expect(chip).toBeVisible({ timeout: 90_000 });
     await expect(chip.locator('.at-lead')).toBeHidden();
     await expect(chip.locator('.at-req')).toBeVisible();
-    await expect(chip.locator('.at-req')).toHaveText('© 3DBAG');
+    await expect(chip.locator('.at-req')).toHaveText('© 3DBAG · Natural Earth');
     /* the chip's own "© " must not stack in front of it: "© 3DBAG · Credits", not "© © 3DBAG" */
     const before = await chip.evaluate((el) => getComputedStyle(el, '::before').content);
     expect(before === 'none' || before === 'normal' || before === '""', `chip ::before is ${before}`).toBe(true);

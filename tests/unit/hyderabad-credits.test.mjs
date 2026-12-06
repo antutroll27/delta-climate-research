@@ -72,7 +72,7 @@ test('national boundaries: Natural Earth India point of view, right under the ba
 
 test('the chip lead, the phone credit and the provenance line', () => {
   assert.equal(CITY_CHIP_LEAD.hyderabad, '© OpenStreetMap · OpenMapTiles · OpenFreeMap · Overture · Google Open Buildings · Copernicus · ');
-  assert.equal(CITY_CHIP_REQUIRED.hyderabad, '© Overture · Google OB · OSM');
+  assert.equal(CITY_CHIP_REQUIRED.hyderabad, '© Overture · Google OB · OSM · Natural Earth');
   assert.ok(!/Google heights$/.test(CITY_PROVENANCE_LINE.hyderabad), 'a tower\'s height is published, not Google\'s');
   assert.match(CITY_PROVENANCE_LINE.hyderabad, /^Live basemap, real footprints & satellite heights/);
   /* the rows Kolkata and Bengaluru had are untouched */
