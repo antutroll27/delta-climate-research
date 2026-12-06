@@ -98,7 +98,19 @@ _SCOPE: Final[dict[str, str]] = {
                        "over gaps).",
     "hitec-madhapur": "For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded "
                       "(23 buildings under 40 m).",
-    "gachibowli-iiit": "The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed."}
+    "gachibowli-iiit": "The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.",
+    # Wave 2: the deciding (gap-capped) run of next-areas/wave2/icesat2/RESULT.md judged none of the five squares (n under 40 m: 3, 22,
+    # 5, 19, 22; statistics withheld below 30). Drafted in Amendment 1's form; a HEIGHTS-STATEMENT amendment must adopt them before launch.
+    "moosapet-erragadda": "The Moosapet–Erragadda area had too few laser crossings (3 buildings under 40 m without bridged ground) to be "
+                          "assessed.",
+    "ameerpet-punjagutta": "For Ameerpet–Punjagutta there are not yet enough laser crossings once long bridged ground gaps are excluded "
+                           "(22 buildings under 40 m).",
+    "hussain-sagar": "The Hussain Sagar–Necklace Road area had too few laser crossings (5 buildings under 40 m without bridged ground) to "
+                     "be assessed.",
+    "kokapet-neopolis": "For Kokapet–Neopolis there are not yet enough laser crossings to assess (19 buildings under 40 m without bridged "
+                        "ground).",
+    "financial-district": "For Financial District–Nanakramguda there are not yet enough laser crossings to assess (22 buildings under 40 m "
+                          "without bridged ground)."}
 _TOWERS: Final = (
     "For towers, Open Buildings 2.5D under-reads and tops out near 98 m (the 153 m Lodha towers read about 98 m); in the model, towers above "
     "about 60-90 m take published heights where we have them.")
@@ -299,6 +311,134 @@ def apply_overrides(anchors: dict[str, Anchor], overrides: Sequence[UseOverride]
         if a is None or a.rung != "floors" or a.height_m != o.was_m:
             raise SystemExit(f"anchor override {o.overture_id}: expected a floors anchor of {o.was_m} m, found {a}")
         out[o.overture_id] = Anchor("floors", Metres(o.floors * STOREY_M[o.use]), {"id": f"anchor-overrides:{o.overture_id}", "url": o.source_url})
+    return out
+
+
+# ── wave 2 (additive: the three wave-1 areas never read any of this, so their files and `sourceSha256` do not move) ──
+
+#: The wave-2 inputs, pinned like `SHA256`. The csvs are next-areas/wave2/heights/*.csv staged as `heights/wave2-<file>`; the tile is the
+#: Open Buildings tile WAVE2-PLAN §5 fetched for Kokapet (sha256 as in data/MANIFEST.md).
+SHA256_WAVE2: Final[dict[str, str]] = {
+    "tile_f00yNfQ-CZo.tif": "97a0539929c8d50f838dc0b949c40c1b3a5f355d87a4d6f06028f6470c019397",
+    "wave2-sanathnagar-moosapet.csv": "72233f5828b1065e4470a9a62f80d47f3a0946c014582a4795d87267266573f7",
+    "wave2-ameerpet-punjagutta.csv": "00693efc7c181fd6da76885ac98e44d164d603787f5674d34e81c3b59843ef59",
+    "wave2-hussainsagar-necklace.csv": "8993285878ed7152f0f6f048ec376fbcbbd0655618507e8a27350a31993ba686",
+    "wave2-kokapet-neopolis.csv": "3d4697a8e0c584ac890283874c07c14925151c2a4ce09fe2218e6466a593badb",
+    "wave2-financial-district.csv": "94065b68f6b526b92635d0d9756bda02ed69065444ba76e0838e07077e32b896"}
+PINS_ALL: Final[dict[str, str]] = SHA256 | SHA256_WAVE2
+WAVE2_CSVS: Final = tuple(n for n in SHA256_WAVE2 if n.endswith(".csv"))
+#: Open Buildings tiles read per area. Every area reads the two held tiles, except Kokapet (WAVE2-PLAN §5: f00yNfQ-CZo + 0PX-jEEaiBo).
+OB_TILES: Final = ("tile_0PX-jEEaiBo.tif", "tile_8qaURWYP6Fk.tif")
+OB_TILES_BY_AREA: Final[dict[str, tuple[str, ...]]] = {"kokapet-neopolis": ("tile_0PX-jEEaiBo.tif", "tile_f00yNfQ-CZo.tif")}
+#: The ground-allowance rule of the table the wave-1 areas ship at 97e10ef0 (landmark-heights/merge.py v2 `est_height`): +4 m for a
+#: residential floors estimate with no podium/stilt level stated, 0 otherwise. The wave-2 csvs carry 0 everywhere, so it is applied here.
+GROUND_ALLOWANCE_M: Final = Metres(4.0)
+#: heights/REPORT.md "Do NOT use" 7: matches judged unreliable that carry no `do_not_use` cell of their own.
+WAVE2_UNRELIABLE: Final = ("Prestige Tranquil",)
+#: Licence decision E5 as wave 2 applies it (heights/REPORT.md rule 1): a Wikipedia tall-building LIST cites SkyscraperPage / Skyscraper
+#: Center, so a value whose only source is such a list is CTBUH-derived and never ships.
+WIKI_LIST_RE: Final = re.compile(r"wikipedia\.org/.*List_of_tallest", re.IGNORECASE)
+
+Wave2Skip = Literal["do_not_use", "e5", "basis", "unfinished", "lower_bound", "listing_osm", "unlocated", "outside", "unreliable",
+                    "forbidden", "no_height"]
+
+
+def ob_tiles(area: Area) -> tuple[str, ...]:
+    return OB_TILES_BY_AREA.get(area.id, OB_TILES)
+
+
+def is_wave2(area: Area) -> bool:
+    return area.id in _city.HYDERABAD_WAVE2
+
+
+def wiki_list_only(url: str) -> bool:
+    """True when every url in the cell is a Wikipedia tall-building list (E5 as wave 2 applies it)."""
+    urls = [u for u in re.split(r"[;\s]+", url.strip()) if u]
+    return bool(urls) and all(WIKI_LIST_RE.search(u) for u in urls)
+
+
+def wave2_skip(row: dict[str, str]) -> Wave2Skip | None:
+    """Why a wave-2 row gives no anchor, or None. Every `do_not_use` reason of heights/REPORT.md is honoured: a row with any
+    `do_not_use` cell, a CTBUH/Wikipedia-list-derived value (`e5_db_derived`), a basis below high/medium published or floors (so low
+    listing/OSM floors lose to the OB median), a not-yet-built row, a lower-bound floor count, a listing/OSM source, an unlocated row,
+    a row outside its square, a match the report calls unreliable, and the HEIGHTS-STATEMENT claim 8 names."""
+    basis = row["best_height_basis"]
+    if row["do_not_use"].strip():
+        return "do_not_use"
+    if row["e5_db_derived"].strip():
+        return "e5"
+    if not basis.startswith(("published (high", "published (medium", "floors estimate (high", "floors estimate (medium")):
+        return "basis"
+    if row["build_status"] in UNFINISHED:
+        return "unfinished"
+    if row["floors_flag"].startswith("LOWER_BOUND"):
+        return "lower_bound"
+    if row["source_type"].strip().lower() in ("listing", "osm"):
+        return "listing_osm"
+    if not row["overture_id"].strip() or row["match_method"].startswith(("none", "no coordinat")):
+        return "unlocated"
+    if row["in_square"].startswith("no"):
+        return "outside"
+    if any(u.lower() in row["name"].lower() for u in WAVE2_UNRELIABLE):
+        return "unreliable"
+    if _forbidden(row["name"]):
+        return "forbidden"
+    if _num(row["best_height_m"]) is None:
+        return "no_height"
+    return None
+
+
+def wave2_height(row: dict[str, str]) -> tuple[Literal["published", "floors"], Metres]:
+    """The row's rung and height, with the ground allowance applied to a residential floors estimate that states no podium/stilt."""
+    h = _num(row["best_height_m"])
+    assert h is not None
+    if row["best_height_basis"].startswith("published"):
+        return "published", Metres(h)
+    if (row["ground_allowance_m"].strip() or "0") not in ("0", "0.0"):
+        raise SystemExit(f"{row['name']}: ground_allowance_m {row['ground_allowance_m']!r}; the wave-2 rule expects 0 in the table")
+    allow = float(GROUND_ALLOWANCE_M) if row["use_class"] == "residential" and not row["podium_stilt_above_ground"].strip() else 0.0
+    return "floors", Metres(round(h + allow, 2))
+
+
+def read_wave2_anchors(paths: Sequence[str], pinned: dict[str, str] = PINS_ALL,
+                       skipped: dict[str, list[str]] | None = None) -> dict[str, Anchor]:
+    """overture id -> anchor from the wave-2 csvs. A group row (`;`-separated ids) anchors every id; published beats floors, then the
+    first row read wins. `skipped` (when given) collects "<reason>" -> row names."""
+    found: list[tuple[int, int, str, Anchor]] = []
+    k = 0
+    for path in paths:
+        with open(verify(path, pinned), encoding="utf-8", newline="") as fh:
+            for row in csv.DictReader(fh):
+                why = wave2_skip(row)
+                url = primary_url(row["source_url"]) if why is None else None
+                if why is None and (url is None or wiki_list_only(url)):
+                    why = "e5"
+                if why is not None:
+                    if skipped is not None:
+                        skipped.setdefault(why, []).append(row["name"])
+                    continue
+                assert url is not None
+                rung, h = wave2_height(row)
+                for oid in (o.strip() for o in row["overture_id"].split(";") if o.strip()):
+                    found.append((HEIGHT_TIERS.index(rung), k, oid, Anchor(rung, h, {"id": f"landmark-heights-wave2:{oid}", "url": url})))
+                    k += 1
+    out: dict[str, Anchor] = {}
+    for _, _, oid, a in sorted(found, key=lambda t: (t[0], t[1])):
+        out.setdefault(oid, a)
+    return out
+
+
+def anchors_for(area: Area, base: dict[str, Anchor], wave2: dict[str, Anchor]) -> dict[str, Anchor]:
+    """The anchors an area reads. Wave 1: `base`, untouched. Wave 2: `base` without its Wikipedia-list-only values (E5 as wave 2 applies
+    it: Prestige High Fields T1-T8 and One West sit in the Financial District square), then the wave-2 rows; on one footprint a
+    published height beats a floors one, and at the same rung the base table (audited earlier) wins."""
+    if not is_wave2(area):
+        return base
+    out = {k: a for k, a in base.items() if not wiki_list_only(a.ref["url"])}
+    for oid, a in wave2.items():
+        cur = out.get(oid)
+        if cur is None or (cur.rung == "floors" and a.rung == "published"):
+            out[oid] = a
     return out
 
 
@@ -551,9 +691,10 @@ def check_parity(oracle_csv: str, ob_by_id: dict[str, ObStat], pinned: dict[str,
 def build_area(area: Area, raw: str, retrieved: str, rule: HeightRule, anchors: dict[str, Anchor]) -> tuple[CityBuildingsFile, AreaReport]:
     """Footprints -> ladder -> rows -> the `<area>-buildings.json` document. Refuses if any OB stat differs from the research oracle."""
     feet = read_footprints(os.path.join(raw, "overture", "overture-2026-11-18.0-buildings.parquet"), area)
-    reader = ObReader([os.path.join(raw, "obheights", n) for n in ("tile_0PX-jEEaiBo.tif", "tile_8qaURWYP6Fk.tif")])
-    for n in ("tile_0PX-jEEaiBo.tif", "tile_8qaURWYP6Fk.tif"):
-        verify(os.path.join(raw, "obheights", n))
+    tiles = ob_tiles(area)
+    for n in tiles:
+        verify(os.path.join(raw, "obheights", n), PINS_ALL)
+    reader = ObReader([os.path.join(raw, "obheights", n) for n in tiles])
     try:
         reader.preload(_city.bounds_local_crs(area, RASTER_PAD_M))
         obs = {f.oid: reader.stat(f.geom) for f in feet}
@@ -592,6 +733,8 @@ def build_area(area: Area, raw: str, retrieved: str, rule: HeightRule, anchors: 
             rows.append(row)
     n_fill = tiers["fill"]
     shas = {n: SHA256[n] for n in SHA256 if n != "ob_stats.csv"}
+    if is_wave2(area):                  # the inputs this area really read: its own tiles, plus the wave-2 tables
+        shas = {n: PINS_ALL[n] for n in PINS_ALL if n != "ob_stats.csv" and (not n.startswith("tile_") or n in tiles)}
     doc = CityBuildingsFile(
         city=area.city, area=area.id, name=area.name, centre=[area.centre.lat, area.centre.lon], sizeM=float(area.size_m),
         release="Overture Maps 2026-11-18.0", retrieved=retrieved, count=len(rows), source=SOURCE, heightSource=HEIGHT_SOURCE,

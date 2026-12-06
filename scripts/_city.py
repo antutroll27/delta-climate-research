@@ -173,7 +173,23 @@ AREAS: dict[str, Area] = {
                            overture_release=OVERTURE_RELEASE_HYDERABAD),
     "gachibowli-iiit": Area("gachibowli-iiit", "hyderabad", "Gachibowli-IIIT", LatLon(17.4480, 78.3420), 2800, 32644, "Aw",
                             overture_release=OVERTURE_RELEASE_HYDERABAD),
+    # Hyderabad wave 2 (A + B, founder-approved 6 Dec 2026; next-areas/wave2/WAVE2-PLAN.md). Koppen MEASURED Aw at all 25 points, CHM one
+    # zoom-10 tile each (no mosaic), no overlap with any square (closest gaps 67-185 m, all 28 pairs in the plan). Names are the plan's
+    # recommended values; founder naming is pending.
+    "moosapet-erragadda": Area("moosapet-erragadda", "hyderabad", "Moosapet–Erragadda", LatLon(17.4570, 78.4205), 2800, 32644, "Aw",
+                               overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "ameerpet-punjagutta": Area("ameerpet-punjagutta", "hyderabad", "Ameerpet–Punjagutta", LatLon(17.4360, 78.4475), 2800, 32644, "Aw",
+                                overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "hussain-sagar": Area("hussain-sagar", "hyderabad", "Hussain Sagar–Necklace Road", LatLon(17.4250, 78.4745), 2800, 32644, "Aw",
+                          overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "kokapet-neopolis": Area("kokapet-neopolis", "hyderabad", "Kokapet–Neopolis", LatLon(17.3920, 78.3380), 2800, 32644, "Aw",
+                             overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "financial-district": Area("financial-district", "hyderabad", "Financial District–Nanakramguda", LatLon(17.4220, 78.3440), 2800, 32644,
+                               "Aw", overture_release=OVERTURE_RELEASE_HYDERABAD),
 }
+
+#: The wave-2 areas: they read the wave-2 landmark rows and, where their box needs it, a third Open Buildings tile (`_src_obheights`).
+HYDERABAD_WAVE2: Final = ("moosapet-erragadda", "ameerpet-punjagutta", "hussain-sagar", "kokapet-neopolis", "financial-district")
 
 
 # ── locations ──────────────────────────────────────────────────────────────
@@ -515,9 +531,10 @@ def _self_test() -> None:
     assert arid.species_draw() == ("palm",), "an explicit draw overrides the Koppen default"
     assert all("palm" not in a.species_draw() for a in AREAS.values() if a.koppen[:1] in ("C", "D"))
 
-    # (g) Hyderabad: three non-overlapping squares, measured Koppen Aw -> the tropical draw, no explicit species, its own Overture release.
+    # (g) Hyderabad: eight non-overlapping squares, measured Koppen Aw -> the tropical draw, no explicit species, its own Overture release.
     hyd = [a for a in AREAS.values() if a.city == "hyderabad"]
-    assert [a.id for a in hyd] == ["jubilee-hills", "hitec-madhapur", "gachibowli-iiit"]
+    assert [a.id for a in hyd] == ["jubilee-hills", "hitec-madhapur", "gachibowli-iiit", *HYDERABAD_WAVE2]
+    assert all(not AREAS[i].chm_mosaic for i in HYDERABAD_WAVE2), "WAVE2-PLAN section 4: every wave-2 square sits in one CHM tile"
     assert all(a.koppen == "Aw" and a.tree_species is None and a.size_m == 2800 and a.local_crs == 32644 for a in hyd)
     assert all(a.species_draw() == TROPICAL_SPECIES_DRAW for a in hyd)
     assert all(a.release() == "2026-11-18.0" == OVERTURE_RELEASE_HYDERABAD for a in hyd)
