@@ -212,7 +212,8 @@ test.describe('@v2 shell', () => {
     await expect(pop.locator('a[href*="Sentinel_Data_Legal_Notice"]')).toHaveCount(1);
     const chip = page.locator('.st-attrib .attrib');
     await expect(chip, 'the chip is always visible').toBeVisible();
-    await expect(chip).toHaveText('© OpenStreetMap · OpenMapTiles · OpenFreeMap · Overture · Credits');
+    /* innerText, not textContent: the phone-only .at-req ("Natural Earth") is in the DOM but display:none on a desktop */
+    await expect(chip).toHaveText('© OpenStreetMap · OpenMapTiles · OpenFreeMap · Overture · Credits', { useInnerText: true });
   });
 
   test('@v2 [H] credits follow v1 per area: no DataMeet where no DataMeet boundary is drawn; no map, only "Credits" (S2 audit F1, F11)', async ({ page }) => {
