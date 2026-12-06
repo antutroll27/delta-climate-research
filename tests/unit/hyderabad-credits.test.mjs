@@ -80,8 +80,8 @@ test('the chip lead, the phone credit and the provenance line', () => {
   assert.equal(CITY_CHIP_LEAD.bengaluru, CITY_CHIP_LEAD.kolkata);
   assert.equal(CITY_PROVENANCE_LINE.kolkata, 'Live basemap, real footprints & Google heights');
   assert.equal(CITY_PROVENANCE_LINE.bengaluru, CITY_PROVENANCE_LINE.kolkata);
-  assert.equal(CITY_CHIP_REQUIRED.kolkata, null);
-  assert.equal(CITY_CHIP_REQUIRED.bengaluru, null);
+  assert.equal(CITY_CHIP_REQUIRED.kolkata, 'Natural Earth'); // PR #104
+  assert.equal(CITY_CHIP_REQUIRED.bengaluru, 'Natural Earth');
   assert.equal(CITY_MAP_CREDIT.hyderabad, null);
   assert.equal(CITY_CREDIT_NOTE.hyderabad, null);
 });
