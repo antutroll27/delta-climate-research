@@ -120,8 +120,11 @@ test('the window is ninety days: a city 89 days old is still announced, 91 days 
      the comparison at once. */
   /* THE READER STANDS IN AMSTERDAM, the newer city: the open city is never announced,
      so Bengaluru is the only candidate and its own window is what is measured. From
-     Kolkata the same dates would announce Amsterdam, which arrived 52 days after it. */
+     Kolkata the same dates would announce Amsterdam, which arrived 52 days after it.
+     Hyderabad, newer still, is put away: it arrives inside Bengaluru's window, and a
+     dismissed city drops out of the candidates (pinned below). */
   const store = fakeStore();
+  rememberDismissed('hyderabad', store);
   assert.equal(newCityToAnnounce('amsterdam', new Date(ARRIVED + 89 * DAY), store)?.id, 'bengaluru',
     'a city 89 days old is inside a ninety-day window');
   assert.equal(newCityToAnnounce('amsterdam', new Date(ARRIVED + 91 * DAY), store), null,
@@ -144,9 +147,35 @@ test('Amsterdam declares its arrival and showcase, and the card announces it ins
 });
 
 test('a reader in Amsterdam is told about Bengaluru while it is in window, and Amsterdam retires after ninety days', () => {
-  assert.equal(newCityToAnnounce('amsterdam', new Date(AMS_ARRIVED + DAY), fakeStore())?.id, 'bengaluru');
-  assert.equal(newCityToAnnounce('kolkata', new Date(AMS_ARRIVED + 89 * DAY), fakeStore())?.id, 'amsterdam');
-  assert.equal(newCityToAnnounce('kolkata', new Date(AMS_ARRIVED + 91 * DAY), fakeStore()), null);
+  assert.equal(newCityToAnnounce('amsterdam', new Date(AMS_ARRIVED + DAY), fakeStore())?.id, 'bengaluru',
+    'Hyderabad has not arrived yet on that day');
+  /* THE READER STANDS IN HYDERABAD, the newest city, so Amsterdam's own window is what is measured (from Kolkata these
+     dates would announce Hyderabad). */
+  assert.equal(newCityToAnnounce('hyderabad', new Date(AMS_ARRIVED + 89 * DAY), fakeStore())?.id, 'amsterdam');
+  assert.equal(newCityToAnnounce('hyderabad', new Date(AMS_ARRIVED + 91 * DAY), fakeStore()), null);
+});
+
+/* HYDERABAD'S RELEASE (AUDIT-final checklist 2, founder D6): the newest arrival takes the card from Amsterdam. */
+const HYD_ARRIVED = Date.parse(`${CITIES.hyderabad.since}T00:00:00Z`);
+
+test('Hyderabad declares its arrival and showcase, and the card announces it instead of Amsterdam', () => {
+  assert.equal(CITIES.hyderabad.since, '2026-12-07');
+  assert.equal(CITIES.hyderabad.showcase, 'hitec-madhapur');
+  const found = newCityToAnnounce('kolkata', new Date(HYD_ARRIVED + DAY), fakeStore());
+  assert.equal(found?.id, 'hyderabad', 'Amsterdam is still inside its window, but Hyderabad is newer');
+  assert.equal(found?.name, 'Hyderabad');
+  assert.equal(found?.href, '/heat-map/in/hyderabad/hitec-madhapur/');
+  assert.equal(found?.since, '2026-12-07');
+  assert.equal(newCityToAnnounce('kolkata', new Date(HYD_ARRIVED - DAY), fakeStore())?.id, 'amsterdam', 'not before it arrives');
+  assert.equal(newCityToAnnounce('kolkata', new Date(HYD_ARRIVED + 89 * DAY), fakeStore())?.id, 'hyderabad');
+  assert.equal(newCityToAnnounce('kolkata', new Date(HYD_ARRIVED + 91 * DAY), fakeStore()), null, 'and it retires after ninety days');
+});
+
+test('a reader in Hyderabad is told about Amsterdam while it is in window; dismissing Hyderabad hands the card to Amsterdam', () => {
+  assert.equal(newCityToAnnounce('hyderabad', new Date(HYD_ARRIVED + DAY), fakeStore())?.id, 'amsterdam');
+  const store = fakeStore();
+  rememberDismissed('hyderabad', store);
+  assert.equal(newCityToAnnounce('kolkata', new Date(HYD_ARRIVED + DAY), store)?.id, 'amsterdam');
 });
 
 test('dismissing Amsterdam drops it from the candidates, so the card falls to Bengaluru while that is in window', () => {

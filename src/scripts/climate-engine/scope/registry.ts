@@ -219,10 +219,12 @@ export const REGISTRY = {
           whitefield: { shipsData: false, drawable: true },
         },
       },
-      /* HYDERABAD: REGISTERED, NOT DRAWN (phase P3a; plan: research/new-cities/hyderabad/PLAN-hyderabad-obos.md section 1.1). Its artefacts do not exist yet, so all three
-         areas are `shipsData: false, drawable: false` and the page says "Nothing is mapped for this area yet" until the
-         founder flips `drawable` in the release commit. The names come from the ward table (src/data/cities.ts), as
-         Bengaluru's do; `wards.ts` lists the city as RENDERABLE (nameable), never PUBLISHED.
+      /* HYDERABAD: DRAWABLE since the release commit (plan: research/new-cities/hyderabad/PLAN-hyderabad-obos.md section 1.1;
+         AUDIT-final "release-commit checklist" 1). `shipsData` STAYS FALSE, as Bengaluru's and Canal Ring's did at their launches:
+         indexing follows `publishes`, so every page is noindex and out of the sitemap with no sitemap or robots code touched, until
+         the founder decides. EVERY registered Hyderabad area is drawable: the release ships the whole city at once, and
+         tests/unit/hyderabad-registry.test.mjs holds that, so an area registered later must be drawable in the same commit. The
+         names come from the ward table (src/data/cities.ts), as Bengaluru's do; `wards.ts` lists the city as RENDERABLE, never PUBLISHED.
 
          `koppen` is MEASURED, not copied: Beck et al. (2023) 1 km 1991-2020, class Aw at all three centres and at all
          twelve corners (P0-AUDIT section d). Hyderabad sits on an Aw/BSh edge (nearest BSh pixel 7.7 km from Jubilee Hills), so
@@ -248,15 +250,14 @@ export const REGISTRY = {
         parkRadiusM: 50,
         data: { heatwave: null, dcUrs: null },
         areas: {
-          'jubilee-hills': { shipsData: false, drawable: false },
-          'hitec-madhapur': { shipsData: false, drawable: false },
-          'gachibowli-iiit': { shipsData: false, drawable: false },
-          /* wave 2 (founder-approved names, 6 Dec 2026): nameable, never routed, until their own release commit */
-          'moosapet-erragadda': { shipsData: false, drawable: false },
-          'ameerpet-punjagutta': { shipsData: false, drawable: false },
-          'hussain-sagar': { shipsData: false, drawable: false },
-          'kokapet-neopolis': { shipsData: false, drawable: false },
-          'financial-district': { shipsData: false, drawable: false },
+          'jubilee-hills': { shipsData: false, drawable: true },
+          'hitec-madhapur': { shipsData: false, drawable: true },
+          'gachibowli-iiit': { shipsData: false, drawable: true },
+          'moosapet-erragadda': { shipsData: false, drawable: true },
+          'ameerpet-punjagutta': { shipsData: false, drawable: true },
+          'hussain-sagar': { shipsData: false, drawable: true },
+          'kokapet-neopolis': { shipsData: false, drawable: true },
+          'financial-district': { shipsData: false, drawable: true },
         },
       },
     },

@@ -187,8 +187,11 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
  * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east), so the square is
  * named and keyed Jubilee Hills (founder decision D5).
  *
- * `swatch` is a neutral stand-in for the founder's visual review. There is no `since` and no `showcase`: those are set
- * only in the release commit, which is also where `drawable` flips (scope/registry.ts).
+ * `swatch` is a neutral stand-in for the founder's visual review.
+ *
+ * DRAWABLE, announced and NOT indexed (release commit; AUDIT-final checklist 2, founder decision D6): `since` / `showcase` make the
+ * NEW CITY card announce Hyderabad (newest arrival wins, so it takes the card from Amsterdam) and open HITEC-Madhapur;
+ * `shipsData` stays false in registry.ts, so the pages are noindex and out of the sitemap, as Bengaluru's and Amsterdam's were.
  *
  * `veg` IS MEASURED: round(fvc_mean, 3) of surface-meta.json, the Sentinel-2 FVC that scripts/export-surface-rasters.py
  * wrote for each area (fvc_mean 0.3516 / 0.1904 / 0.4204); tests/unit/hyderabad-registry.test.mjs holds the two equal to
@@ -258,9 +261,9 @@ export const CITIES: Record<string, CityRecord> = {
   amsterdam: { id: 'amsterdam', name: 'Amsterdam', country: 'Netherlands',
     cellMeters: declaredCellMeters(AMSTERDAM_WARDS), wards: AMSTERDAM_WARDS,
     since: '2026-11-07', showcase: 'canal-ring' },
-  /* No `since` and no `showcase`: the NEW CITY card announces a city from `since`, and Hyderabad is not drawable yet. */
   hyderabad: { id: 'hyderabad', name: 'Hyderabad', country: 'India',
-    cellMeters: declaredCellMeters(HYDERABAD_WARDS), wards: HYDERABAD_WARDS },
+    cellMeters: declaredCellMeters(HYDERABAD_WARDS), wards: HYDERABAD_WARDS,
+    since: '2026-12-07', showcase: 'hitec-madhapur' },
 };
 
 export const CITY_OF: Record<string, string> = Object.fromEntries(

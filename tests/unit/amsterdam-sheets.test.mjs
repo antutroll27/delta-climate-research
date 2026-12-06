@@ -204,8 +204,12 @@ test('NO SHEET IS DRAWABLE, PUBLIC, PUBLISHED OR ROUTED (only Canal Ring is, as 
   }
   assert.equal(REGISTRY.nl.cities.amsterdam.areas['canal-ring'].sheet, undefined, 'E4 is not flagged: it is written by hand');
   assert.deepEqual(REGISTRY.nl.cities.amsterdam.areas['canal-ring'], { shipsData: false, drawable: true });
-  assert.equal(PUBLIC_AREA_KEYS.length, 7, 'Kolkata 3 + Bengaluru 3 + Canal Ring');
-  assert.equal(AREA_KEYS.length, 49, 'plus Hyderabad\'s eight (P3a and wave 2), registered and nameable, never public');
+  /* Hyderabad's count is READ from the registry, so its later areas need no edit here; every one of them is drawable since the
+     release commit (tests/unit/hyderabad-registry.test.mjs holds that). */
+  const hyderabad = Object.keys(REGISTRY.in.cities.hyderabad.areas).length;
+  assert.ok(hyderabad >= 3, 'Hyderabad registers at least its first three areas');
+  assert.equal(PUBLIC_AREA_KEYS.length, 7 + hyderabad, 'Kolkata 3 + Bengaluru 3 + Canal Ring + every Hyderabad area');
+  assert.equal(AREA_KEYS.length, 41 + hyderabad, 'Kolkata 3 + Bengaluru 3 + Dubai 3 + Amsterdam 32 (Canal Ring and 31 sheets) + Hyderabad');
   assert.deepEqual(PUBLIC_AREA_KEYS.filter((k) => k.startsWith('nl/')), [CANAL]);
   assertRegistryLogic();
 });

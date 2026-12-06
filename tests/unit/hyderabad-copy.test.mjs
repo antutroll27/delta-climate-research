@@ -144,8 +144,8 @@ test('the methods card carries the 2016-wards sentence, for Hyderabad areas only
   }
 });
 
-/* Hyderabad is drawable: false on this branch, so no Hyderabad page is built; this pins the decision HeatCards.astro makes
-   (wardsRow on the scope's area id) and the template condition it renders under (outside the band-only folds). */
+/* Pins the decision HeatCards.astro makes for a Hyderabad scope (wardsRow on the scope's area id) and the template condition it renders
+   under (outside the band-only folds), without building a page; tests/e2e/heat-map-hyderabad.spec.ts reads the rows on the built ones. */
 test('HeatCards prints the band, ground and wards rows for a Hyderabad scope whatever its claim, and outside the band-only folds', () => {
   for (const k of KEYS) {
     const s = resolve(k);

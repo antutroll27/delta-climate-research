@@ -433,9 +433,8 @@ export function loadingPaneHtml(place: string): string {
 }
 
 /** The one sentence for a city with no Air card; HeatMapStage.astro's first paint prints the same words. */
-/* TODO(hyderabad release commit): add Hyderabad here ("Kolkata, Bengaluru and Hyderabad") in the SAME commit that flips its areas
-   `drawable`, as `since`/`showcase` are held back; until then no Hyderabad page can open, so naming it would be false (audit M6). */
-export const UNCOVERED_NOTE = 'Air quality covers Kolkata and Bengaluru; this city is not yet covered.';
+/* Hyderabad is named from the release commit that made its areas drawable (AUDIT-final checklist 3): before it, no Hyderabad page could open. */
+export const UNCOVERED_NOTE = 'Air quality covers Kolkata, Bengaluru and Hyderabad; this city is not yet covered.';
 /** A city with no Air card yet. Painted by script too, since the console switches areas in place. */
 export function uncoveredPaneHtml(place: string): string {
   return paneHead(place) + `<p class="pane-note">${UNCOVERED_NOTE}</p>`;

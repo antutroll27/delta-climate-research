@@ -1,6 +1,7 @@
 // tests/unit/hyderabad-registry.test.mjs
 // Hyderabad, fourth city (phase P3a): the scope registry, the ward table, the METAR table, the credits, the wording.
-// Nothing here needs a data artefact: the three areas are registered and NAMEABLE, `drawable: false`, until the release commit.
+// Nothing here needs a data artefact. Since the release commit every registered area is DRAWABLE and public, `shipsData: false`
+// (noindex, out of the sitemap); the release assertions read the registry, so an area added later needs no edit to them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -36,15 +37,17 @@ test('the registry entry: Aw, geometry tier, Asia/Kolkata, IMD Begumpet normals 
   assert.equal(HYD.airNormals.maxC.indexOf(Math.max(...HYD.airNormals.maxC)), 4);
 });
 
-test('all eight areas are registered, shipsData false and drawable false: nameable, never routed, listed or published', () => {
-  assert.deepEqual(Object.keys(HYD.areas).sort(), [...IDS].sort());
-  for (const id of IDS) assert.deepEqual(HYD.areas[id], { shipsData: false, drawable: false }, id);
-  for (const k of KEYS) {
+test('the eight areas are registered; EVERY registered area is drawable and public with shipsData false: drawn, noindex, never published', () => {
+  for (const id of IDS) assert.ok(Object.hasOwn(HYD.areas, id), `${id} is registered`);
+  /* The whole city ships in one release: no registered Hyderabad area is left behind a placeholder page. */
+  const all = Object.keys(HYD.areas);
+  for (const id of all) assert.deepEqual(HYD.areas[id], { shipsData: false, drawable: true }, id);
+  for (const k of all.map((i) => `in/hyderabad/${i}`)) {
     assert.ok(AREA_KEYS.includes(k), `${k} is a registered key`);
-    assert.ok(!PUBLIC_AREA_KEYS.includes(k), `${k} must not be public until the release commit flips drawable`);
+    assert.ok(PUBLIC_AREA_KEYS.includes(k), `${k} is public since the release commit flipped drawable`);
     const s = resolve(k);
-    assert.equal(s.area.hasData, false, k);
-    assert.equal(s.area.publishes, false, k);
+    assert.equal(s.area.hasData, true, k);
+    assert.equal(s.area.publishes, false, `${k}: shipsData false keeps the page noindex and out of the sitemap`);
     assert.equal(s.city.koppen, 'Aw');
     assert.equal(s.tier, 'geometry');
     assert.equal(s.city.tz, 'Asia/Kolkata');
@@ -61,7 +64,7 @@ test('Hyderabad inherits India\'s pathway and INR costs, and prints the not-yet-
   assert.equal(claim.caveat, null);
 });
 
-test('the ward table: eight records, 2.8 km, the plan\'s centres, the audited body strings, neutral swatches, no since and no showcase', () => {
+test('the ward table: eight records, 2.8 km, the plan\'s centres, the audited body strings, neutral swatches, the release since and showcase', () => {
   const w = wardsOfCity('hyderabad');
   assert.deepEqual(w.map((x) => x.id), IDS);
   assert.deepEqual(w.map((x) => [x.lat, x.lon]), [[17.4300, 78.4100], [17.4435, 78.3772], [17.4480, 78.3420],
@@ -89,8 +92,10 @@ test('the ward table: eight records, 2.8 km, the plan\'s centres, the audited bo
   }
   const c = CITIES.hyderabad;
   assert.equal(c.country, 'India');
-  assert.equal(c.since, undefined, 'since is set only in the release commit');
-  assert.equal(c.showcase, undefined, 'showcase is set only in the release commit');
+  assert.match(c.since ?? '', /^\d{4}-\d{2}-\d{2}$/, 'the release commit dates the arrival');
+  assert.equal(c.since, '2026-12-07');
+  assert.equal(c.showcase, 'hitec-madhapur', 'founder decision D6: the announcement opens HITEC-Madhapur');
+  assert.ok(Object.keys(HYD.areas).includes(c.showcase), 'the showcase is a registered, drawable area');
   assert.equal(c.cellMeters.toFixed(2), CITIES.bengaluru.cellMeters.toFixed(2), 'same 2800 / 384 resolution as Bengaluru');
   assert.equal(new Set(RENDERABLE_WARDS.map((x) => x.swatch)).size, RENDERABLE_WARDS.length, 'no swatch is shared with another ward');
   for (const id of IDS) assert.equal(CITY_OF[id], 'hyderabad');
