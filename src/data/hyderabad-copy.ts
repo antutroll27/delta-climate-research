@@ -55,6 +55,15 @@ export const HEIGHTS_LANDMARKS = 'Landmark heights are a best estimate from a st
 export const WARD_NUMBERS_NOTE = 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards '
   + 'has no published boundary file yet.';
 
+/**
+ * The methods card's ward-numbers row (HeatCards.astro), for a bare area id: the sentence above for Hyderabad's areas, null for
+ * every other area. NOT a caveat row: the caveat fold renders only for a `band` claim and Hyderabad's tier is `geometry`, so the
+ * card prints this row on its own, whatever the claim, beside "ward boundary".
+ */
+export function wardsRow(area: string): { readonly k: 'Wards'; readonly v: string } | null {
+  return isHyderabadAreaId(area) ? { k: 'Wards', v: WARD_NUMBERS_NOTE } : null;
+}
+
 export function isHyderabadAreaId(id: string): id is HyderabadAreaId {
   return Object.hasOwn(HEIGHT_BADGE, id);
 }

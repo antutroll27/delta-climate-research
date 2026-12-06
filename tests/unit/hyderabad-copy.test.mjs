@@ -7,13 +7,14 @@ import test from 'node:test';
 
 import {
   HEIGHT_BADGE, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, WARD_NUMBERS_NOTE,
-  heightBadge, hyderabadHeightsNote, isHyderabadAreaId,
+  heightBadge, hyderabadHeightsNote, isHyderabadAreaId, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
   H_SOURCES, SOURCE_WORDING, heightCardHtml, parseHeightProvenance, showFloorsRow, sourceOf,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
-import { heightsNote } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
+import { heatAccuracyClaim, heightsNote } from '../../src/scripts/climate-engine/scope/accuracy-claim.ts';
+import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
 import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 
 const KEYS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit'].map((i) => `in/hyderabad/${i}`);
@@ -74,8 +75,32 @@ test('the tooltip: the badge first, then the statement, THIS area\'s scope claus
 
 test('the methods card carries the 2016-wards sentence, for Hyderabad areas only', () => {
   assert.equal(WARD_NUMBERS_NOTE, 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards has no published boundary file yet.');
-  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.ok(caveatRows(id).some((r) => r.k === 'Wards' && r.v === WARD_NUMBERS_NOTE), id);
-  for (const id of ['ballygunge', 'mg-road', 'canal-ring', undefined]) assert.ok(!caveatRows(id).some((r) => r.k === 'Wards'), String(id));
+  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.deepEqual(wardsRow(id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, id);
+  for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) assert.equal(wardsRow(id), null, id);
+  /* never a caveat row: the caveat fold is band-only, so a row there would be invisible for Hyderabad (and doubled if it ever got a band) */
+  for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit', 'ballygunge', 'mg-road', 'canal-ring', undefined]) {
+    assert.ok(!caveatRows(id).some((r) => r.k === 'Wards'), String(id));
+  }
+});
+
+/* Hyderabad is drawable: false on this branch, so no Hyderabad page is built; this pins the decision HeatCards.astro makes
+   (wardsRow on the scope's area id) and the template condition it renders under (outside the band-only folds). */
+test('HeatCards prints the wards row for a Hyderabad scope whatever its claim, and outside the band-only folds', () => {
+  for (const k of KEYS) {
+    const s = resolve(k);
+    assert.equal(heatAccuracyClaim(s.tier, s.city.id).kind, 'none', `${k}: no band, so the caveat fold does not render`);
+    assert.deepEqual(wardsRow(s.area.id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, k);
+  }
+  for (const k of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road', 'nl/amsterdam/canal-ring']) assert.equal(wardsRow(resolve(k).area.id), null, k);
+  const src = readFileSync('src/components/ClimateEngine/v2/HeatCards.astro', 'utf8');
+  assert.match(src, /const wards = wardsRow\(scope\.area\.id\);/);
+  const render = src.indexOf('{wards !== null && <ul class="method" data-wards-note><li><span class="micro">{wards.k}</span><span class="foot">{wards.v}</span></li></ul>}');
+  assert.ok(render > 0, 'the row is rendered with the method-list markup');
+  const bandOpen = src.indexOf("{claim.kind === 'band' ?");
+  const bandClose = src.indexOf('</details>)}', bandOpen);
+  assert.ok(bandOpen > 0 && bandClose > bandOpen, 'the band conditional is where it was');
+  assert.ok(render > bandClose, 'the wards row must sit after (outside) the band conditional');
+  assert.equal((src.match(/wards\.v/g) ?? []).length, 1, 'printed once');
 });
 
 /* ── provenance arrays and the card ───────────────────────────────────────────────────────────────────────────────────── */
