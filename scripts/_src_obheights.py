@@ -110,6 +110,8 @@ _TOWERS: Final = (                                       # Amendment 2 (E5 in pr
 _LANDMARKS: Final = (
     "Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey height, then the Open "
     "Buildings median. They are not individually laser-verified.")
+_AS_MEASURED: Final = (                                  # Amendment 5 (founder D-wave2): one sentence, ALL areas, after the statement
+    "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached.")
 _UTGLOBUS_STATEMENT: Final = (
     "UT-GLOBUS heights are less reliable than Open Buildings 2.5D: 34 of the 130 laser-checked buildings had no match, and the values are much "
     "more scattered in HITEC City (mean absolute error 15 m against 5.6 m).")
@@ -125,8 +127,9 @@ CROSS_CHECK: Final = (f"UT-GLOBUS height of the polygon covering at least {UTGLO
 
 
 def height_note(area_id: str) -> str:
-    """The user-visible note for one area: HEIGHTS-STATEMENT sentences only (primary, this area's scope, towers, landmarks)."""
-    return " ".join((_PRIMARY, _SCOPE[area_id], _TOWERS, _LANDMARKS))
+    """The user-visible note for one area: HEIGHTS-STATEMENT sentences only (primary, this area's scope, towers, landmarks, then
+    Amendment 5's measured-in-2023 sentence)."""
+    return " ".join((_PRIMARY, _SCOPE[area_id], _TOWERS, _LANDMARKS, _AS_MEASURED))
 
 
 # ── inputs ─────────────────────────────────────────────────────────────────
@@ -746,6 +749,9 @@ def self_test() -> None:
     assert (at.rung, at.h, at.hb) == ("ob25d", 2.5, [0.0, 9.6]), at
     assert decide(rule, flo, ob(1.0)).rung == "floors"                 # an anchor still wins over a sub-floor median
     # card names: whitespace normalised, empty dropped, markup refused
+    assert _AS_MEASURED == "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached."
+    for a in _SCOPE:                                                    # Amendment 5 ends every area's note, after the statement
+        assert height_note(a).endswith(f"{_LANDMARKS} {_AS_MEASURED}"), a
     assert clean_name("  My Home\tTwitza \n") == "My Home Twitza" and clean_name(" ") is None and clean_name(None) is None
     for markup in ("<b>x</b>", "a > b"):
         try:
