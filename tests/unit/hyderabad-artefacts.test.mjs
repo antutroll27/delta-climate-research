@@ -131,9 +131,11 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
   }
   /* wave 1: four floor-count rows of HITEC-Madhapur; wave 2: Moosapet 13 (Rainbow Vistas), Ameerpet 3, Kokapet 0, Financial District 7
      (round 3: Meenakshi Technova 12.5 and Microsoft Building 4 6.5 floors leave, part floors). The completion gate (Amendment 5) took
-     My Home Twitza and The Skyview (low status source) and Tarkshya and Regalia (status not stated built) to the Open Buildings median.
-     A change here is a data change to look at. */
-  assert.equal(cited, 4 + 23, 'cited rows: 4 in wave 1, 23 in wave 2');
+     My Home Twitza and The Skyview (low status source) and Tarkshya and Regalia (status not stated built) to the Open Buildings median;
+     its positive-evidence rule (a completion year <= 2023, a built status dated <= 2023, or post_2023_epoch "no") then took Ameerpet's two
+     HMDA complexes (built as of 2026, no year) and the Financial District's Vamsiram SD and Sattva Knowledge Capital (built as of 2025, no
+     year): Ameerpet 3 -> 1, Financial District 7 -> 5. A change here is a data change to look at. */
+  assert.equal(cited, 4 + 19, 'cited rows: 4 in wave 1, 19 in wave 2');
 });
 
 /* QA M3: the card's Landmark and Floors rows. SPARSE, keyed by exported row index, written only when non-empty. bNames: normalised text
