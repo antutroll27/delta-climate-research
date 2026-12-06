@@ -372,6 +372,6 @@ test('every layer takes its classic path under the flag, and the default path ot
   const veg = stripComments(await read('vegetation-layer.ts'));
   assert.match(veg, /if \(look\) \{\s*softGeo =/, 'the Clay planting is built under classic');
   const app = stripComments(await read('heat-map-app.ts'));
-  assert.match(app, /!CLASSIC && s \? \{ transformStyle: paperStyle \}/, 'the paper basemap is applied under classic, or never');
+  assert.match(app, /withBoundaryPolicy\(!CLASSIC && s \? paperStyle : undefined\)/, 'the paper basemap is applied under classic, or never');
   assert.match(app, /maplibreSky\([\s\S]{0,200}?env,\s*CLASSIC,?\s*\)/, 'the sky is no longer told which look is on');
 });
