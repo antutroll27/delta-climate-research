@@ -10,6 +10,7 @@ import { CITIES } from './cities.ts';
 import { papers } from './papers.ts';
 import { projects } from './projects.ts';
 import { PUBLIC_AREA_KEYS, splitKey, type AreaKey } from '../scripts/climate-engine/scope/registry.ts';
+import { areaOgFile as areaFile, areaOgEyebrow } from './og-paths.ts';
 
 export type OgBackground =
   | { readonly kind: 'twin'; readonly area: AreaKey }
@@ -32,7 +33,8 @@ export interface OgCard {
   readonly bg: OgBackground;
 }
 
-export const areaOgFile = (key: AreaKey): string => `area-${key.replaceAll('/', '-')}.jpg`;
+/** The spelling lives in og-paths.ts so the browser can share it without this file's card list. */
+export const areaOgFile = (key: AreaKey): string => areaFile(key);
 export const paperOgFile = (slug: string): string => `white-paper-${slug}.jpg`;
 export const projectOgFile = (slug: string): string => `project-${slug}.jpg`;
 
@@ -46,7 +48,7 @@ function areaCard(key: AreaKey): OgCard {
   const rec = CITIES[city];
   const ward = rec?.wards.find((w) => w.id === area);
   if (!rec || !ward) throw new Error(`og-cards: no cities.ts record for ${key}`);
-  return { file: areaOgFile(key), tag: 'OBOS', eyebrow: `${rec.name} · Urban heat twin`, headline: ward.name, size: 100, bg: { kind: 'twin', area: key } };
+  return { file: areaOgFile(key), tag: 'OBOS', eyebrow: areaOgEyebrow(rec.name), headline: ward.name, size: 100, bg: { kind: 'twin', area: key } };
 }
 
 // The bold/light split is a design choice the data files do not carry; the test

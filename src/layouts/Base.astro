@@ -28,6 +28,7 @@ interface Props {
 const BRAND_DESCRIPTION =
   'A full-stack, interdisciplinary climate studio uniting science, technology, policy, and finance to turn decision-grade measurement into defensible strategy.';
 
+const DEFAULT_OG = ogProps('default.jpg');
 const {
   title = 'Delta Climate Research — Research-led climate intelligence',
   description = BRAND_DESCRIPTION,
@@ -36,8 +37,8 @@ const {
   structuredData,
   ogType = 'website',
   ui,
-  ogImage: ogImagePath = ogProps('default.jpg').ogImage,
-  ogImageAlt = ogProps('default.jpg').ogImageAlt,
+  ogImage: ogImagePath = DEFAULT_OG.ogImage,
+  ogImageAlt = DEFAULT_OG.ogImageAlt,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site);

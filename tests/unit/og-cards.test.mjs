@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PUBLIC_AREA_KEYS, splitKey } from '../../src/scripts/climate-engine/scope/registry.ts';
+import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
+import { areaOgAlt } from '../../src/data/og-paths.ts';
 import { CITIES } from '../../src/data/cities.ts';
 import { papers } from '../../src/data/papers.ts';
 import { projects } from '../../src/data/projects.ts';
@@ -71,4 +73,13 @@ test('ogProps refuses a card that does not exist', () => {
   assert.throws(() => ogProps('nope.jpg'), /no card/);
   assert.equal(ogProps('default.jpg').ogImage, '/og/default.jpg');
   assert.equal(ogProps('default.jpg').ogImageAlt, 'Between the data and the decision (Research-led climate intelligence)');
+});
+
+test('every area card alt is the one the browser rebuilds after an in-place ward switch', () => {
+  /* heat-map-app.ts writes og:image:alt from areaOgAlt(scope.area.name, scope.city.name);
+     the build writes it from the card. They must be the same sentence for every area. */
+  for (const key of PUBLIC_AREA_KEYS) {
+    const scope = resolve(key);
+    assert.equal(ogProps(areaOgFile(key)).ogImageAlt, areaOgAlt(scope.area.name, scope.city.name), key);
+  }
 });
