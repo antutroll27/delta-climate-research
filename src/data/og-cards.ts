@@ -51,12 +51,12 @@ function areaCard(key: AreaKey): OgCard {
 
 // The bold/light split is a design choice the data files do not carry; the test
 // holds each one to its title so a retitled paper fails loudly instead of drifting.
-const PAPER_HEADLINE: Readonly<Record<string, string>> = {
+export const PAPER_HEADLINE: Readonly<Record<string, string>> = {
   'soc-accounting-vm0033': 'Soil organic carbon accounting<br><em>under VM0033</em>',
   'ecostress-heat-vulnerability': 'Street-scale heat vulnerability<br><em>from ECOSTRESS</em>',
   'embodied-carbon-cbam': 'Embodied-carbon dossiers<br><em>for Indian exporters</em>',
 };
-const PROJECT_CARD: Readonly<Record<string, { headline: string; size: number; bg: OgBackground }>> = {
+export const PROJECT_CARD: Readonly<Record<string, { headline: string; size: number; bg: OgBackground }>> = {
   kolkata: { headline: 'Project <em>Kolkata</em>', size: 96, bg: { kind: 'twin', area: 'in/kolkata/ballygunge' } },
   'mangrove-blue-carbon': { headline: 'Mangrove <em>Blue Carbon</em>', size: 96, bg: { kind: 'contours', cx: 820, cy: 300, rings: 9, seed: 1.3 } },
   'materials-trading': { headline: 'Sustainable Materials<br><em>Trading</em>', size: 88, bg: { kind: 'contours', cx: 760, cy: 260, rings: 10, seed: 4.1 } },
@@ -99,5 +99,5 @@ const BY_FILE = new Map(OG_CARDS.map((c) => [c.file, c]));
 export function ogProps(file: string): { ogImage: string; ogImageAlt: string } {
   const card = BY_FILE.get(file);
   if (!card) throw new Error(`og-cards: no card "${file}"`);
-  return { ogImage: `/og/${file}`, ogImageAlt: `${plainText(card.headline)} — ${card.eyebrow}` };
+  return { ogImage: `/og/${file}`, ogImageAlt: `${plainText(card.headline)} (${card.eyebrow})` };
 }
