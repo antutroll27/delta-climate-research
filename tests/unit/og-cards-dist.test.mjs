@@ -41,6 +41,7 @@ test('every page with a preview names a real 1200×630 JPEG of at most 300 KB, t
       continue;
     }
     assert.equal(meta(html, 'name', 'twitter:image'), og, `${page}: twitter:image differs from og:image`);
+    assert.ok(og.startsWith('https://deltaclimate.earth/og/'), `${page}: og:image is not a site /og/ card`);
     const file = join('dist', new URL(og).pathname);
     if (checked.has(file)) continue;
     assert.ok(existsSync(file), `${page} points at missing ${file}`);
@@ -54,5 +55,9 @@ test('every public area page shows its own card, not the default', () => {
   for (const key of PUBLIC_AREA_KEYS) {
     const html = readFileSync(join('dist', areaPath(key), 'index.html'), 'utf8');
     assert.ok(meta(html, 'property', 'og:image')?.endsWith(`/og/${areaOgFile(key)}`), `${key} does not show its own card`);
+  }
+  for (const [page, file] of [['heat-map', 'heat-map.jpg'], ['heat-map/compare', 'heat-map-compare.jpg'], ['heat-map/brief', 'heat-map-compare.jpg']]) {
+    const html = readFileSync(join('dist', page, 'index.html'), 'utf8');
+    assert.ok(meta(html, 'property', 'og:image')?.endsWith(`/og/${file}`), `/${page} shows the wrong card`);
   }
 });

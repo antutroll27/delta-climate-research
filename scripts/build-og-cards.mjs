@@ -135,7 +135,7 @@ html,body{margin:0}
 .foot{position:absolute;left:56px;right:56px;bottom:52px;z-index:2}
 .head-top{position:absolute;left:56px;right:56px;top:170px}
 h1{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.02}
-h1 em{font-style:normal;font-weight:200}
+h1 em{font-style:normal;font-weight:200;display:inline-block}
 .dot{font-weight:700}
 .ghost{position:absolute;right:30px;font-weight:200;color:transparent;-webkit-text-stroke:2px #223032;letter-spacing:-.04em;line-height:.8}
 .ghost .sub{font-size:.5em}

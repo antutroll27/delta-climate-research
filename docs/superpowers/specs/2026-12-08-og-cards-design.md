@@ -48,7 +48,7 @@ The canvas is 1200×630 px. The text sits on a 56 px left and right margin.
 7. **Area pages `/heat-map/<country>/<city>/<area>`.** The area's own twin, Dark view at 13:00 peak, with the UI hidden and a scrim.
    - Tag: "OBOS". Eyebrow: "<CITY> · Urban heat twin".
    - Headline: the area name HTML from `src/data/cities.ts` (e.g. `HITEC <em>Madhapur</em>`), so the card always matches the page.
-8. **Default:** team, standards, uncertainty, attribution, blog, climate-highlights, veg-styles and 404. Contour lines.
+8. **Default:** team, standards, uncertainty, attribution, blog, climate-highlights and 404 (veg-styles is a dev mockup without Base.astro and carries no card). Contour lines.
    - Tag: "deltaclimate.earth". Eyebrow: "Research-led climate intelligence".
    - Headline: "Between the data *and the decision*."
 
