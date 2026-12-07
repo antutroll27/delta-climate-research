@@ -84,8 +84,10 @@ def fetch_buildings_hyderabad(area: Area) -> None:
     problems = validate_buildings_file(area, doc)
     assert not problems, problems
     write_json(out_path(area, "buildings"), doc)
-    cards = obh.area_cards(area, raw, doc, anchors)
+    dropped: dict[obh.NameDrop, list[str]] = {}
+    cards = obh.area_cards(area, raw, doc, anchors, dropped)
     write_json(out_path(area, "cards"), cards)
+    print(f"  card names withheld by reason { {k: len(v) for k, v in sorted(dropped.items())} }")
     print(f"  cards: {len(cards['names'])} named rows, {len(cards['floors'])} floors rows, sources "
           f"{ {k: cards['src'].count(k) for k in sorted(set(cards['src']))} }")
     hs = [r["h"] for r in doc["b"]]

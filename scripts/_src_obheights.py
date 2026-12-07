@@ -1060,15 +1060,24 @@ DATASETS: Final[dict[str, tuple[str, bool]]] = {
     "OpenStreetMap": ("osm", True), "Google Open Buildings": ("google", False), "Microsoft ML Buildings": ("microsoft", False)}
 
 
+class CardQuote(TypedDict):
+    """The recorded words of an anchored row's source that state its number, and the parts it is the sum of ([] when stated whole)."""
+    text: str
+    parts: list[int]
+
+
 class CardsFile(TypedDict):
     """`data/cities/hyderabad/<area>-cards.json`, written beside the buildings file from the same archive read, so the export needs no raw
-    data. `names` and `floors` are keyed by the buildings file's `src_id`; `src` and `confidence` run parallel to its `b`."""
+    data. `names`, `floors`, `quotes` and `floorsApprox` are keyed by the buildings file's `src_id`; `src` and `confidence` run parallel to
+    its `b`."""
     city: str
     area: str
     release: str
     note: str
     names: dict[str, str]
     floors: dict[str, int]
+    quotes: dict[str, CardQuote]
+    floorsApprox: list[str]
     src: list[str]
     confidence: list[float]
 
@@ -1083,21 +1092,45 @@ def clean_name(raw: str | None) -> str | None:
     return s or None
 
 
-def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, tuple[str | None, str, float | None]]:
-    """id -> (names.primary, first source's dataset, its confidence), for exactly `ids`, from the sha-verified buildings archive."""
+def clean_table_name(raw: str | None) -> str | None:
+    """A landmark table's name, without its parentheticals: they are research notes ("(outside buffer)"), aliases or sources, never part
+    of the name ("Continental Hospitals, Nanakramguda (outside buffer)" -> "Continental Hospitals, Nanakramguda")."""
+    if raw is None:
+        return None
+    s = re.sub(r"\s*\([^()]*\)", "", raw)
+    return clean_name(re.sub(r"\s+,", ",", s))
+
+
+class OvMeta(NamedTuple):
+    name: str | None
+    dataset: str
+    confidence: float | None
+    cls: str | None
+
+
+def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, OvMeta]:
+    """id -> names.primary, first source's dataset, its confidence and the building class, for exactly `ids`, from the sha-verified
+    buildings archive."""
     con = duckdb.connect()
-    rows = con.execute(f"SELECT id, names.primary, sources[1].dataset, sources[1].confidence FROM read_parquet('{verify(parquet)}') "
+    rows = con.execute(f"SELECT id, names.primary, sources[1].dataset, sources[1].confidence, class FROM read_parquet('{verify(parquet)}') "
                        "WHERE id IN (SELECT unnest(?::VARCHAR[])) ORDER BY id", [sorted(ids)]).fetchall()
-    out = {str(i): (None if n is None else str(n), str(d or ""), None if c is None else float(c)) for i, n, d, c in rows}
+    out = {str(i): OvMeta(None if n is None else str(n), str(d or ""), None if c is None else float(c), None if k is None else str(k))
+           for i, n, d, c, k in rows}
     if missing := ids - set(out):
         raise SystemExit(f"{len(missing)} footprint id(s) are not in the archive, e.g. {sorted(missing)[:3]}")
     return out
 
 
 #: Founder sensitivity rules (wave 2, 6 Dec 2026) as they reach a building card's name: Hussain Sagar-Necklace Road names nothing but the
-#: lake, Tank Bund and Necklace Road, so its buildings carry no card name; and no card anywhere names the Secretariat.
+#: lake, Tank Bund and Necklace Road, so its buildings carry no card name; and no card anywhere names the Secretariat, a seat or office of
+#: government, the police, or a security, military or custodial site (Fable final audit M4, main session's call 7 Dec 2026).
 CARD_NAMES_OFF: Final = frozenset({"hussain-sagar"})
-CARD_NAME_BANNED: Final = re.compile(r"secretariat", re.IGNORECASE)
+CARD_NAME_BANNED: Final = re.compile(r"secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|"
+                                     r"security|intelligence|army|military|cantonment|jail|prison", re.IGNORECASE)
+#: Overture classes of homes: their names (OpenStreetMap) are often private individuals' ("<owner>'s residence"), so they are shown only on
+#: an anchored landmark (a published / floors row), never otherwise (M4).
+PRIVATE_CLASSES: Final = frozenset({"residential", "house"})
+NameDrop = Literal["off", "banned", "generic", "private"]
 
 
 #: A name that is only a generic part of a building ("Building 11", "B Block", "Block-C", "Tower 3", "Wing A", "Phase II"): a title that names
@@ -1108,38 +1141,95 @@ _GENERIC_WORD: Final = r"(?:Building|Block|Tower|Wing|Phase)"
 CARD_NAME_GENERIC: Final = re.compile(rf"^(?:{_GENERIC_WORD}[\s\-]*{_GENERIC_PART}|{_GENERIC_PART}[\s\-]*{_GENERIC_WORD})$", re.IGNORECASE)
 
 
-def card_name(area_id: str, name: str | None) -> str | None:
-    return None if name is None or area_id in CARD_NAMES_OFF or CARD_NAME_BANNED.search(name) or CARD_NAME_GENERIC.match(name) else name
+def name_drop(area_id: str, name: str, cls: str | None = None, anchored: bool = True) -> NameDrop | None:
+    """Why a card shows no name, or None to show it."""
+    if area_id in CARD_NAMES_OFF:
+        return "off"
+    if CARD_NAME_BANNED.search(name):
+        return "banned"
+    if CARD_NAME_GENERIC.match(name):
+        return "generic"
+    if not anchored and cls in PRIVATE_CLASSES:
+        return "private"
+    return None
 
 
-def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor]) -> CardsFile:
-    """The card fields of each row: a name (Overture `names.primary`, else the landmark table's name on an anchored row), the integer floor
-    count of a `floors` row (the count its height was computed from), and the footprint's source dataset with its confidence (-1: none)."""
+def card_name(area_id: str, name: str | None, cls: str | None = None, anchored: bool = True) -> str | None:
+    return None if name is None or name_drop(area_id, name, cls, anchored) is not None else name
+
+
+_NUM_WORDS: Final = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+                     "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty")
+FT_M: Final = 0.3048
+
+
+def states(text: str, n: int) -> bool:
+    """The text states the whole number `n`, in digits or (to twenty) in words."""
+    return bool(re.search(rf"(?<![\d.]){n}(?![\d]|\.\d)", text)) or (n < len(_NUM_WORDS) and bool(re.search(rf"\b{_NUM_WORDS[n]}\b", text, re.IGNORECASE)))
+
+
+def quote_supports(a: Anchor) -> bool:
+    """The anchor's quote states the number it ships: the floor count (whole, or as `quote_parts` each stated and summing to it), or the
+    published height in metres, or in feet that round to it (HMRL's "112 ft" = 34.1 m)."""
+    if not a.quote:
+        return False
+    if a.rung == "floors":
+        assert a.floors is not None
+        n = int(a.floors)
+        return sum(a.quote_parts) == n and all(states(a.quote, p) for p in a.quote_parts) if a.quote_parts else states(a.quote, n)
+    h = float(a.height_m)
+    if re.search(rf"(?<![\d.]){h:g}(?![\d]|\.\d)\s*(?:m\b|metre|meter)", a.quote):
+        return True
+    return any(abs(round(float(ft) * FT_M, 1) - h) < 0.05 for ft in re.findall(r"(\d+(?:\.\d+)?)\s*(?:ft\b|feet|foot)", a.quote))
+
+
+def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor],
+               dropped: dict[NameDrop, list[str]] | None = None) -> CardsFile:
+    """The card fields of each row: a name (Overture `names.primary`, else the landmark table's name without its parentheticals, on an
+    anchored row; none on a home that is not an anchored landmark), the integer floor count of a `floors` row (the count its height was
+    computed from) and whether it is approximate, the quote that states an anchored row's number (refused when it does not), and the
+    footprint's source dataset with its confidence (-1: none). `dropped` (when given) collects the names withheld, by reason."""
     meta = read_overture_meta(os.path.join(raw, "overture", "overture-2026-11-18.0-buildings.parquet"),
                               {r["src_id"].split("#")[0] for r in doc["b"]})
     names: dict[str, str] = {}
     floors: dict[str, int] = {}
+    quotes: dict[str, CardQuote] = {}
+    approx: list[str] = []
     src: list[str] = []
     conf: list[float] = []
     for r in doc["b"]:
         oid = r["src_id"].split("#")[0]
-        primary, dataset, c = meta[oid]
+        m = meta[oid]
         a = anchors.get(oid) if r["hSource"] in ("published", "floors") else None
-        if (name := card_name(area.id, clean_name(primary)) or (card_name(area.id, clean_name(a.name)) if a is not None else None)) is not None:
-            names[r["src_id"]] = name
+        for cand in (clean_name(m.name), clean_table_name(a.name) if a is not None else None):
+            if cand is None:
+                continue
+            if (why := name_drop(area.id, cand, m.cls, a is not None)) is None:
+                names[r["src_id"]] = cand
+                break
+            if dropped is not None:
+                dropped.setdefault(why, []).append(cand)
+        if a is not None:
+            if not quote_supports(a):
+                raise SystemExit(f"{r['src_id']}: the {a.rung} anchor {a.height_m} m ({a.floors} floors) has no recorded quote stating its number: {a.quote!r}")
+            quotes[r["src_id"]] = CardQuote(text=a.quote, parts=list(a.quote_parts))
         if r["hSource"] == "floors":
             if a is None or a.floors is None or not float(a.floors).is_integer() or a.floors <= 0:
                 raise SystemExit(f"{r['src_id']}: a floors row without a positive whole floor count ({a})")
             floors[r["src_id"]] = int(a.floors)
-        if dataset not in DATASETS:
-            raise SystemExit(f"{r['src_id']}: footprint dataset {dataset!r} is not in DATASETS")
-        src.append(DATASETS[dataset][0])
-        conf.append(round(c, 3) if c is not None else -1.0)
+            if a.approx:
+                approx.append(r["src_id"])
+        if m.dataset not in DATASETS:
+            raise SystemExit(f"{r['src_id']}: footprint dataset {m.dataset!r} is not in DATASETS")
+        src.append(DATASETS[m.dataset][0])
+        conf.append(round(m.confidence, 3) if m.confidence is not None else -1.0)
     return CardsFile(city=area.city, area=area.id, release="Overture Maps 2026-11-18.0",
-                     note=("names: Overture names.primary (OpenStreetMap contributors, ODbL 1.0), else the landmark table's name on a "
-                           "published/floors row; floors: the floor count a floors-rung height is computed from; src/confidence: each row's "
-                           "footprint dataset and its published confidence (-1: none published), parallel to the buildings file's b"),
-                     names=names, floors=floors, src=src, confidence=conf)
+                     note=("names: Overture names.primary (OpenStreetMap contributors, ODbL 1.0), else the landmark table's name (parentheticals "
+                           "dropped) on a published/floors row; none on a home (Overture class residential/house) unless it is such a row; "
+                           "floors: the floor count a floors-rung height is computed from; floorsApprox: floors rows whose count is project-wide "
+                           "or a range midpoint; quotes: the source's words that state each published/floors row's number; src/confidence: each "
+                           "row's footprint dataset and its published confidence (-1: none published), parallel to the buildings file's b"),
+                     names=names, floors=floors, quotes=quotes, floorsApprox=approx, src=src, confidence=conf)
 
 
 # ── self-test ──────────────────────────────────────────────────────────────
@@ -1189,6 +1279,27 @@ def self_test() -> None:
     assert clean_name("  My Home\tTwitza \n") == "My Home Twitza" and clean_name(" ") is None and clean_name(None) is None
     assert card_name("hussain-sagar", "Prasads") is None and card_name("ameerpet-punjagutta", "Telangana State Secretariat") is None
     assert card_name("jubilee-hills", "My Home Twitza") == "My Home Twitza" and card_name("moosapet-erragadda", None) is None
+    # M4: no seat or office of government, police, security, military or custodial site; a home is named only as an anchored landmark
+    for banned in ("Chief Minister's Residence", "Chief Minister's Office", "Office of Inspector General (Security)", "Commissioner of Police, Cyberabad",
+                   "Raj Bhavan", "CM's Camp Office", "Governor's Quarters", "DGP Office", "Intelligence Wing", "Army Quarters", "Military Hospital",
+                   "Cantonment Board", "Chanchalguda Jail", "Central Prison", "Police Station"):
+        assert name_drop("ameerpet-punjagutta", banned) == "banned", banned
+    assert name_drop("jubilee-hills", "Madhavis Residence", "house", anchored=False) == "private"
+    assert name_drop("jubilee-hills", "Madhavis Residence", "residential", anchored=False) == "private"
+    assert name_drop("moosapet-erragadda", "Rainbow Vistas Phase 1, A Block", "residential", anchored=True) is None, "an anchored landmark keeps its name"
+    assert name_drop("jubilee-hills", "Apollo Hospital", "hospital", anchored=False) is None and name_drop("jubilee-hills", "X", None, False) is None
+    # M3: a table name's parentheticals are notes, not the name
+    assert clean_table_name("Continental Hospitals, Nanakramguda (outside buffer)") == "Continental Hospitals, Nanakramguda"
+    assert clean_table_name("Rainbow Vistas Phase 1 (Cybercity), B Block") == "Rainbow Vistas Phase 1, B Block" and clean_table_name("(x)") is None
+    # an anchored number must be stated by its quote: whole, in words, in parts, in metres, or in feet that round to it
+    def qa(rung: Literal["published", "floors"], h: float, fl: float | None, q: str, parts: tuple[int, ...] = ()) -> bool:
+        return quote_supports(Anchor(rung, Metres(h), {"id": "x", "url": "u"}, fl, "", q, parts))
+    amazon = "While the first three floors are usually referred to as the ‘amenity floors’, the remaining 12 floors are referred to as the ‘office floors’."
+    assert qa("floors", 60.0, 15, amazon, (3, 12)) and not qa("floors", 60.0, 15, amazon) and not qa("floors", 60.0, 15, amazon, (3, 11))
+    assert qa("floors", 81.0, 18, "the healthcare institution is spread across 18 floors (1.4 million sq. ft)") and qa("floors", 36.0, 9, "(9 floors)")
+    assert not qa("floors", 40.0, 10, "inaugurated on 28 June 2022") and not qa("floors", 40.0, 10, "") and not qa("floors", 40.0, 1, "10 floors")
+    assert qa("floors", 36.0, 9, "a nine-storey block") and not qa("floors", 36.0, 9, "1.9 floors")
+    assert qa("published", 34.1, None, "the roof level at 112 ft") and not qa("published", 86.0, None, amazon) and qa("published", 50.0, None, "50 m tall")
     for generic in ("Building 11", "Block 8", "B Block", "Tower 3", "Wing A", "Block-C", "Block - A", "building 12C", "A block", "BLOCK 4", "Phase II", "Tower-A", "Block 1A"):
         assert card_name("hitec-madhapur", generic) is None, generic
     for real in ("Salapuria Sattva Knowledge Park Tower 1", "Himalaya Academic Block", "Hostel Block 1", "Microsoft Building 2", "Oracle Campus Phase 1",
