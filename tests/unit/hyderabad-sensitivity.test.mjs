@@ -86,9 +86,9 @@ test('Kokapet and the Financial District: construction land is bare ground; no p
     const b = JSON.parse(readFileSync(`${DATA}/${id}-buildings.json`, 'utf8'));
     const hs = b.b.map((r) => r.h);
     for (const p of PLANNED_M) assert.ok(!hs.includes(p), `${id}: ships the planned height ${p} m`);
-    /* a ceiling, not the tallest: since the completion gate and the Fable final audit no tower takes a published or floors height above
-       81 m here (Continental Hospitals, 18 x 4.5 m); the satellite rung tops out near 98 m */
-    assert.ok(Math.max(...hs) <= 128, `${id}: max ${Math.max(...hs)} m is above any built tower in the square`);
+    /* a ceiling, not the tallest: since the completion gate and the Fable audits no tower takes a published or floors height above
+       49.5 m here (Rainbow Vistas Phase 1, 15 x 3.3 m); the satellite rung tops out near 98 m (tallest shipped 96.0 m; Fable re-check NIT 4) */
+    assert.ok(Math.max(...hs) <= 100, `${id}: max ${Math.max(...hs)} m is above any built tower in the square`);
     /* the founder's Amendment 5 methods line is the one permitted mention: it says part-built 2023 structures show the height they had reached */
     const pub = readFileSync(`${PUB}/${id}.json`, 'utf8').replace(copy.HEIGHTS_AS_MEASURED, '');
     assert.ok(!/under construction|proposed|planned height|launching/i.test(pub), `${id}: the export speaks of unbuilt towers`);
@@ -129,8 +129,12 @@ test('names and labels: no research note and no government, police, security, mi
    calls public-facing (scripts/_src_obheights.py PUBLIC_CLASSES / PUBLIC_SUBTYPES); never on a home class, a home word or a withheld id. The
    audit's two private names and two home names are unnamed everywhere. */
 test('names: the private and home names the audit found are not shown, and every withheld id is unnamed', () => {
-  const GONE = [/^geethika kanumili$/i, /^madhavis residence$/i, /^Amma Nilayam$/i, /^Villa No\. 1$/i];
-  const HOME = /\bnil[a]?y[a]?m\b|\bnivas(?:am)?\b|\bkut(?:ee|i)r\b|\bresidence\b|\bvillas?\b|['’]s\s+house\b/i;
+  /* every private, personal or state-run name of the two Fable audits (Fable re-check M-1) */
+  const GONE = ['geethika kanumili', 'Nandamuri', 'madhavis residence', 'vellanki subba Rao', 'Himakar.V', 'CHATINYA BANKRU',
+    'Dubbaka Krishna Moorthy Residency', '7-1-222', 'Satyanarayana Nilayam 14-20-130', 'prabhakar building', "Vaishnavi's Ananda Nilayam",
+    "Charmi's Ganesh Nilayam", "Riddhi's Nest", "Abhi's NG", 'Telangana State Guesthouse', 'Sainik Welfare housing', 'Amma Nilayam',
+    'Villa No. 1'].map((n) => new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')).concat([/^villa\s*(?:no\.?\s*)?\d+$/i]);
+  const HOME = /\bnil[a]?y[a]?m\b|\bnivas(?:am)?\b|\bkut(?:ee|i)r\b|\bresiden(?:ce|cy)\b|\bvillas?\b|['’]s\s+house\b/i;
   const withheld = JSON.parse(readFileSync(`${DATA}/name-withheld-ids.json`, 'utf8')).ids;
   assert.ok(withheld.length > 0 && withheld.every((w) => w.overtureId && w.reason));
   for (const id of ALL) {
@@ -142,6 +146,22 @@ test('names: the private and home names the audit found are not shown, and every
       if (!quoted.has(sid)) assert.ok(!HOME.test(n), `${id}: the home name "${n}" is shown off an anchored landmark`);
       assert.ok(!withheld.some((w) => sid.startsWith(w.overtureId)), `${id}: withheld id ${sid} is named "${n}"`);
     }
+  }
+});
+
+/* Fable re-check NIT 3: a name that names nothing is no card title: two characters or fewer, a block / tower code ("T1", "SB 1"), a door
+   number or a name ending in one, "Villa No. N", or one generic word. Mirrors CARD_NAME_EMPTY in scripts/_src_obheights.py. */
+test('names: no card is titled with a name that names nothing', () => {
+  const EMPTY = new RegExp(String.raw`^.{0,2}$|^[A-Za-z]{1,3}[\s\-]?\d{1,3}[A-Za-z]?$|(?:^|\s)\d+(?:[-/]\d+)+[A-Za-z]?$|^villa\s*(?:no\.?\s*)?\d+$|`
+    + String.raw`^(?:hospital|studio|gurudwara|gurdwara|temple|building|school|church|mosque|masjid|mandir|office|shop|store|hostel|canteen|cafe|`
+    + String.raw`restaurant|clinic|bank|garage|warehouse|godown|parking|house|home|block|tower|mall|market|hall|library|creche|gym|apartments?|complex|`
+    + String.raw`pharmacy|bakery|hotel|college|factory|workshop)s?$`, 'i');
+  for (const t of ['B', 'T1', 'SB 1', 'Sar2', '7-1-222', 'Satyanarayana Nilayam 14-20-130', 'hospital', 'studio', 'gurudwara', 'building', 'Villa No. 27'])
+    assert.ok(EMPTY.test(t), t);
+  for (const t of ['ADP', 'Q-City', 'T-Hub 2.0', 'Wave Rock Tower 2.3', 'Ganesh Temple']) assert.ok(!EMPTY.test(t), t);
+  for (const id of ALL) {
+    const names = Object.values(JSON.parse(readFileSync(`${PUB}/${id}.json`, 'utf8')).bNames ?? {});
+    for (const n of names) assert.ok(!EMPTY.test(n.trim()), `${id}: "${n}" names nothing`);
   }
 });
 

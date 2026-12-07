@@ -1,5 +1,5 @@
 {
-  "note": "Anchors re-typed from a primary source, and the quotes that state an anchored number where the table has no quote column. Applied by scripts/_src_obheights.apply_overrides after the landmark tables are read (table \"wave2\": after the wave-2 merge, in the wave-2 areas only); the research csvs are not edited. An override refuses unless the table still gives the footprint an anchor of wasRung (floors unless field is \"rung\", from published) and wasM (a floors anchor is floors above ground x the table use's storey height, no ground allowance), or no anchor at all when wasM is null. quoteParts: the parts the quote states the floor count in. quotes: attached to an anchor whose table row has no quote; the sourceUrl must be one the anchor cites. completionSources: a second, dated (by June 2023), non-Wikipedia source for a 2023 completion (S2); none recorded.",
+  "note": "Anchors re-typed from a primary source, and the quotes that state an anchored number where the table has no quote column. Applied by scripts/_src_obheights.apply_overrides after the landmark tables are read (table \"wave2\": after the wave-2 merge, in the wave-2 areas only); the research csvs are not edited. An override refuses unless the table still gives the footprint an anchor of wasRung (floors unless field is \"rung\", from published) and wasM (a floors anchor is floors above ground x the table use's storey height, no ground allowance), or no anchor at all when wasM is null. quoteParts: the parts the quote states the floor count in. quotes: attached to an anchor whose table row has no quote; the sourceUrl must be one the anchor cites. completionSources: a second, dated (by June 2023), non-Wikipedia source for a 2023 completion (S2); none recorded. completionQuotes (S-4): every published / floors anchor ships only with a source's dated words that it was complete by June 2023 (date: when the quoted words were true); an anchor with none falls to the satellite rung.",
   "overrides": [
     {
       "overtureId": "1aa8c761-2b41-4907-9be0-f80fabff0c1c",
@@ -63,5 +63,50 @@
       "retrieved": "2026-12-07"
     }
   ],
-  "completionSources": []
+  "completionSources": [],
+  "completionQuotes": [
+    {
+      "overtureIds": [
+        "458b7849-6809-45d5-a275-25c3eec1b69c"
+      ],
+      "name": "Ameerpet Metro Interchange",
+      "url": "https://en.wikipedia.org/wiki/Ameerpet_metro_station",
+      "date": "2017-11-29",
+      "quote": "The station was opened on 29 November 2017.",
+      "retrieved": "2026-12-07"
+    },
+    {
+      "overtureIds": [
+        "5db6133a-1c33-48f4-bda9-4a93d59fe66e"
+      ],
+      "name": "Continental Hospitals, Nanakramguda",
+      "url": "https://continentalhospitals.com/about-us/",
+      "date": "2013-04",
+      "quote": "Continental Hospitals was founded by Dr Guru N Reddy in April 2013",
+      "retrieved": "2026-12-07"
+    },
+    {
+      "overtureIds": [
+        "471de128-c08e-46e5-8059-de07680f9679"
+      ],
+      "name": "TCS Deccan Park",
+      "url": "https://en.wikipedia.org/wiki/Deccan_Park_(building)",
+      "date": "2004",
+      "quote": "Completed 2004",
+      "retrieved": "2026-12-07"
+    },
+    {
+      "overtureIds": [
+        "7c0e327e-57d3-4957-926f-9cb90e7909d6",
+        "37005bde-9fb6-45ce-a452-e33c01de2691",
+        "deef2d53-da96-49a6-ba5d-c5ec3a394b39",
+        "ad321d58-2d12-46e3-a323-65586eb561a2"
+      ],
+      "name": "Rainbow Vistas Phase 1, blocks A to D",
+      "url": "https://www.thehansindia.com/posts/index/Property/2013-07-26/Cybercity-opening-up-new-vistas-for-ultra-modern-living/54874",
+      "date": "2013-07-26",
+      "quote": "Phase I - Rainbow Vistas, a 15-storeyed township, is already constructed",
+      "retrieved": "2026-12-07"
+    }
+  ]
 }
