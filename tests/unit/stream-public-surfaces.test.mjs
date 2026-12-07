@@ -57,7 +57,7 @@ test('heat-map-app: the document meta of a streamed area leaves the URL tags alo
   const fn = app.slice(app.indexOf('function updateDocumentMeta()'), app.indexOf('function updateScopeSwitcher()'));
   const foreign = fn.slice(0, fn.indexOf('const scope = resolve(state.ward);'));
   assert.match(foreign, /STREAM_ON \? foreignArea\(\) : null/);
-  assert.match(foreign, /if \(of !== 'url'\)/, 'only title and description tags are written for a streamed area');
+  assert.match(foreign, /if \(of === 'title' \|\| of === 'description'\)/, 'only title and description tags are written for a streamed area (the URL and preview-image tags stay on Canal Ring\'s)');
   assert.ok(!/areaPath\(/.test(foreign), 'a streamed area has no path of its own');
   assert.match(foreign, /return;/);
 });
