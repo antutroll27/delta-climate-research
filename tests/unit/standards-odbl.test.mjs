@@ -63,6 +63,7 @@ test('the licence endpoint says what it does NOT cover, not just what it does', 
   const doc = readDist('/api/licence.json');
   assert.equal(doc.licence, ODBL_ID);
   assert.ok(doc.appliesTo.length >= 4);
+  assert.ok(doc.appliesTo.includes('/heat-map/data/{area}.json'), 'the heat-map area file carries the building rows (Hyderabad final audit NIT 4)');
   // over-claiming coverage would be its own kind of dishonesty: the indicators
   // and the ward record are not ODbL-derived, and the doc must say so
   const excluded = doc.notAppliesTo.map((x) => x.path);
