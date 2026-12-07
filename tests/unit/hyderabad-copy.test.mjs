@@ -12,7 +12,7 @@ import {
   heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
-  FILL_HEIGHT_M, H_SOURCES, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, bandWords, heightCardHtml, parseBuildingNames,
+  FILL_HEIGHT_M, H_SOURCES, MEASURED_WHEN, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, rungLabel, bandWords, heightCardHtml, parseBuildingNames,
   parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
@@ -257,8 +257,8 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => sourceOf(p, i)), FILE.heightTiers);
   assert.equal(heightCardHtml(p, 0, 153.0), `<span class="bc-hv">153.0${NBSP}m</span><small>Published height · a published figure with a cited source, not laser-checked</small>`);
   assert.ok(heightCardHtml(p, 1, 22.4).startsWith(`<span class="bc-hv">22.4${NBSP}m</span><small>From floor count · `));
-  assert.equal(heightCardHtml(p, 2, 18.0), `<span class="bc-hv">18.0${NBSP}m</span><small>Satellite estimate · Open Buildings 2.5D, median over the footprint · likely 9–27${NBSP}m</small>`);
-  assert.ok(heightCardHtml(p, 3, 97.5).startsWith(`<span class="bc-hv">97.5${NBSP}m</span><small>Unverified height · from satellite data above the range of the laser comparison`));
+  assert.equal(heightCardHtml(p, 2, 18.0), `<span class="bc-hv">18.0${NBSP}m</span><small>Satellite estimate, as measured in 2023 · Open Buildings 2.5D, median over the footprint · likely 9–27${NBSP}m</small>`);
+  assert.ok(heightCardHtml(p, 3, 97.5).startsWith(`<span class="bc-hv">97.5${NBSP}m</span><small>Unverified height, as measured in 2023 · from satellite data above the range of the laser comparison`));
   assert.ok(!/ m</.test(heightCardHtml(p, 2, 18.0)), 'no breakable space before a unit (QA M2)');
   assert.ok(!/likely/.test(heightCardHtml(p, 3, 97.5)), 'an unverified height shows no band');
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => shownBand(p, i)), [null, null, [9.2, 26.8], null, null], 'the band is shown on ob25d only');
@@ -266,6 +266,18 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => shownBand(everyRungBand, i)), [null, null, [9.2, 26.8], null, null], 'a band on another rung is never shown');
   assert.ok(heightCardHtml(p, 4, 2.5).startsWith(`<span class="bc-hv">2.5${NBSP}m</span><small>No height data · 2.5 m fill value, not a measurement`));
   assert.equal(heightCardHtml(p, 9, 5), null, 'an index the arrays do not cover prints nothing of its own');
+});
+
+test('Amendment 7: the two satellite rungs say "as measured in 2023"; the other rungs do not', () => {
+  const p = parseHeightProvenance(FILE, 5);
+  const small = (i, h) => heightCardHtml(p, i, h).replace(/^.*<small>/, '');
+  assert.ok(small(2, 18.0).startsWith('Satellite estimate, as measured in 2023 · '));
+  assert.ok(small(3, 97.5).startsWith('Unverified height, as measured in 2023 · '));
+  assert.equal(MEASURED_WHEN, 'as measured in 2023');
+  for (const i of [0, 1, 4]) assert.ok(!/2023/.test(small(i, 10)), `rung ${FILE.heightTiers[i]} carries no date`);
+  assert.deepEqual(H_SOURCES.map(rungLabel), ['Published height', 'From floor count', 'Satellite estimate, as measured in 2023',
+    'Unverified height, as measured in 2023', 'No height data']);
+  assert.equal(parseHeightProvenance({ b: [] }, 0), null, 'a file with no hs (Kolkata, Bengaluru, Amsterdam) has no provenance, so no card line changes');
 });
 
 test('hRefs: a published / floors row links its source(s) in a new tab; absent means no link; a malformed block THROWS', () => {
@@ -442,7 +454,7 @@ test('rule L2 (heights-PREREG Amendment A): "up to Y m" when the band\'s lower e
   assert.equal(bandWords([2.6, 12.2]), `likely 3–12${NBSP}m`, 'just above it');
   assert.equal(bandWords([16.8, 30.1]), `likely 17–30${NBSP}m`);
   const p = parseHeightProvenance({ ...FILE, hb: [null, null, [0, 8.6], null, null] }, 5);
-  assert.equal(heightCardHtml(p, 2, 1.5), `<span class="bc-hv">1.5${NBSP}m</span><small>Satellite estimate · Open Buildings 2.5D, median over the footprint · up to 9${NBSP}m</small>`);
+  assert.equal(heightCardHtml(p, 2, 1.5), `<span class="bc-hv">1.5${NBSP}m</span><small>Satellite estimate, as measured in 2023 · Open Buildings 2.5D, median over the footprint · up to 9${NBSP}m</small>`);
   assert.deepEqual(shownBand(p, 2), [0, 8.6], 'display only: the numbers are unchanged');
   assert.ok(!/likely 0–/.test(heightCardHtml(p, 2, 1.5)));
 });

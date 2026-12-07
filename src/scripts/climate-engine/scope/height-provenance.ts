@@ -47,6 +47,20 @@ export const SOURCE_WORDING: Readonly<Record<HSource, SourceWording>> = Object.f
   fill: { label: 'No height data', detail: '2.5 m fill value, not a measurement' },
 });
 
+/**
+ * HEIGHTS-STATEMENT Amendment 7 (applies founder Amendment 5 per building): on the two satellite rungs the line's label adds
+ * when the measurement was made ("Satellite estimate, as measured in 2023"), so a tower part-built in 2023 reads as a 2023
+ * reading, not as a wrong height. Only a file with provenance (`hs`, Hyderabad today) reaches the card line at all.
+ */
+export const MEASURED_WHEN = 'as measured in 2023';
+const SATELLITE: ReadonlySet<HSource> = new Set<HSource>(['ob25d', 'ob25d-unverified']);
+
+/** The card line's label for a rung: SOURCE_WORDING's, with `MEASURED_WHEN` on the satellite rungs. */
+export function rungLabel(src: HSource): string {
+  const { label } = SOURCE_WORDING[src];
+  return SATELLITE.has(src) ? `${label}, ${MEASURED_WHEN}` : label;
+}
+
 export type HeightBand = readonly [number, number];
 
 export interface HeightProvenance {
@@ -193,7 +207,7 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
   const band = b !== null ? ` · ${bandWords(b)}` : '';
   const refs = p.refs.get(idx);
   const links = refs !== undefined && CITED.has(src) ? sourceLinks(refs) : '';
-  return `<span class="bc-hv">${metres(h)}${NBSP}m</span><small>${w.label} · ${w.detail}${band}${links}</small>`;
+  return `<span class="bc-hv">${metres(h)}${NBSP}m</span><small>${rungLabel(src)} · ${w.detail}${band}${links}</small>`;
 }
 
 /** The no-break space that keeps a number on the line of its unit ("13.5 m" never wraps to "13.5" / "m", QA M2). */
