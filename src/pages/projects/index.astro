@@ -6,9 +6,11 @@ import Nav from '../../components/layout/Nav.astro';
 import Footer from '../../components/layout/Footer.astro';
 import SoonDraft from '../../components/states/SoonDraft.astro';
 import { projects, projectHref } from '../../data/projects';
+import { ogProps } from '../../data/og-cards.ts';
 ---
 
 <Base
+  {...ogProps('projects.jpg')}
   title="Ongoing Projects — Delta Climate Research"
   description="Case studies in urban heat mitigation, blue-carbon MRV, and embodied-carbon trade — currently in preparation."
   noindex={!projects.some((p) => p.published)}

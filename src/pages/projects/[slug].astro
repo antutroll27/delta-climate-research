@@ -7,6 +7,7 @@ import Nav from '../../components/layout/Nav.astro';
 import Footer from '../../components/layout/Footer.astro';
 import SoonDraft from '../../components/states/SoonDraft.astro';
 import { projects } from '../../data/projects';
+import { ogProps, projectOgFile } from '../../data/og-cards.ts';
 
 export function getStaticPaths() {
   return projects.map((project) => ({ params: { slug: project.slug }, props: { project } }));
@@ -16,6 +17,7 @@ const { project } = Astro.props;
 ---
 
 <Base
+  {...ogProps(projectOgFile(project.slug))}
   title={`${project.title} — Delta Climate Research`}
   description={project.blurb}
   noindex={!project.published}

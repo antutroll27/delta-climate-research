@@ -1,10 +1,12 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PairedBenchV2 from '../../components/ClimateEngine/compare/PairedBenchV2.astro';
+import { ogProps } from '../../data/og-cards.ts';
 /* OBOS v2 is the default UI (flip plan A.2): its one stylesheet is the LAST import. */
 import '../../styles/obos-v2/index.css';
 ---
 <Base
+  {...ogProps('heat-map-compare.jpg')}
   title="Compare Urban Heat Scenarios — Delta Climate Research"
   description="Compare one modelled green-infrastructure package across two Kolkata study areas under a shared screening contract."
   noindex={true}

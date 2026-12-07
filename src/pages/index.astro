@@ -22,9 +22,10 @@ import Studies from '../components/sections/Studies.astro';
 import Faq from '../components/sections/Faq.astro';
 import CtaClose from '../components/sections/CtaClose.astro';
 import Footer from '../components/layout/Footer.astro';
+import { ogProps } from '../data/og-cards.ts';
 ---
 
-<Base>
+<Base {...ogProps('home.jpg')}>
   <Loader />
   <Nav />
   <main id="main" tabindex="-1">

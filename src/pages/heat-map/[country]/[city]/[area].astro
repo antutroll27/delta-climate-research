@@ -1,5 +1,6 @@
 ---
 import Base from '../../../../layouts/Base.astro';
+import { ogProps, areaOgFile } from '../../../../data/og-cards.ts';
 import HeatMapStageV2 from '../../../../components/ClimateEngine/v2/HeatMapStageV2.astro';
 import { PUBLIC_AREA_KEYS, splitKey, type AreaKey } from '../../../../scripts/climate-engine/scope/registry.ts';
 import { resolve } from '../../../../scripts/climate-engine/scope/resolve.ts';
@@ -67,7 +68,7 @@ const indexable = scope.area.publishes;
 const title = areaPageTitle(scope);
 const description = areaPageDescription(scope);
 ---
-<Base title={title} description={description} noindex={!indexable} nativeScroll ui="v2">
+<Base title={title} description={description} noindex={!indexable} nativeScroll ui="v2" {...ogProps(areaOgFile(key))}>
   <HeatMapStageV2 scope={scope} />
 </Base>
 
