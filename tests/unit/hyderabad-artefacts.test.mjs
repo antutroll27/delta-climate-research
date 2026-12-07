@@ -135,9 +135,11 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
      median. The Fable final audit then took (M1) Q-City (an OpenStreetMap floor count) and T-Hub 2.0 (an EC Form-1 count: a permit, never
      as-built); (S1) Sohini Tech Park and Rainbow Vistas Phase 2's nine blocks (a built status recorded before the completion the row
      itself calls proposed / expected); (S2) Sattva Knowledge Park Tower 1 ("completed in 2023", no month by June); and moved Amazon from
-     an unopened 86 m to the owner page's 3 + 12 floors (60 m). HITEC 3 -> 1, Moosapet 13 -> 4, Financial District 5 -> 3. A change here
-     is a data change to look at. */
-  assert.equal(cited, 1 + 8, 'cited rows: 1 in wave 1, 8 in wave 2');
+     an unopened 86 m to the owner page's 3 + 12 floors (60 m). HITEC 3 -> 1, Moosapet 13 -> 4, Financial District 5 -> 3. The Fable
+     re-check (S-1) then left every floors height below its own satellite median on that median: Amazon 60 -> 71.5 m, BSR Tech Park
+     Block 1 80 -> 85.5 m, Continental Hospitals 81 -> 84.0 m, Rainbow Vistas Phase 1 A Block 49.5 -> 50.5 m. Financial District 3 -> 0,
+     Moosapet 4 -> 3. A change here is a data change to look at. */
+  assert.equal(cited, 1 + 4, 'cited rows: 1 in wave 1, 4 in wave 2');
 });
 
 /* QA M3: the card's Landmark and Floors rows. SPARSE, keyed by exported row index, written only when non-empty. bNames: normalised text
@@ -366,9 +368,30 @@ test('buildings: no card name is only a generic part of a building', () => {
    twenty, or as stated parts that sum to it: Amazon's 3 amenity + 12 office floors), or the published height in metres or in feet. */
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen',
   'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
-const states = (text, n) => new RegExp(`(?<![\\d.])${n}(?![\\d]|\\.\\d)`).test(text) || (n < WORDS.length && new RegExp(`\\b${WORDS[n]}\\b`, 'i').test(text));
+/* Fable re-check S-2: a number counts only beside its floor or height word ("18 floors", "20-floor", "15-storeyed", "three floors", "G+9" = 10),
+   and a published height only with roof / height / tall / high in the three words before it or tall / high right after. Mirrors states /
+   states_height in scripts/_src_obheights.py. */
+const FLOOR = String.raw`(?:floors?|stor(?:e)?y(?:s|ed)?|stories|storied)\b`;
+const states = (text, n) => {
+  const num = String.raw`(?<![\d.])${n}(?![\d]|\.\d)` + (n < WORDS.length ? String.raw`|\b${WORDS[n]}` : '');
+  return new RegExp(String.raw`(?:${num})[\s\-]*${FLOOR}`, 'i').test(text) || (n > 1 && new RegExp(String.raw`\bG\s*\+\s*${n - 1}(?![\d])`).test(text));
+};
+const statesHeight = (text, h) => [...text.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)\s*(m\b|metres?|meters?|ft\b|feet|foot)/g)].some((m) => {
+  const v = m[2].startsWith('m') ? Number(m[1]) : Math.round(Number(m[1]) * 0.3048 * 10) / 10;
+  return Math.abs(v - h) < 0.05 && (/\b(?:roof|height|tall|high)\w*\W+(?:\w+\W+){0,3}$/i.test(text.slice(0, m.index))
+    || /^\s*(?:tall|high)\b/i.test(text.slice(m.index + m[0].length)));
+});
+test('buildings: the quote check refuses a number the quote does not say of the building (Fable re-check S-2)', () => {
+  const tcs = 'The centre has been set up in 11 acres (45,000 m2) of land, with a built-up area around 320,000 sq ft (9 floors).';
+  const cont = 'With 585 beds and more than 50 specialties, the healthcare institution is spread across 18 floors (1.4 million sq. ft)';
+  const hmrl = 'station has massive heights with the platform level of corridor I being at 92 ft height and the roof level at 112 ft';
+  const rv = 'Phase I - Rainbow Vistas, a 15-storeyed township, is already constructed and is just 4 kms away from Hi-Tec City';
+  assert.ok(!states(tcs, 11) && !states(cont, 50) && !statesHeight(hmrl, 28.0) && !states(rv, 4), "Fable's four wrong numbers");
+  assert.ok(states(tcs, 9) && states(cont, 18) && statesHeight(hmrl, 34.1) && states(rv, 15) && states('The 20-floor building', 20) && states('G+9', 10));
+});
 test('buildings: every cited height has a recorded quote that states the number it ships', () => {
   let quoted = 0;
+  const completion = json('data/cities/hyderabad/anchor-overrides.json').completionQuotes;
   for (const id of AREAS) {
     const d = pub(id), src = data(id, 'buildings'), cards = data(id, 'cards');
     for (const k of Object.keys(d.hRefs ?? {})) {
@@ -381,19 +404,23 @@ test('buildings: every cited height has a recorded quote that states the number 
         assert.ok(ok, `${id} row ${k}: the quote does not state ${fl} floors: ${q.text}`);
       } else {
         const h = d.b[Number(k)][0];
-        const metres = new RegExp(`(?<![\\d.])${h}(?![\\d]|\\.\\d)\\s*(?:m\\b|metre|meter)`).test(q.text);
-        const feet = [...q.text.matchAll(/(\d+(?:\.\d+)?)\s*(?:ft\b|feet|foot)/g)].some((m) => Math.abs(Math.round(Number(m[1]) * 0.3048 * 10) / 10 - h) < 0.05);
-        assert.ok(metres || feet, `${id} row ${k}: the quote does not state ${h} m: ${q.text}`);
+        assert.ok(statesHeight(q.text, h), `${id} row ${k}: the quote does not state ${h} m: ${q.text}`);
       }
+      /* Fable re-check S-4: and a dated completion quote, by June 2023, in anchor-overrides.json */
+      const c = completion.find((e) => e.overtureIds.some((o) => s.src_id.startsWith(o)));
+      assert.ok(c && c.url.startsWith('https://') && c.quote.trim() && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(c.date), `${id} row ${k}: no completion quote`);
+      assert.ok(c.date < '2023-07' && c.date !== '2023', `${id} row ${k}: completion dated ${c.date}, after June 2023`);
       quoted += 1;
     }
     for (const sid of Object.keys(cards.quotes)) assert.ok(src.b.some((s) => s.src_id === sid && ['published', 'floors'].includes(s.hSource)), `${id}: a quote on ${sid}, not a cited row`);
   }
-  assert.equal(quoted, 9);
-  /* Amazon's unopened 86 m is gone: the owner page's 15 floors x 4.0 m ship instead */
-  const fd = data('financial-district', 'buildings').b;
-  const amazon = fd.filter((r) => r.src_id.startsWith('8ff53e1e-674b-4e7b-a7a7-2cf27132a41e'));
-  assert.ok(amazon.length > 0 && amazon.every((r) => r.hSource === 'floors' && r.h === 60), `Amazon ships ${amazon.map((r) => `${r.hSource} ${r.h}`)}`);
+  assert.equal(quoted, 5);
+  /* Fable re-check S-1: a floors height below the footprint's own satellite median yields to it (all four ship the satellite reading) */
+  for (const [area, oid, h] of [['financial-district', '8ff53e1e-674b-4e7b-a7a7-2cf27132a41e', 71.5], ['financial-district', 'd70abb9f-e589-442a-9d78-7d76da1d563a', 85.5],
+    ['financial-district', '5db6133a-1c33-48f4-bda9-4a93d59fe66e', 84.0], ['moosapet-erragadda', '7c0e327e-57d3-4957-926f-9cb90e7909d6', 50.5]]) {
+    const rows = data(area, 'buildings').b.filter((r) => r.src_id.startsWith(oid));
+    assert.ok(rows.length > 0 && rows.every((r) => r.hSource === 'ob25d-unverified' && r.h === h), `${oid} ships ${rows.map((r) => `${r.hSource} ${r.h}`)}`);
+  }
 });
 
 /* Fable final audit NIT 8: a floor count that is project-wide (one figure for several blocks) or a range midpoint is marked, so the card
@@ -415,8 +442,8 @@ test('buildings: hFloorsApprox marks approximate floor counts, on floors rows on
     }
     approx[id] = d.hFloorsApprox.length;
   }
-  /* Rainbow Vistas Phase 1: "a 15-storeyed township", one count for blocks A-D */
-  assert.deepEqual(approx, { 'moosapet-erragadda': 4 });
+  /* Rainbow Vistas Phase 1: "a 15-storeyed township", one count for blocks B-D (A takes its satellite median since the Fable re-check S-1) */
+  assert.deepEqual(approx, { 'moosapet-erragadda': 3 });
 });
 
 /* Fable final audit NIT 2: the served trees file carries CHMv2's modification statement and its imagery notice, as the credits panel does. */
