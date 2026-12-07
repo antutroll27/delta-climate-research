@@ -228,8 +228,8 @@ export const REGISTRY = {
          a future area further south or east must measure its own class, never inherit this one. Aw gives the tropical
          species draw, same as Kolkata and Bengaluru; no `tree_species` is needed.
 
-         `tier: 'geometry'` is the honest launch tier (plan section 4): the heat model has not been scored here, so the
-         city prints "Heat accuracy not yet validated for this city" until a pre-registered check passes and the founder
+         `tier: 'geometry'` is the honest launch tier (plan section 4): the heat model has passed no check here, so the
+         city prints "Heat accuracy not yet checked for this city" (accuracy-claim.ts) until a pre-registered check passes and the founder
          flips it. `airNormals` is IMD Begumpet (Hyderabad) 43128, 1991-2020. `data` is null for both: DC-URS is withdrawn
          and no heatwave percentiles are measured for this city. It inherits India's pathway and INR costs. */
       hyderabad: {

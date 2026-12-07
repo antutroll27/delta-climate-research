@@ -184,8 +184,8 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
  * Jubilee Hills; HITEC-Madhapur is 79.8 % ward 104 Kondapur; Gachibowli-IIIT is 73.3 % ward 105 Gachibowli plus 26.6 %
  * ward 106 Serilingampally. The 2026 reorganisation into three corporations and 300 wards has no published boundary
  * file, so no body line names a 2026 corporation or a 2026 ward; the methods card says so in one sentence
- * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east), so the square,
- * id `banjara-jubilee` until founder decision D5, is named Jubilee Hills.
+ * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east), so the square is
+ * named and keyed Jubilee Hills (founder decision D5).
  *
  * `swatch` is a neutral stand-in for the founder's visual review. There is no `since` and no `showcase`: those are set
  * only in the release commit, which is also where `drawable` flips (scope/registry.ts).
