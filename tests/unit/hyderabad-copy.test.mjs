@@ -12,7 +12,7 @@ import {
   heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
-  FILL_HEIGHT_M, H_SOURCES, MEASURED_WHEN, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, rungLabel, bandWords, heightCardHtml, parseBuildingNames,
+  FILL_HEIGHT_M, H_SOURCES, MEASURED_WHEN, floorsApproximate, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, rungLabel, bandWords, heightCardHtml, parseBuildingNames,
   parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
@@ -405,7 +405,7 @@ test('the Floors header: "Floors" for a sourced count, "Floors ≈" for the esti
   assert.equal(floorsHeader(sourcedFloors(counted, 1) !== null), 'Floors');
   assert.equal(floorsHeader(sourcedFloors(counted, 0) !== null), 'Floors ≈');
   const app = readFileSync('src/scripts/climate-engine/heat-map-app.ts', 'utf8');
-  assert.match(app, /floorsLabel\.textContent = floorsHeader\(counted !== null\);/);
+  assert.match(app, /floorsLabel\.textContent = floorsHeader\(counted !== null && !\(heightProv !== null && floorsApproximate\(heightProv, b\.idx\)\)\);/);
   assert.match(readFileSync('src/components/ClimateEngine/v2/BuildingCardV2.astro', 'utf8'), /<dt>Floors ≈<\/dt>/, 'static default unchanged');
 });
 
@@ -425,6 +425,35 @@ test('hFloors: absent means an empty map; present-but-malformed THROWS, in hRefs
   bad({ 1: '22' }, /integer from 1 to 200/);
   bad({ 1: MAX_FLOORS + 1 }, /integer from 1 to 200/);
   bad({ 1: null }, /integer from 1 to 200/);
+});
+
+test('hFloorsApprox (audit NIT 8): a project-wide count keeps its number under "Floors ≈"; absent is today; malformed THROWS', () => {
+  const two = { ...FILE, heightTiers: ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'], hs: [1, 1, 2, 3, 4] };
+  const base = { ...two, hFloors: { 0: 15, 1: 20 } };
+  const today = parseHeightProvenance(base, 5);
+  assert.equal(today.floorsApprox.size, 0, 'absent: no row is approximate');
+  assert.deepEqual([0, 1].map((i) => floorsHeader(sourcedFloors(today, i) !== null && !floorsApproximate(today, i))), ['Floors', 'Floors']);
+  const p = parseHeightProvenance({ ...base, hFloorsApprox: ['1'] }, 5);
+  assert.deepEqual([...p.floorsApprox], [1]);
+  assert.equal(sourcedFloors(p, 1), 20, 'the count itself is unchanged');
+  assert.equal(floorsApproximate(p, 0), false);
+  assert.equal(floorsApproximate(p, 1), true);
+  assert.equal(floorsHeader(sourcedFloors(p, 1) !== null && !floorsApproximate(p, 1)), 'Floors ≈');
+  assert.equal(floorsHeader(sourcedFloors(p, 0) !== null && !floorsApproximate(p, 0)), 'Floors');
+  assert.equal(showFloorsRow(p, 1), true, 'the row still shows, with its count');
+  assert.equal(parseHeightProvenance({ ...base, hFloorsApprox: [] }, 5).floorsApprox.size, 0);
+  const bad = (hFloorsApprox, re, file = base) => assert.throws(() => parseHeightProvenance({ ...file, hFloorsApprox }, 5), re, JSON.stringify(hFloorsApprox));
+  bad({ 1: true }, /must be a list/);
+  bad('1', /must be a list/);
+  bad(null, /must be a list/);
+  bad([1], /not a row index/, base);
+  bad(['01'], /not a row index/);
+  bad(['1.0'], /not a row index/);
+  bad(['-1'], /not a row index/);
+  bad(['5'], /not a row index/);
+  bad(['2'], /has no hFloors count/); // an ob25d row
+  bad(['1'], /has no hFloors count/, two);
+  bad(['1', '1'], /repeats row 1/);
 });
 
 test('bNames: a sparse name per row, independent of the ladder; absent means an empty map; malformed THROWS', () => {
