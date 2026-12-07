@@ -12,7 +12,7 @@ import {
   heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
-  FILL_HEIGHT_M, H_SOURCES, MEASURED_WHEN, floorsApproximate, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, rungLabel, bandWords, heightCardHtml, parseBuildingNames,
+  FILL_HEIGHT_M, H_SOURCES, measuredWhen, satelliteYear, floorsApproximate, floorsHeader, MAX_FLOORS, MAX_NAME_CHARS, NBSP, SOURCE_WORDING, rungLabel, bandWords, heightCardHtml, parseBuildingNames,
   parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors,
 } from '../../src/scripts/climate-engine/scope/height-provenance.ts';
 import { caveatRows } from '../../src/scripts/climate-engine/v2/method-copy.ts';
@@ -208,7 +208,11 @@ test('wave 2: Not yet checked badges, the wave-2 scope sentences verbatim, own g
 });
 
 /* ── provenance arrays and the card ───────────────────────────────────────────────────────────────────────────────────── */
+/* `source` as the Hyderabad area files write it: the satellite rungs' "as measured in" year is read from here (N3) */
+const HYD_SOURCE = 'Footprints: Overture Maps buildings 2026-11-18.0 (OpenStreetMap contributors, ODbL 1.0). Heights: published values and '
+  + 'floor counts from the landmark tables, otherwise the Google Open Buildings 2.5D Temporal (2023) median over each footprint';
 const FILE = {
+  source: HYD_SOURCE,
   heightTiers: ['published', 'floors', 'ob25d', 'ob25d-unverified', 'fill'],
   hs: [0, 1, 2, 3, 4],
   hb: [null, null, [9.2, 26.8], null, null],
@@ -268,14 +272,35 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.equal(heightCardHtml(p, 9, 5), null, 'an index the arrays do not cover prints nothing of its own');
 });
 
+/* Fable FE re-check N3: the phrase is tied to the file's own height source, not to the file's shape. */
+test('N3: "as measured in" takes its year from the file\'s source; no year, or another city\'s height source, prints no phrase', () => {
+  const card = (file) => heightCardHtml(parseHeightProvenance(file, 5), 2, 18.0).replace(/^.*<small>/, '');
+  assert.ok(card(FILE).startsWith('Satellite estimate, as measured in 2023 · '), 'Hyderabad unchanged');
+  const { source: _drop, ...noSource } = FILE;
+  const AMSTERDAM = '3D BAG (tudelft3d + 3DGI), v20250903, BAG footprints; heights from the AHN point clouds (AHN5 © Het Waterschapshuis, '
+    + 'CC BY 4.0; AHN4 and AHN3, CC0), CC BY 4.0';
+  for (const f of [noSource, { ...FILE, source: AMSTERDAM }, { ...FILE, source: 'Google Open Buildings 2.5D Temporal median' },
+    { ...FILE, source: 'GSI DEM5A (2019) minus DEM, by footprint' }, { ...FILE, source: 42 }]) {
+    assert.equal(parseHeightProvenance(f, 5).measuredYear, null, String(f.source));
+    assert.ok(card(f).startsWith('Satellite estimate · '), String(f.source));
+    assert.ok(heightCardHtml(parseHeightProvenance(f, 5), 3, 97.5).includes('<small>Unverified height · '), String(f.source));
+  }
+  assert.equal(satelliteYear('Google Open Buildings 2.5D Temporal (2024) median'), 2024, 'a later release prints its own year');
+  /* the shipped files: every Hyderabad area file names 2023; Amsterdam's area file names no Open Buildings year */
+  const pub = (id) => JSON.parse(readFileSync(new URL(`../../public/heat-map/data/${id}.json`, import.meta.url), 'utf8'));
+  for (const k of ALL_KEYS) assert.equal(satelliteYear(pub(k.split('/')[2]).source), 2023, k);
+  assert.equal(satelliteYear(pub('canal-ring').source), null);
+});
+
 test('Amendment 7: the two satellite rungs say "as measured in 2023"; the other rungs do not', () => {
   const p = parseHeightProvenance(FILE, 5);
   const small = (i, h) => heightCardHtml(p, i, h).replace(/^.*<small>/, '');
   assert.ok(small(2, 18.0).startsWith('Satellite estimate, as measured in 2023 · '));
   assert.ok(small(3, 97.5).startsWith('Unverified height, as measured in 2023 · '));
-  assert.equal(MEASURED_WHEN, 'as measured in 2023');
+  assert.equal(measuredWhen(2023), 'as measured in 2023');
+  assert.equal(p.measuredYear, 2023);
   for (const i of [0, 1, 4]) assert.ok(!/2023/.test(small(i, 10)), `rung ${FILE.heightTiers[i]} carries no date`);
-  assert.deepEqual(H_SOURCES.map(rungLabel), ['Published height', 'From floor count', 'Satellite estimate, as measured in 2023',
+  assert.deepEqual(H_SOURCES.map((s) => rungLabel(s, 2023)), ['Published height', 'From floor count', 'Satellite estimate, as measured in 2023',
     'Unverified height, as measured in 2023', 'No height data']);
   assert.equal(parseHeightProvenance({ b: [] }, 0), null, 'a file with no hs (Kolkata, Bengaluru, Amsterdam) has no provenance, so no card line changes');
 });

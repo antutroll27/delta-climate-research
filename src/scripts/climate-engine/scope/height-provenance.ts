@@ -53,15 +53,27 @@ export const SOURCE_WORDING: Readonly<Record<HSource, SourceWording>> = Object.f
 /**
  * HEIGHTS-STATEMENT Amendment 7 (applies founder Amendment 5 per building): on the two satellite rungs the line's label adds
  * when the measurement was made ("Satellite estimate, as measured in 2023"), so a tower part-built in 2023 reads as a 2023
- * reading, not as a wrong height. Only a file with provenance (`hs`, Hyderabad today) reaches the card line at all.
+ * reading, not as a wrong height. THE YEAR IS THE FILE'S, not a constant (Fable FE re-check N3): it is read from the area file's
+ * own `source`, the year in brackets after "Open Buildings 2.5D" ("Google Open Buildings 2.5D Temporal (2023) median ..."). A file
+ * whose source names no such year (another city's height source, a later release written differently) prints no phrase at all.
  */
-export const MEASURED_WHEN = 'as measured in 2023';
 const SATELLITE: ReadonlySet<HSource> = new Set<HSource>(['ob25d', 'ob25d-unverified']);
+const SATELLITE_YEAR = /Open Buildings 2\.5D[^()]*\((\d{4})\)/;
 
-/** The card line's label for a rung: SOURCE_WORDING's, with `MEASURED_WHEN` on the satellite rungs. */
-export function rungLabel(src: HSource): string {
+/** The Open Buildings 2.5D year an area file's `source` names, or null when it names none. */
+export function satelliteYear(source: unknown): number | null {
+  if (typeof source !== 'string') return null;
+  const m = SATELLITE_YEAR.exec(source);
+  return m === null ? null : Number(m[1]);
+}
+
+/** The phrase the satellite rungs add for a measurement year. */
+export const measuredWhen = (year: number): string => `as measured in ${year}`;
+
+/** The card line's label for a rung: SOURCE_WORDING's, with `measuredWhen(year)` on the satellite rungs when the file names a year. */
+export function rungLabel(src: HSource, year: number | null): string {
   const { label } = SOURCE_WORDING[src];
-  return SATELLITE.has(src) ? `${label}, ${MEASURED_WHEN}` : label;
+  return SATELLITE.has(src) && year !== null ? `${label}, ${measuredWhen(year)}` : label;
 }
 
 export type HeightBand = readonly [number, number];
@@ -76,6 +88,8 @@ export interface HeightProvenance {
   readonly floors: ReadonlyMap<number, number>;
   /** rows whose `hFloors` count is project-wide or approximate (`hFloorsApprox`); empty when the file carries none */
   readonly floorsApprox: ReadonlySet<number>;
+  /** the Open Buildings 2.5D year the file's `source` names (`satelliteYear`), or null: the satellite rungs' "as measured in" */
+  readonly measuredYear: number | null;
 }
 
 /** The most floors a count may claim: above any building on Earth (163), so a unit slip (a height in metres) is refused. */
@@ -162,7 +176,7 @@ export function parseHeightProvenance(d: Readonly<Record<string, unknown>>, coun
       floorsApprox.add(idx);
     }
   }
-  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[], refs, floors, floorsApprox };
+  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[], refs, floors, floorsApprox, measuredYear: satelliteYear(d['source']) };
 }
 
 /**
@@ -224,7 +238,7 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
   const band = b !== null ? ` · ${bandWords(b)}` : '';
   const refs = p.refs.get(idx);
   const links = refs !== undefined && CITED.has(src) ? sourceLinks(refs) : '';
-  return `<span class="bc-hv">${metres(h)}${NBSP}m</span><small>${rungLabel(src)} · ${w.detail}${band}${links}</small>`;
+  return `<span class="bc-hv">${metres(h)}${NBSP}m</span><small>${rungLabel(src, p.measuredYear)} · ${w.detail}${band}${links}</small>`;
 }
 
 /** The no-break space that keeps a number on the line of its unit ("13.5 m" never wraps to "13.5" / "m", QA M2). */
