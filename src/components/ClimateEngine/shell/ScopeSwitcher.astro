@@ -40,11 +40,10 @@
  * so the tier stays a fact this file states about a city.
  */
 import {
-  PUBLIC_AREA_KEYS, areaKeysInCity, splitKey, type AreaKey,
+  PUBLIC_AREA_KEYS, areaKeysInCity, cityPickerKey, splitKey, type AreaKey,
 } from '../../../scripts/climate-engine/scope/registry.ts';
 import { resolve, type CityTier } from '../../../scripts/climate-engine/scope/resolve.ts';
 import type { SelectFieldOption } from '../../../scripts/climate-engine/shell/select-field.ts';
-import { cityPickerKey } from '../../../scripts/climate-engine/shell/new-city.ts';
 import SelectField from './SelectField.astro';
 
 interface Props {

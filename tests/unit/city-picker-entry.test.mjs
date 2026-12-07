@@ -1,8 +1,7 @@
 /* Hyderabad final audit NIT 1: the city picker opens a large city on its showcase; small cities are unchanged. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityPickerKey, pickerEntryKey } from '../../src/scripts/climate-engine/shell/new-city.ts';
-import { AREA_KEYS, PUBLIC_AREA_KEYS, areaKeysInCity } from '../../src/scripts/climate-engine/scope/registry.ts';
+import { AREA_KEYS, PUBLIC_AREA_KEYS, areaKeysInCity, cityPickerKey, pickerEntryKey } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { SMALL_CITY_MAX_AREAS } from '../../src/data/cities.ts';
 
 const HYD = areaKeysInCity('in/hyderabad/jubilee-hills');

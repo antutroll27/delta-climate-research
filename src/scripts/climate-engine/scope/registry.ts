@@ -46,6 +46,7 @@
    invariant is right: an area that SHIPS DATA must be in the published ward
    table, because shipsData is what puts it in the sitemap and the catalogue. */
 import { WARDS as WARD_TABLE } from '../../../data/wards.ts';
+import { CITIES, SMALL_CITY_MAX_AREAS } from '../../../data/cities.ts';
 import { AMSTERDAM_SHEET_AREAS, AMSTERDAM_SHEET_IDS } from '../../../data/sheets/amsterdam.ts';
 import type { AirNormals } from '../types.ts';
 
@@ -585,6 +586,25 @@ export function areaKeysInCity(key: AreaKey): readonly AreaKey[] {
        list. The key itself stays in, so "including the key itself" holds even for a sheet key. */
     return candidate === key || COUNTRIES[country]!.cities[city]!.areas[parts.area]!.sheet !== true;
   });
+}
+
+/**
+ * The area the city picker's option opens, given the city's PUBLIC keys in declaration order (Hyderabad final audit NIT 1).
+ * A city of SMALL_CITY_MAX_AREAS or fewer opens on its first area, as the picker always has (Bengaluru keeps Indiranagar,
+ * so Kolkata pages do not change); a larger one opens on its declared showcase when that is public, else its first. Pure.
+ */
+export function pickerEntryKey(cityKeys: readonly AreaKey[], showcase: AreaKey | null): AreaKey | null {
+  const first = cityKeys[0] ?? null;
+  if (cityKeys.length <= SMALL_CITY_MAX_AREAS) return first;
+  return showcase !== null && cityKeys.includes(showcase) ? showcase : first;
+}
+
+/** `pickerEntryKey` for `key`'s city, from the registry's public keys and cities.ts's `showcase`. */
+export function cityPickerKey(key: AreaKey, publicKeys: readonly AreaKey[]): AreaKey {
+  const { country, city } = splitKey(key);
+  const inCity = publicKeys.filter((k) => { const p = splitKey(k); return p.country === country && p.city === city; });
+  const showcase = CITIES[city]?.showcase;
+  return pickerEntryKey(inCity, showcase === undefined ? null : `${country}/${city}/${showcase}` as AreaKey) ?? key;
 }
 
 /**

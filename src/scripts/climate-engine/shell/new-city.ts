@@ -25,7 +25,7 @@
  * before unhiding it. That is what makes the announcement expire on its own rather
  * than as a line of copy somebody has to remember to delete.
  */
-import { CITIES, SMALL_CITY_MAX_AREAS } from '../../../data/cities.ts';
+import { CITIES } from '../../../data/cities.ts';
 import { areaPath } from '../scope/paths.ts';
 import { AREA_KEYS, isDrawable, splitKey, type AreaKey } from '../scope/registry.ts';
 import { defaultStore, type LayoutStore } from './layout-state.ts';
@@ -98,25 +98,6 @@ function openableAreaKey(cityId: string): AreaKey | null {
   const showcase = CITIES[cityId]?.showcase;
   const preferred = drawable.find((key) => splitKey(key).area === showcase);
   return preferred ?? drawable[0] ?? null;
-}
-
-/**
- * The area the city picker's option opens, given the city's PUBLIC keys in declaration order (Hyderabad final audit NIT 1).
- * A city of SMALL_CITY_MAX_AREAS or fewer opens on its first area, as the picker always has (Bengaluru keeps Indiranagar,
- * so Kolkata pages do not change); a larger one opens on its declared showcase when that is public, else its first. Pure.
- */
-export function pickerEntryKey(cityKeys: readonly AreaKey[], showcase: AreaKey | null): AreaKey | null {
-  const first = cityKeys[0] ?? null;
-  if (cityKeys.length <= SMALL_CITY_MAX_AREAS) return first;
-  return showcase !== null && cityKeys.includes(showcase) ? showcase : first;
-}
-
-/** `pickerEntryKey` for `key`'s city, from the registry's public keys and cities.ts's `showcase`. */
-export function cityPickerKey(key: AreaKey, publicKeys: readonly AreaKey[]): AreaKey {
-  const { country, city } = splitKey(key);
-  const inCity = publicKeys.filter((k) => { const p = splitKey(k); return p.country === country && p.city === city; });
-  const showcase = CITIES[city]?.showcase;
-  return pickerEntryKey(inCity, showcase === undefined ? null : `${country}/${city}/${showcase}` as AreaKey) ?? key;
 }
 
 /** TRUE only when this store says this city was dismissed. Anything else is false. */

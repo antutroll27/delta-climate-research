@@ -109,7 +109,7 @@ export interface CityRecord {
 /**
  * The largest city that still behaves as the first three did (Hyderabad final audit S4 and NIT 1). A city with MORE areas
  * prefetches only its showcase and the two areas nearest the open one (climate-engine/ward-prefetch.ts), and the city picker
- * opens it on its showcase (climate-engine/shell/new-city.ts `pickerEntryKey`). Kolkata and Bengaluru have three, so their
+ * opens it on its showcase (climate-engine/scope/registry.ts `pickerEntryKey`). Kolkata and Bengaluru have three, so their
  * prefetch and their picker option are exactly what they were.
  */
 export const SMALL_CITY_MAX_AREAS = 3;
