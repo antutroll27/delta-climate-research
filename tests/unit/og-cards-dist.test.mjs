@@ -5,7 +5,9 @@ import test from 'node:test';
 
 import { PUBLIC_AREA_KEYS } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { areaPath } from '../../src/scripts/climate-engine/scope/paths.ts';
-import { areaOgFile } from '../../src/data/og-cards.ts';
+import { areaOgFile, paperOgFile, projectOgFile } from '../../src/data/og-cards.ts';
+import { papers } from '../../src/data/papers.ts';
+import { projects } from '../../src/data/projects.ts';
 
 /* What the BUILD emits, so it needs dist/ (npm run verify builds first). */
 const MAX_BYTES = 300 * 1024;
@@ -59,5 +61,22 @@ test('every public area page shows its own card, not the default', () => {
   for (const [page, file] of [['heat-map', 'heat-map.jpg'], ['heat-map/compare', 'heat-map-compare.jpg'], ['heat-map/brief', 'heat-map-compare.jpg']]) {
     const html = readFileSync(join('dist', page, 'index.html'), 'utf8');
     assert.ok(meta(html, 'property', 'og:image')?.endsWith(`/og/${file}`), `/${page} shows the wrong card`);
+  }
+});
+
+test('every page with its own card, and /team on the default, shows the card pinned here', () => {
+  const pinned = [
+    ['', 'home.jpg'],
+    ['cbam', 'cbam.jpg'],
+    ['cbam/cbam-calculator', 'cbam-calculator.jpg'],
+    ['white-papers', 'white-papers.jpg'],
+    ...papers.map((p) => [`white-papers/${p.slug}`, paperOgFile(p.slug)]),
+    ['projects', 'projects.jpg'],
+    ...projects.map((p) => [`projects/${p.slug}`, projectOgFile(p.slug)]),
+    ['team', 'default.jpg'],
+  ];
+  for (const [page, file] of pinned) {
+    const html = readFileSync(join('dist', page, 'index.html'), 'utf8');
+    assert.equal(meta(html, 'property', 'og:image'), `https://deltaclimate.earth/og/${file}`, `/${page} shows the wrong card`);
   }
 });
