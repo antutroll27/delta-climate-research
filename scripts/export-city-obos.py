@@ -23,7 +23,9 @@ HYDERABAD adds, and only Hyderabad (Amsterdam's bytes do not move):
     Overture-derived file: buildings, roads, water;
   - the card fields (QA M3), SPARSE and only when non-empty, from the committed `<area>-cards.json` (written by fetch-city.py beside the
     buildings file, so this export reads no raw data): `bNames` `{"<row index>": "<name>"}` and `hFloors` `{"<row index>": <floors>}`, the
-    floor count behind a `floors`-rung height (refused unless floors x a use-based storey height gives the row's h);
+    floor count behind a `floors`-rung height (refused unless floors x a use-based storey height gives the row's h), and `hFloorsApprox`
+    `["<row index>", ...]`, the floors rows whose count is project-wide or a range midpoint (the card says "Floors ≈");
+  - on the trees file, CHMv2's modification statement and "source imagery © 2016 Vantor" after the canopy source;
   - `<area>-provenance.json` (QA M10), Kolkata's per-building footprint provenance shape (build-footprint-provenance.py), row-indexed
     against `b`, for the /attribution per-ward footprint table;
   - on the terrain, the GLO-30 modified-data credit and the liability sentence (Copernicus WorldDEM-30 licence, Art. 6 b-e)
@@ -306,13 +308,19 @@ def water_doc(area: Area, ctx: CityContextFile) -> dict[str, Any]:
     return doc | {"polys": polys, "lines": lines, "coveredDropped": covered}
 
 
+#: Hyderabad's served trees credit (Fable final audit NIT 2): CHMv2's CC BY 4.0 modification statement and its imagery notice, as the page's
+#: credits panel words them (src/data/city-credits.ts).
+CHM_MODIFIED: Final = ("; modified: tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area; "
+                       "source imagery © 2016 Vantor")
+
+
 def trees_doc(area: Area, canopy: CityCanopyFile, retrieved: str) -> dict[str, Any]:
     trees: list[TreeInstanceJSON] = canopy["trees"]
     # THIS file's own header: the names its city draws from (Amsterdam: broadleaf only), not Kolkata's three.
     names = _trees.names_for(area.species_draw())
     return {
         "ward": area.id, "grid": canopy["grid"], "sizeM": float(area.size_m), "retrieved": retrieved,
-        "source": canopy["source"], "densityRefM": canopy["densityRefM"],
+        "source": canopy["source"] + (CHM_MODIFIED if area.city == "hyderabad" else ""), "densityRefM": canopy["densityRefM"],
         "cols": list(_trees.COLS), "speciesNames": list(names),
         "trees": _trees.encode_trees(trees, names),
     }
