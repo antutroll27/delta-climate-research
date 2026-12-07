@@ -44,7 +44,11 @@ test('the statement is HEIGHTS-STATEMENT.md\'s: the numbers the file supports, i
   assert.match(HEIGHTS_PRIMARY, /on 127 buildings \(116 in Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT\)/);
   assert.ok(!/Banjara/.test(HEIGHTS_PRIMARY + Object.values(HEIGHTS_SCOPE).join(' ')), 'the area is named Jubilee Hills in sentence text (D5)');
   assert.match(HEIGHTS_PRIMARY, /median difference is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m/);
-  assert.match(HEIGHTS_PRIMARY, /cannot show heights above about 98 m, so towers taller than that use published heights/);
+  /* HEIGHTS-STATEMENT.md Amendment 6, verbatim: the primary sentence ends at "…about 98 m."; the towers clause is dropped */
+  assert.equal(HEIGHTS_PRIMARY, 'Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 '
+    + 'buildings (116 in Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the median difference '
+    + 'is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset cannot show heights above about 98 m.');
+  assert.ok(!/published heights/.test(HEIGHTS_PRIMARY), 'Amendment 6 drops "so towers taller than that use published heights"');
   /* HEIGHTS-STATEMENT.md Amendment 1, verbatim (it supersedes the original scope sentence) */
   assert.equal(HEIGHTS_SCOPE['jubilee-hills'], 'The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging over gaps).');
   assert.equal(HEIGHTS_SCOPE['hitec-madhapur'], 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).');
