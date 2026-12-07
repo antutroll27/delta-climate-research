@@ -148,7 +148,8 @@ const AMSTERDAM_STACK: readonly CreditEntry[] = Object.freeze([
  * HEIGHTS: Open Buildings 2.5D is read as the MEDIAN over each footprint, the statistic ICESat-2 checked, never the maximum. The
  * "scaled by one bias factor" clause the plan carried is NOT here: that factor is fitted in P2b and ships as 1.0 unless it beats the
  * raw median. If it ships as anything else, the clause is added to this line's `modified` in the same commit (open item, P3a report).
- * UT-GLOBUS is a cross-check only: it flags disagreement and is never blended into a height.
+ * UT-GLOBUS was compared during research and is never blended into a height; no UT-GLOBUS value or flag reaches the browser
+ * (Hyderabad final audit NIT 3), so its line says only that, and carries no "Modified" clause.
  *
  * GROUND: the Copernicus DEM licence's own modified-data wording, verbatim. GLO-30 is a SURFACE model (it includes roofs and
  * canopy), which the `modified` line says.
@@ -168,8 +169,8 @@ const HYDERABAD_STACK: readonly CreditEntry[] = Object.freeze([
   line(['Heights: ', link('Google Open Buildings 2.5D Temporal', 'https://sites.research.google/gr/open-buildings/temporal/'), ' (2023)'], ODBL,
     'median over each footprint'),
   line(['Published heights and sourced floor counts: developer and listing pages, news reports and reference sources (Wikipedia, OpenStreetMap), each linked as the source on its building card and listed per building in the area data file']),
-  line(['Height cross-check only: ', link('UT-GLOBUS', 'https://zenodo.org/records/11156602'), ' (Zenodo 11156602)'], CC_BY_4,
-    'values clipped to 0–150 m and used to flag disagreement, never blended into a height'),
+  line(['Height cross-check: ', link('UT-GLOBUS', 'https://zenodo.org/records/11156602'),
+    ' (Zenodo 11156602), compared during research; never blended into a height'], CC_BY_4),
   line(['Water, green and roads © OpenStreetMap contributors via ', link('Overture Maps', 'https://overturemaps.org')], ODBL),
   line(['Canopy height: Meta and World Resources Institute, CHMv2 (2026); source imagery © 2016 Vantor'], CC_BY_4,
     'tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area'),

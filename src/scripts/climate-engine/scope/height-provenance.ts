@@ -9,6 +9,9 @@
  *                so the card links the source its line names (AUDIT-final M5); absent means no row has one
  *   hFloors      OPTIONAL and SPARSE: `{"<row index>": <integer floors>}`, the sourced floor count of a `floors` row (QA M3), so
  *                the card's Floors row prints the count that was counted, never round(h / 3.2); absent means no row has one
+ *   hFloorsApprox OPTIONAL and SPARSE: `["<row index>", ...]`, the `floors` rows (each with an `hFloors` count) whose count is
+ *                project-wide or approximate (Hyderabad final audit NIT 8: one Rainbow Vistas count on thirteen blocks), so the
+ *                card's header reads "Floors ≈" over that count; absent means every exported count is a counted one
  * and, read by `parseBuildingNames` because a name is not a height and needs no ladder:
  *   bNames       OPTIONAL and SPARSE: `{"<row index>": "<name>"}`, the building's name (Overture `names.primary`, else the
  *                landmark table's), printed in the card's title row instead of "#825" (QA M3); absent means no row has one
@@ -47,6 +50,20 @@ export const SOURCE_WORDING: Readonly<Record<HSource, SourceWording>> = Object.f
   fill: { label: 'No height data', detail: '2.5 m fill value, not a measurement' },
 });
 
+/**
+ * HEIGHTS-STATEMENT Amendment 7 (applies founder Amendment 5 per building): on the two satellite rungs the line's label adds
+ * when the measurement was made ("Satellite estimate, as measured in 2023"), so a tower part-built in 2023 reads as a 2023
+ * reading, not as a wrong height. Only a file with provenance (`hs`, Hyderabad today) reaches the card line at all.
+ */
+export const MEASURED_WHEN = 'as measured in 2023';
+const SATELLITE: ReadonlySet<HSource> = new Set<HSource>(['ob25d', 'ob25d-unverified']);
+
+/** The card line's label for a rung: SOURCE_WORDING's, with `MEASURED_WHEN` on the satellite rungs. */
+export function rungLabel(src: HSource): string {
+  const { label } = SOURCE_WORDING[src];
+  return SATELLITE.has(src) ? `${label}, ${MEASURED_WHEN}` : label;
+}
+
 export type HeightBand = readonly [number, number];
 
 export interface HeightProvenance {
@@ -57,6 +74,8 @@ export interface HeightProvenance {
   readonly refs: ReadonlyMap<number, readonly string[]>;
   /** row index -> its sourced floor count (floors rows only); empty when the file carries no `hFloors` */
   readonly floors: ReadonlyMap<number, number>;
+  /** rows whose `hFloors` count is project-wide or approximate (`hFloorsApprox`); empty when the file carries none */
+  readonly floorsApprox: ReadonlySet<number>;
 }
 
 /** The most floors a count may claim: above any building on Earth (163), so a unit slip (a height in metres) is refused. */
@@ -131,7 +150,19 @@ export function parseHeightProvenance(d: Readonly<Record<string, unknown>>, coun
       floors.set(idx, v);
     }
   }
-  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[], refs, floors };
+  const floorsApprox = new Set<number>();
+  const { hFloorsApprox } = d;
+  if (hFloorsApprox !== undefined) {
+    if (!Array.isArray(hFloorsApprox)) throw new RangeError('height provenance: hFloorsApprox must be a list of row-index strings');
+    for (const k of hFloorsApprox) {
+      const idx = typeof k === 'string' ? rowIndex(k, count) : null;
+      if (idx === null) throw new RangeError(`height provenance: hFloorsApprox entry ${JSON.stringify(k)} is not a row index`);
+      if (!floors.has(idx)) throw new RangeError(`height provenance: hFloorsApprox row ${k} has no hFloors count; only a floors row with a count can be approximate`);
+      if (floorsApprox.has(idx)) throw new RangeError(`height provenance: hFloorsApprox repeats row ${k}`);
+      floorsApprox.add(idx);
+    }
+  }
+  return { tiers: heightTiers, hs: hs as number[], hb: hb as (HeightBand | null)[], refs, floors, floorsApprox };
 }
 
 /**
@@ -193,7 +224,7 @@ export function heightCardHtml(p: HeightProvenance, idx: number, h: number): str
   const band = b !== null ? ` · ${bandWords(b)}` : '';
   const refs = p.refs.get(idx);
   const links = refs !== undefined && CITED.has(src) ? sourceLinks(refs) : '';
-  return `<span class="bc-hv">${metres(h)}${NBSP}m</span><small>${w.label} · ${w.detail}${band}${links}</small>`;
+  return `<span class="bc-hv">${metres(h)}${NBSP}m</span><small>${rungLabel(src)} · ${w.detail}${band}${links}</small>`;
 }
 
 /** The no-break space that keeps a number on the line of its unit ("13.5 m" never wraps to "13.5" / "m", QA M2). */
@@ -218,7 +249,12 @@ export function sourcedFloors(p: HeightProvenance, idx: number): number | null {
   return sourceOf(p, idx) === 'floors' ? p.floors.get(idx) ?? null : null;
 }
 
-/** The Floors row's header: "Floors" for a counted (sourced) number, "Floors ≈" for the `round(h / 3.2)` estimate. */
+/** Whether building `idx`'s sourced floor count is project-wide or approximate (`hFloorsApprox`): its header reads "Floors ≈". */
+export function floorsApproximate(p: HeightProvenance, idx: number): boolean {
+  return sourcedFloors(p, idx) !== null && p.floorsApprox.has(idx);
+}
+
+/** The Floors row's header: "Floors" for a counted (sourced) number, "Floors ≈" for the `round(h / 3.2)` estimate or an approximate count. */
 export function floorsHeader(sourced: boolean): string {
   return sourced ? 'Floors' : 'Floors ≈';
 }

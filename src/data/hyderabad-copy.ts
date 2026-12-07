@@ -50,11 +50,11 @@ export const HEIGHT_BADGE: Readonly<Record<HyderabadAreaId, HeightBadge>> = Obje
   'financial-district': 'Not yet checked',
 });
 
-/** HEIGHTS-STATEMENT.md "Primary sentence", verbatim, with Amendment 1's area name ("Jubilee Hills"). */
+/** HEIGHTS-STATEMENT.md Amendment 6's shipped primary sentence, verbatim (it ends at "…cannot show heights above about 98 m."). */
 export const HEIGHTS_PRIMARY = 'Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 '
   + 'buildings (116 in Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the '
   + 'median difference is about 3 m, three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset '
-  + 'cannot show heights above about 98 m, so towers taller than that use published heights.';
+  + 'cannot show heights above about 98 m.';
 
 /** HEIGHTS-STATEMENT.md Amendment 1 "Scope sentence", verbatim: one sentence per area; the wave-2 sentences are "Amendment 4 (wave 2)"'s, verbatim
  *  (scripts/_src_obheights.py `_SCOPE` writes the same words into each buildings file's heightNote). */
