@@ -136,7 +136,7 @@ class StatusEvidence:
     """What a row says of its building's state. An anchor applies only when the row says built, its status source is medium or better,
     nothing in the row puts completion after the 2023 epoch, and something in it puts completion BY the epoch: a completion year < 2023
     (2023 itself only with a month <= June, a built status dated by June 2023, or a second dated non-Wikipedia source: the layer is dated
-    30 June 2023), a built status dated (`status_as_of`) in 2023 or before and not before a completion the row itself calls proposed or
+    30 June 2023), a built status dated (`status_as_of`) by June 2023 (a bare 2023 refuses) and not before a completion the row itself calls proposed or
     expected (S1: Sohini's 2018 record against its proposed 2020), or an explicit post_2023_epoch "no". No such evidence is refused:
     the footprint falls to the Open Buildings rungs."""
     built: bool
@@ -163,7 +163,8 @@ class StatusEvidence:
             return None
         if self.post_epoch is False:
             return None
-        if self.status_date is not None and self.status_date[0] <= STATUS_EPOCH_YEAR:
+        if by_june:                         # S-3 (Fable re-check): dated on or before 30 June 2023; a bare "2023" is no date
+            assert self.status_date is not None
             return "status_before_completion" if self.expected is not None and _before(self.status_date, self.expected) else None
         return "completion_undated"
 
@@ -213,7 +214,7 @@ def value_refusal(row: dict[str, str], v1: bool) -> ValueRefusal | None:
 
 
 #: A floors anchor whose count is project-wide (one figure for several blocks) or a midpoint of a range: the card says "Floors ≈".
-APPROX_RE: Final = re.compile(r"\bproject-wide\b|\bnot block-specific\b", re.IGNORECASE)
+APPROX_RE: Final = re.compile(r"\bproject-wide\b|\bnot block-specific\b|\bdoes not say which block\b", re.IGNORECASE)
 
 
 def floors_approx(row: dict[str, str]) -> bool:
@@ -565,6 +566,28 @@ def read_completion_sources(path: str) -> frozenset[str]:
     return frozenset(out)
 
 
+def read_completion_quotes(path: str) -> frozenset[str]:
+    """S-4 (Fable re-check): footprints whose completion by June 2023 a source states, from `completionQuotes`: each entry is {overtureIds,
+    url, date (when the quoted words were true: "YYYY", "YYYY-MM" or "YYYY-MM-DD"), quote}. A date after June 2023 (or a bare 2023), a
+    CTBUH url or an empty quote refuses."""
+    out: set[str] = set()
+    for r in cast(list[dict[str, Any]], _overrides_doc(path).get("completionQuotes", [])):
+        d = _date(str(r["date"]))
+        if d is None or d[:2] > (STATUS_EPOCH_YEAR, EPOCH_MONTH) or (d[0] == STATUS_EPOCH_YEAR and d[1] == 0) or _is_ctbuh(str(r["url"])) \
+                or not str(r["url"]).startswith("https://") or not str(r.get("quote", "")).strip() or not r["overtureIds"]:
+            raise SystemExit(f"completion quote {r.get('overtureIds')}: needs an https url (not CTBUH), a quote and a date by June 2023")
+        out.update(str(i) for i in r["overtureIds"])
+    return frozenset(out)
+
+
+def require_completion(anchors: dict[str, Anchor], completed: frozenset[str], fell: list[str] | None = None) -> dict[str, Anchor]:
+    """S-4: a cited (published / floors) anchor ships only with a recorded completion quote; otherwise the footprint falls to the
+    satellite rung, and `fell` (when given) collects its id."""
+    if fell is not None:
+        fell.extend(sorted(k for k in anchors if k not in completed))
+    return {k: a for k, a in anchors.items() if k in completed}
+
+
 def attach_quotes(anchors: dict[str, Anchor], quotes: dict[str, SourceQuote]) -> dict[str, Anchor]:
     """Each anchor with no quote of its own takes the recorded one for its footprint; the record must cite one of the anchor's urls."""
     out = dict(anchors)
@@ -850,7 +873,10 @@ class Height(NamedTuple):
 
 def decide(rule: HeightRule, anchor: Anchor | None, ob: ObStat | None) -> Height:
     """The first rung that applies. `r` is 1.0 (asserted on load), so `h` is the median itself; the band is [h + lo, h + hi], low end >= 0."""
-    if anchor is not None:
+    # S-1 (Fable re-check): a floors anchor below the footprint's own satellite median used a storey height too low for that building
+    # (Amazon's 15 x 4.0 = 60 m under a 71.5 m median); the satellite rung stands instead.
+    below = anchor is not None and anchor.rung == "floors" and ob is not None and ob.median_m is not None and anchor.height_m < ob.median_m
+    if anchor is not None and not below:
         return Height(float(anchor.height_m), anchor.rung, None, anchor.ref)
     if ob is not None and ob.median_m is not None and float(ob.median_m) >= float(OB_VALIDITY_FLOOR_M):
         h = rule.r * float(ob.median_m)
@@ -1127,7 +1153,7 @@ def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, OvMeta]:
 #: government, the police, or a security, military or custodial site (Fable final audit M4, main session's call 7 Dec 2026).
 CARD_NAMES_OFF: Final = frozenset({"hussain-sagar"})
 CARD_NAME_BANNED: Final = re.compile(r"secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|"
-                                     r"security|intelligence|army|military|cantonment|jail|prison", re.IGNORECASE)
+                                     r"security|intelligence|army|military|cantonment|jail|prison|\bsainik\b|state\s+guest\s*house", re.IGNORECASE)
 #: Private names (Fable final audit M4; main session's call 7 Dec 2026: privacy wins over name coverage). Off an anchored landmark (a
 #: published / floors row, which carries its own quote), a card is named ONLY when Overture calls the building public-facing: its class is
 #: in PUBLIC_CLASSES, or its subtype is in PUBLIC_SUBTYPES. No class and no subtype means no name ("madhavis residence"); a home class or a
@@ -1142,9 +1168,17 @@ HOME_CLASSES: Final = frozenset({"residential", "house", "apartments", "dormitor
                                  "cabin", "garage", "garages", "hut", "static_caravan"})
 #: Words that make a name a home's: nilayam (and its misspellings), nivas / nivasam, kuteer / kutir, residence, villa(s), a possessive house,
 #: and bhavan outside a public institution (a school, hospital, temple or civic building keeps it).
-HOME_WORDS: Final = re.compile(r"\bnil[a]?y[a]?m\b|\bnivas(?:am)?\b|\bkut(?:ee|i)r\b|\bresidence\b|\bvillas?\b|['’]s\s+house\b", re.IGNORECASE)
+HOME_WORDS: Final = re.compile(r"\bnil[a]?y[a]?m\b|\bnivas(?:am)?\b|\bkut(?:ee|i)r\b|\bresiden(?:ce|cy)\b|\bvillas?\b|['’]s\s+house\b", re.IGNORECASE)
 BHAVAN: Final = re.compile(r"\bbhavan\b", re.IGNORECASE)
 INSTITUTION_SUBTYPES: Final = frozenset({"education", "medical", "religious", "civic"})
+#: (b) Fable re-check: OpenStreetMap often tags a business's building as a house or leaves it unclassed ("Hotel Halycon Jubilee",
+#: "Janrise Advertising PVT Ltd", "CipherHub Solutions"). A name that says it is a business or a public institution is shown even then;
+#: a home word still withholds it, and no personal name carries one of these words.
+BUSINESS_WORDS: Final = re.compile(
+    r"\b(?:pvt|ltd|limited|llp|inc|technologies|technology|tech|solutions|systems|services|software|consultancy|consulting|infotech|advertising|"
+    r"labs|hotel|inn|resort|lodge|restaurant|caf[eé]|bakery|dhaba|kitchen|bar|pub|mall|mart|supermarket|stores?|showroom|bank|hospitals?|"
+    r"clinic|diagnostics|pharmacy|school|college|academy|institute|university|temple|masjid|mosque|church|gurudwara|mandir|theatre|theater|"
+    r"cinemas?|multiplex|stadium|office|convention|petrol|metro|station)\b", re.IGNORECASE)
 NameDrop = Literal["off", "banned", "generic", "withheld", "home_class", "home_word", "unlisted"]
 
 
@@ -1154,6 +1188,13 @@ NameDrop = Literal["off", "banned", "generic", "withheld", "home_class", "home_w
 _GENERIC_PART: Final = r"(?:\d{1,3}[A-Za-z]?|[A-Za-z]|[IVXivx]{2,4})"
 _GENERIC_WORD: Final = r"(?:Building|Block|Tower|Wing|Phase)"
 CARD_NAME_GENERIC: Final = re.compile(rf"^(?:{_GENERIC_WORD}[\s\-]*{_GENERIC_PART}|{_GENERIC_PART}[\s\-]*{_GENERIC_WORD})$", re.IGNORECASE)
+#: NIT 3 (Fable re-check), more names that name nothing: two characters or fewer; a block / tower code ("T1", "SB 1", "Sar2"); a door number
+#: ("7-1-222") or a name ending in one ("Satyanarayana Nilayam 14-20-130"); "Villa No. N"; one generic word ("hospital", "studio").
+CARD_NAME_EMPTY: Final = re.compile(
+    r"^.{0,2}$|^[A-Za-z]{1,3}[\s\-]?\d{1,3}[A-Za-z]?$|(?:^|\s)\d+(?:[-/]\d+)+[A-Za-z]?$|^villa\s*(?:no\.?\s*)?\d+$|"
+    r"^(?:hospital|studio|gurudwara|gurdwara|temple|building|school|church|mosque|masjid|mandir|office|shop|store|hostel|canteen|cafe|"
+    r"restaurant|clinic|bank|garage|warehouse|godown|parking|house|home|block|tower|mall|market|hall|library|creche|gym|apartments?|complex|"
+    r"pharmacy|bakery|hotel|college|factory|workshop)s?$", re.IGNORECASE)
 
 
 def name_drop(area_id: str, name: str, cls: str | None = None, anchored: bool = True, subtype: str | None = None, oid: str = "",
@@ -1164,16 +1205,18 @@ def name_drop(area_id: str, name: str, cls: str | None = None, anchored: bool = 
         return "off"
     if CARD_NAME_BANNED.search(name):
         return "banned"
-    if CARD_NAME_GENERIC.match(name):
+    if CARD_NAME_GENERIC.match(name) or CARD_NAME_EMPTY.search(name.strip()):
         return "generic"
     if oid in withheld:
         return "withheld"
     if anchored:
         return None
-    if cls in HOME_CLASSES or subtype == "residential":
-        return "home_class"
     if HOME_WORDS.search(name) or (BHAVAN.search(name) and subtype not in INSTITUTION_SUBTYPES):
         return "home_word"
+    if BUSINESS_WORDS.search(name):
+        return None
+    if cls in HOME_CLASSES or subtype == "residential":
+        return "home_class"
     if cls not in PUBLIC_CLASSES and subtype not in PUBLIC_SUBTYPES:
         return "unlisted"
     return None
@@ -1197,24 +1240,38 @@ _NUM_WORDS: Final = ("zero", "one", "two", "three", "four", "five", "six", "seve
 FT_M: Final = 0.3048
 
 
+#: S-2 (Fable re-check): a number counts only beside the word that makes it a floor count or a height, so "11 acres", "50 specialties" and
+#: "4 kms" state nothing. Floors: "18 floors", "20-floor", "15-storeyed", "three floors", or "G+9" (ground + 9 = 10). A height: metres or feet
+#: that round to it, with roof / height / tall / high in the three words before it, or tall / high right after ("the roof level at 112 ft";
+#: the same quote's "platform ... at 92 ft height" names no roof).
+FLOOR_WORD: Final = r"(?:floors?|stor(?:e)?y(?:s|ed)?|stories|storied)\b"
+HEIGHT_BEFORE: Final = re.compile(r"\b(?:roof|height|tall|high)\w*\W+(?:\w+\W+){0,3}$", re.IGNORECASE)
+
+
 def states(text: str, n: int) -> bool:
-    """The text states the whole number `n`, in digits or (to twenty) in words."""
-    return bool(re.search(rf"(?<![\d.]){n}(?![\d]|\.\d)", text)) or (n < len(_NUM_WORDS) and bool(re.search(rf"\b{_NUM_WORDS[n]}\b", text, re.IGNORECASE)))
+    """The text states `n` floors, in digits or (to twenty) in words, beside a floor word; or as G+(n-1)."""
+    num = rf"(?<![\d.]){n}(?![\d]|\.\d)" + (rf"|\b{_NUM_WORDS[n]}" if n < len(_NUM_WORDS) else "")
+    return bool(re.search(rf"(?:{num})[\s\-]*{FLOOR_WORD}", text, re.IGNORECASE)) or (n > 1 and bool(re.search(rf"\bG\s*\+\s*{n - 1}(?![\d])", text)))
+
+
+def states_height(text: str, h: float) -> bool:
+    for m in re.finditer(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(m\b|metres?|meters?|ft\b|feet|foot)", text):
+        v = float(m[1]) if m[2].startswith("m") else round(float(m[1]) * FT_M, 1)
+        if abs(v - h) < 0.05 and (HEIGHT_BEFORE.search(text[:m.start()]) or re.match(r"\s*(?:tall|high)\b", text[m.end():], re.IGNORECASE)):
+            return True
+    return False
 
 
 def quote_supports(a: Anchor) -> bool:
     """The anchor's quote states the number it ships: the floor count (whole, or as `quote_parts` each stated and summing to it), or the
-    published height in metres, or in feet that round to it (HMRL's "112 ft" = 34.1 m)."""
+    published height of the roof, in metres or in feet that round to it (HMRL's "the roof level at 112 ft" = 34.1 m)."""
     if not a.quote:
         return False
     if a.rung == "floors":
         assert a.floors is not None
         n = int(a.floors)
         return sum(a.quote_parts) == n and all(states(a.quote, p) for p in a.quote_parts) if a.quote_parts else states(a.quote, n)
-    h = float(a.height_m)
-    if re.search(rf"(?<![\d.]){h:g}(?![\d]|\.\d)\s*(?:m\b|metre|meter)", a.quote):
-        return True
-    return any(abs(round(float(ft) * FT_M, 1) - h) < 0.05 for ft in re.findall(r"(\d+(?:\.\d+)?)\s*(?:ft\b|feet|foot)", a.quote))
+    return states_height(a.quote, float(a.height_m))
 
 
 def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor],
@@ -1306,6 +1363,9 @@ def self_test() -> None:
     at = decide(rule, None, ob(2.5))
     assert (at.rung, at.h, at.hb) == ("ob25d", 2.5, [0.0, 9.6]), at
     assert decide(rule, flo, ob(1.0)).rung == "floors"                 # an anchor still wins over a sub-floor median
+    low = Anchor("floors", Metres(60.0), {"id": "x", "url": "u"}, 15.0)
+    assert decide(rule, low, ob(71.5)).rung == "ob25d-unverified" and decide(rule, low, ob(60.0)).rung == "floors", "S-1: floors below the median yield"
+    assert decide(rule, Anchor("published", Metres(60.0), {"id": "x", "url": "u"}), ob(71.5)).rung == "published"
     assert _AS_MEASURED == "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached."
     assert _PRIMARY.endswith("The dataset cannot show heights above about 98 m.") and "published heights" not in _PRIMARY, "Amendment 6"
     assert _TOWERS == "For towers, Open Buildings 2.5D under-reads and tops out near 98 m.", "Amendment 8"
@@ -1325,9 +1385,24 @@ def self_test() -> None:
     assert name_drop("ameerpet-punjagutta", "sri vijaya laxmi", None, False, None) == "unlisted", "no class, no subtype: no name"
     assert name_drop("ameerpet-punjagutta", "madhavis residence", None, False, None) == "home_word", "and its home word catches it first"
     assert name_drop("hitec-madhapur", "Pinnacle Pride", "apartments", False, "residential") == "home_class"
-    assert name_drop("hitec-madhapur", "Pinnacle Pride", None, False, "residential") == "home_class" and name_drop("x", "Y", "house", False) == "home_class"
+    assert name_drop("hitec-madhapur", "Pinnacle Pride", None, False, "residential") == "home_class" and name_drop("x", "Yamuna", "house", False) == "home_class"
     assert name_drop("hitec-madhapur", "Amma Nilayam", None, False, "commercial") == "home_word"
-    assert name_drop("kokapet-neopolis", "Villa No. 1", "commercial", False, "commercial") == "home_word"
+    assert name_drop("kokapet-neopolis", "Villa No. 1", "commercial", False, "commercial") == "generic"
+    # Fable re-check M-1, NIT 3 and (b)
+    for banned in ("Sainik Welfare housing", "Telangana State Guesthouse", "State Guest House"):
+        assert name_drop("ameerpet-punjagutta", banned, "civic", True, "civic") == "banned", banned
+    for empty in ("B", "H", "T1", "T3", "SB 1", "Sar2", "7-1-222", "Satyanarayana Nilayam 14-20-130", "hospital", "studio", "gurudwara", "Temple",
+                  "building", "Villa No. 27", "villa 3"):
+        assert name_drop("x", empty, "hospital", True, "medical") == "generic", empty
+    for kept in ("ADP", "JVP", "Q-City", "T-Hub 2.0", "Wave Rock Tower 2.3", "Ganesh Temple", "Pine"):
+        assert name_drop("x", kept, "office", False, "commercial") is None, kept
+    for biz, c in (("Hotel Halycon Jubilee", "house"), ("Janrise Advertising PVT Ltd", "residential"), ("CipherHub Solutions", None)):
+        assert name_drop("jubilee-hills", biz, c, False, None) is None, biz
+    for private, c in (("vellanki subba Rao", None), ("Himakar.V", None), ("CHATINYA BANKRU", None), ("Nandamuri", "house"),
+                       ("prabhakar building", None), ("Riddhi's Nest", "apartments"), ("Abhi's NG", "residential")):
+        assert name_drop("ameerpet-punjagutta", private, c, False, None) in ("unlisted", "home_class"), private
+    assert name_drop("x", "Dubbaka Krishna Moorthy Residency", "office", False, "commercial") == "home_word"
+    assert name_drop("x", "Vaishnavi's Ananda Nilayam Software", None, False, None) == "home_word", "a home word beats a business word"
     for home in ("Sri Balaji Nilaym", "Buddha Nivas", "Sai Nivasam", "Sai kuteer", "Ram Kutir", "Alekhya Villas", "Ravi's House"):
         assert name_drop("x", home, "office", False, "commercial") == "home_word", home
     assert name_drop("x", "Lakshmi Bhavan", None, False, "commercial") == "home_word" and name_drop("x", "Vidya Bhavan", "school", False, "education") is None
@@ -1350,6 +1425,15 @@ def self_test() -> None:
     assert not qa("floors", 40.0, 10, "inaugurated on 28 June 2022") and not qa("floors", 40.0, 10, "") and not qa("floors", 40.0, 1, "10 floors")
     assert qa("floors", 36.0, 9, "a nine-storey block") and not qa("floors", 36.0, 9, "1.9 floors")
     assert qa("published", 34.1, None, "the roof level at 112 ft") and not qa("published", 86.0, None, amazon) and qa("published", 50.0, None, "50 m tall")
+    # S-2: the number must sit beside its floor / height word; Fable's four wrong numbers must fail
+    tcs = "The centre has been set up in 11 acres (45,000 m2) of land, with a built-up area around 320,000 sq ft (9 floors)."
+    cont = "With 585 beds and more than 50 specialties, the healthcare institution is spread across 18 floors (1.4 million sq. ft)"
+    hmrl = "station has massive heights with the platform level of corridor I being at 92 ft height and the roof level at 112 ft"
+    rv = "Phase I - Rainbow Vistas, a 15-storeyed township, is already constructed and is just 4 kms away from Hi-Tec City"
+    assert not qa("floors", 44.0, 11, tcs) and not qa("floors", 225.0, 50, cont) and not qa("published", 28.0, None, hmrl) and not qa("floors", 13.2, 4, rv)
+    assert qa("floors", 36.0, 9, tcs) and qa("floors", 81.0, 18, cont) and qa("published", 34.1, None, hmrl) and qa("floors", 49.5, 15, rv)
+    assert qa("floors", 80.0, 20, "The 20-floor building") and qa("floors", 40.0, 10, "a G+9 block") and not qa("floors", 36.0, 9, "a G+9 block")
+    assert qa("published", 86.0, None, "a height of 86 m") and not qa("published", 86.0, None, "86 m from the gate")
     for generic in ("Building 11", "Block 8", "B Block", "Tower 3", "Wing A", "Block-C", "Block - A", "building 12C", "A block", "BLOCK 4", "Phase II", "Tower-A", "Block 1A"):
         assert card_name("hitec-madhapur", generic) is None, generic
     for real in ("Salapuria Sattva Knowledge Park Tower 1", "Himalaya Academic Block", "Hostel Block 1", "Microsoft Building 2", "Oracle Campus Phase 1",
@@ -1499,7 +1583,7 @@ def self_test() -> None:
     assert StatusEvidence(True, "medium", 2024, None).refusal() == StatusEvidence(True, "medium", 2019, True).refusal() == "built_after_2023"
     assert StatusEvidence(True, "high", None, None, (2025, 4, 29)).refusal() == "completion_undated", "built as of 2025, no year: refused"
     assert StatusEvidence(True, "medium", None, False).refusal() is None, "post_2023_epoch no: passes"
-    assert StatusEvidence(True, "high", None, None, (2023, 0, 0)).refusal() is None and StatusEvidence(True, "high", None, None).refusal() == "completion_undated"
+    assert StatusEvidence(True, "high", None, None, (2023, 0, 0)).refusal() == "completion_undated" and StatusEvidence(True, "high", None, None).refusal() == "completion_undated"
     # S1: a status recorded before a completion the row itself calls proposed / expected dates nothing (Sohini: 2018-11-27 against 14 Apr 2020)
     assert StatusEvidence(True, "high", None, None, (2018, 11, 27), expected=(2020, 4, 14)).refusal() == "status_before_completion"
     assert StatusEvidence(True, "high", None, None, (2020, 5, 1), expected=(2020, 4, 14)).refusal() is None
@@ -1534,6 +1618,10 @@ def self_test() -> None:
     assert status_of_row(vamsiram).refusal() == "completion_undated"
     assert status_of_row(vamsiram | {"completion_year": "2019"}).refusal() is None and status_of_row(vamsiram | {"post_2023_epoch": "No"}).refusal() is None
     assert status_of_row(vamsiram | {"status_as_of": "2021-05-01"}).refusal() is None and status_of_row(vamsiram | {"status_as_of": "Dec 2020"}).refusal() is None
+    # S-3: a built status counts only when dated by 30 June 2023; a bare 2023 is no date
+    assert status_of_row(vamsiram | {"status_as_of": "2023-06-30"}).refusal() is None and status_of_row(vamsiram | {"status_as_of": "2023-05"}).refusal() is None
+    for late in ("2023-11-20", "2023-07-01", "2023", "Nov 2023"):
+        assert status_of_row(vamsiram | {"status_as_of": late}).refusal() == "completion_undated", late
 
     # wave 2: every do_not_use reason refuses; floors x the use's storey height, no ground allowance (ccbc38e0); "other" use: no floors rung
     def w2(**kw: str) -> dict[str, str]:

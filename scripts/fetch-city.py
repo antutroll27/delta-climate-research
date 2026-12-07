@@ -80,6 +80,9 @@ def fetch_buildings_hyderabad(area: Area) -> None:
         anchors = obh.apply_overrides(obh.anchors_for(area, anchors, wave2), [o for o in overrides if o.table == "wave2"])
         print(f"  wave-2 anchors {len(wave2)} footprint ids; rows skipped by reason {dict((k, len(v)) for k, v in sorted(skipped.items()))}")
     anchors = obh.attach_quotes(anchors, obh.read_quotes(ov_path))
+    fell: list[str] = []
+    anchors = obh.require_completion(anchors, obh.read_completion_quotes(ov_path), fell)
+    print(f"  anchors with no completion quote (satellite rung instead): {len(fell)}")
     doc, rep = obh.build_area(area, raw, TODAY, rule, anchors)
     problems = validate_buildings_file(area, doc)
     assert not problems, problems
