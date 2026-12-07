@@ -16,9 +16,20 @@
  * raw per Bengaluru visit. So this backs off for Save-Data and 2G, fetches one ward
  * at a time, and is aborted the moment a real ward load begins.
  *
+ * A CITY WITH MORE THAN THREE AREAS WARMS PART OF ITSELF (Hyderabad final audit S4).
+ * Warming every sibling was sized for three-area cities: on Hyderabad's eight it
+ * fetched seven areas, about 4.1 MB gzipped per visit, and Safari exposes no
+ * connection hint for the Save-Data check to read. Such a city warms its showcase
+ * (cities.ts `showcase`, where the NEW CITY card and the picker land) and the two
+ * areas whose centres are nearest the open one. A city of three or fewer areas
+ * (Kolkata, Bengaluru) warms every sibling in declaration order, exactly as before.
+ * Amsterdam's sheets are not areas here (`areaKeysInCity` leaves them out; they
+ * stream through streaming/sheet-manager.ts), so Canal Ring has no sibling to warm.
+ *
  * Three-free on purpose, and pinned by heat-explore-module-boundary.test.mjs: the
  * model URL comes from scope/paths.ts, never from the explore model loader.
  */
+import { CITIES } from '../../data/cities.ts';
 import { areaKeysInCity, splitKey, type AreaKey } from './scope/registry.ts';
 import { modelPath, optionalUrl, paths, wardMaskPath, type AreaPaths, type OptionalArtefact } from './scope/paths.ts';
 
@@ -46,10 +57,61 @@ export function wardFiles(key: string, p: AreaPaths): string[] {
     p.trees, p.surface, ...opt('canopy'), ...opt('layers'), ...opt('pv')];
 }
 
-/** One URL list per other ward in the city: the files a switch to that ward fetches. */
+/** A city with at most this many areas warms every sibling; a larger one warms its showcase and its nearest two (S4). */
+export const WARM_ALL_MAX_AREAS = 3;
+/** How many nearest areas a larger city warms, besides its showcase. */
+export const WARM_NEAREST = 2;
+
+export interface Centre {
+  readonly lat: number;
+  readonly lon: number;
+}
+
+/** Squared ground distance between two centres, in degrees of latitude (equirectangular; enough to rank areas a few km apart). */
+function dist2(a: Centre, b: Centre): number {
+  const dLat = a.lat - b.lat;
+  const dLon = (a.lon - b.lon) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  return dLat * dLat + dLon * dLon;
+}
+
+/**
+ * The siblings of `key` to warm, in fetch order. Pure, so the rule is testable for any city shape.
+ *
+ * - `cityKeys.length <= WARM_ALL_MAX_AREAS`: every other key, in declaration order (unchanged behaviour).
+ * - Otherwise: the showcase (when given, in the city and not `key`), then the `WARM_NEAREST` other areas whose centres are
+ *   nearest `key`'s. Ties keep declaration order; an area with no known centre ranks last.
+ */
+export function prefetchTargets(cityKeys: readonly AreaKey[], key: AreaKey, showcase: AreaKey | null,
+  centreOf: (k: AreaKey) => Centre | null): AreaKey[] {
+  const others = cityKeys.filter((k) => k !== key);
+  if (cityKeys.length <= WARM_ALL_MAX_AREAS) return others;
+  const lead = showcase !== null && others.includes(showcase) ? [showcase] : [];
+  const here = centreOf(key);
+  const away = (k: AreaKey): number => {
+    const c = centreOf(k);
+    return here === null || c === null ? Number.POSITIVE_INFINITY : dist2(here, c);
+  };
+  const nearest = others
+    .filter((k) => !lead.includes(k))
+    .map((k, i) => ({ k, i, d: away(k) }))
+    .sort((a, b) => a.d - b.d || a.i - b.i)
+    .slice(0, WARM_NEAREST)
+    .map((e) => e.k);
+  return [...lead, ...nearest];
+}
+
+/** The registry's answer: `key`'s city, its declared showcase (cities.ts) and its ward-table centres. */
+export function prefetchKeys(key: AreaKey): AreaKey[] {
+  const { country, city } = splitKey(key);
+  const record = CITIES[city];
+  const showcase = record?.showcase === undefined ? null : `${country}/${city}/${record.showcase}` as AreaKey;
+  const centreOf = (k: AreaKey): Centre | null => record?.wards.find((w) => w.id === splitKey(k).area) ?? null;
+  return prefetchTargets(areaKeysInCity(key), key, showcase, centreOf);
+}
+
+/** One URL list per ward to warm (`prefetchKeys`): the files a switch to that ward fetches. */
 export function prefetchPlan(key: AreaKey): string[][] {
-  return areaKeysInCity(key)
-    .filter((sibling) => sibling !== key)
+  return prefetchKeys(key)
     .flatMap((sibling): string[][] => {
       const p = paths(sibling);
       if (p === null) return [];
