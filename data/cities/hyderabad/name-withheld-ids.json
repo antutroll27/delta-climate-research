@@ -1,0 +1,6 @@
+{
+  "note": "Overture building ids whose name is never shown on a card (scripts/_src_obheights.read_withheld), whatever their class: a private individual's name that Overture's class does not mark as a home. Each entry has a reason. Fable final audit M4; main session's call 7 Dec 2026.",
+  "ids": [
+    {"overtureId": "f304670f-7d96-4099-9dbe-926633b8677c", "area": "jubilee-hills", "reason": "a private individual's name on a building Overture classes retail"}
+  ]
+}

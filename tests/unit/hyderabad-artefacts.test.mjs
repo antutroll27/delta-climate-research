@@ -358,7 +358,7 @@ test('buildings: no card name is only a generic part of a building', () => {
   const generic = /^(?:(?:Building|Block|Tower|Wing|Phase)[\s-]*(?:\d{1,3}[A-Za-z]?|[A-Za-z]|[IVXivx]{2,4})|(?:\d{1,3}[A-Za-z]?|[A-Za-z]|[IVXivx]{2,4})[\s-]*(?:Building|Block|Tower|Wing|Phase))$/i;
   let named = 0;
   for (const id of AREAS) for (const n of Object.values(pub(id).bNames ?? {})) { named += 1; assert.ok(!generic.test(n), `${id}: ${n}`); }
-  assert.ok(named > 400, `${named} named rows`);
+  assert.ok(named > 200, `${named} named rows`);    // 243 since the privacy allow-list (M4, 7 Dec 2026); 815 before
 });
 
 /* Fable final audit M1: a "source" link must hold the number the card shows. Every hRefs-backed row has a recorded quote (its table row's
