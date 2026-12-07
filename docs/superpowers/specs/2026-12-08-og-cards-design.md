@@ -1,6 +1,6 @@
 # Link-preview cards (og:image): design
 
-Date: 2026-12-08 · Status: designs approved by the founder; spec awaiting review
+Date: 2026-12-08 · Status: APPROVED by the founder (spec + all card designs)
 
 ## Problem
 
