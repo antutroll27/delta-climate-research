@@ -69,9 +69,10 @@ export const HEIGHTS_SCOPE: Readonly<Record<HyderabadAreaId, string>> = Object.f
   'financial-district': 'For Financial District–Nanakramguda there are not yet enough laser crossings to assess (22 buildings under 40 m without bridged ground).',
 });
 
-/** HEIGHTS-STATEMENT.md "Towers sentence" as Amendment 2 ships it, verbatim: no CTBUH-only figure (E5), so no "153 m Lodha" parenthetical. */
-export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m; '
-  + 'in the model, towers above about 60-90 m take published heights where we have them.';
+/** HEIGHTS-STATEMENT.md "Towers sentence" as Amendment 8 ships it, verbatim: Amendment 2's (no CTBUH-only "153 m Lodha" figure, E5)
+ *  without its second clause, since no tower takes a published height. Restore the clause only when a tower ships on the
+ *  `published` or `floors` rung. */
+export const HEIGHTS_TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m.';
 
 /**
  * HEIGHTS-STATEMENT.md Amendment 4, its tooltip rule as a sentence: what the label beside a building is OF. "Checked" and "Not yet

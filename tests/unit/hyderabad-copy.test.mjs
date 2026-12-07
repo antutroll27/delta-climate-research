@@ -54,8 +54,9 @@ test('the statement is HEIGHTS-STATEMENT.md\'s: the numbers the file supports, i
   assert.equal(HEIGHTS_SCOPE['hitec-madhapur'], 'For HITEC City-Madhapur there are not yet enough laser crossings once long bridged ground gaps are excluded (23 buildings under 40 m).');
   assert.equal(HEIGHTS_SCOPE['gachibowli-iiit'], 'The Gachibowli-IIIT area had too few laser crossings (9 without bridged ground, 11 in all) to be assessed.');
   assert.ok(!/consistent but|statistically powered/.test(Object.values(HEIGHTS_SCOPE).join(' ')), 'Amendment 1 drops "consistent but" for HITEC');
-  /* Amendment 2, verbatim: the CTBUH-only "153 m Lodha" parenthetical is gone */
-  assert.equal(HEIGHTS_TOWERS, 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m; in the model, towers above about 60-90 m take published heights where we have them.');
+  /* Amendment 8, verbatim: Amendment 2's sentence (no CTBUH-only "153 m Lodha" parenthetical) without its published-heights clause */
+  assert.equal(HEIGHTS_TOWERS, 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m.');
+  assert.ok(!/published heights/.test(HEIGHTS_TOWERS), 'Amendment 8 drops "in the model, towers above about 60-90 m take published heights where we have them"');
   assert.match(HEIGHTS_LANDMARKS, /not individually laser-verified/);
 });
 
