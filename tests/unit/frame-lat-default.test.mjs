@@ -23,7 +23,13 @@ const XY = [-1400, -700, -1, 0, 0.5, 333.3, 700, 1400];
 
 /* The 31 streamed Amsterdam areas (P2c) are renderable too, but they were never "existing": their files are not committed (founder D7) and
    their frames are pinned by tests/unit/amsterdam-area-records.test.mjs and G9c below. The golden is of the wards that existed before frameLat. */
-const STREAMED = new Set(AMSTERDAM_AREA_WARDS.map((w) => w.id));
+const STREAMED = new Set([
+  ...AMSTERDAM_AREA_WARDS.map((w) => w.id),
+  /* Hyderabad's three (P3a) are registered and nameable but not drawable: no artefact exists yet, and the golden is of the wards that existed before frameLat. */
+  'jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit',
+  /* ... and the five of wave 2, likewise */
+  'moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district',
+]);
 
 function compute() {
   const out = {};

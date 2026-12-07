@@ -45,7 +45,7 @@ from _trees import Species  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 
-CityId = Literal["amsterdam", "tokyo"]
+CityId = Literal["amsterdam", "tokyo", "hyderabad"]
 #: A length in metres. A NewType, not an alias: `float` metres and `float` degrees
 #: otherwise pass each other's type checks.
 Metres = NewType("Metres", float)
@@ -55,6 +55,9 @@ Metres = NewType("Metres", float)
 #: Releases leave the bucket within about three months, so `_src_overture` caches the clipped
 #: parquet the moment it is scanned. Bengaluru's own pin stays in `_bangalore.py`.
 OVERTURE_RELEASE: Final = "2026-10-21.0"
+#: Hyderabad's release. It is read from a sha-verified LOCAL ARCHIVE (`_src_overture.clip_archive`), never re-scanned from S3:
+#: this release leaves the bucket around mid-January 2027.
+OVERTURE_RELEASE_HYDERABAD: Final = "2026-11-18.0"
 
 #: The fill convention shared with Kolkata and Bengaluru (Google reports no
 #: confident pixel -> 2.5 m, carried openly with `hSource: "fill"`).
@@ -132,6 +135,16 @@ class Area:
     #: AHN mesh, CHM window, Overture scan, the surface reader -- gets the very floats the lattice table holds, and a
     #: shared seam is bit-equal in what ingest USES, not only in the table. None = derive it from the centre as always.
     box: tuple[float, float, float, float] | None = None
+    #: The Overture release this area's context is built from. None = the module constant `OVERTURE_RELEASE`, which is
+    #: what Amsterdam has always read, so its cache paths and bytes do not move.
+    overture_release: str | None = None
+    #: True for an area whose box straddles TWO CHM zoom-10 tiles: `_src_canopy` then reads a VRT mosaic of exactly those two. Opt-in, because
+    #: the single-tile read refuses a straddle on purpose (a box that touches a second tile by accident should stop the run).
+    chm_mosaic: bool = False
+
+    def release(self) -> str:
+        """The Overture release this area reads: its own if set, else `OVERTURE_RELEASE`."""
+        return OVERTURE_RELEASE if self.overture_release is None else self.overture_release
 
     def frame_parallel(self) -> float:
         """The latitude the east scale is taken at: `frame_lat` if set, else the area's own centre latitude."""
@@ -149,7 +162,34 @@ AREAS: dict[str, Area] = {
                        # A 40 deg floor keeps 28 of 30 (every year 4-6, April to September); 35 deg would keep 29 and admit March at
                        # 35-37 deg. 40 is the stricter floor that still leaves a full composite.
                        min_sun_elevation_deg=Degrees(40.0)),
+    # Hyderabad: three 2.8 km squares that do not overlap (3.5 and 3.7 km apart). EPSG:32644 is the CRS of the Open Buildings tiles.
+    # Koppen MEASURED (Beck et al. 2023, 1 km, 1991-2020; P0-AUDIT d): Aw at all 15 points of the three squares, so the tropical draw
+    # applies and no `tree_species` is set. Hyderabad sits on an Aw/BSh edge: measure a new area, never copy.
+    "jubilee-hills": Area("jubilee-hills", "hyderabad", "Jubilee Hills", LatLon(17.4300, 78.4100), 2800, 32644, "Aw",
+                            overture_release=OVERTURE_RELEASE_HYDERABAD,
+                            # Straddles CHM v2 zoom-10 tiles 1233013312 and 1233013313 (seam at lon 78.39844; P1 measured).
+                            chm_mosaic=True),
+    "hitec-madhapur": Area("hitec-madhapur", "hyderabad", "HITEC-Madhapur", LatLon(17.4435, 78.3772), 2800, 32644, "Aw",
+                           overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "gachibowli-iiit": Area("gachibowli-iiit", "hyderabad", "Gachibowli-IIIT", LatLon(17.4480, 78.3420), 2800, 32644, "Aw",
+                            overture_release=OVERTURE_RELEASE_HYDERABAD),
+    # Hyderabad wave 2 (A + B, founder-approved 6 Dec 2026; next-areas/wave2/WAVE2-PLAN.md). Koppen MEASURED Aw at all 25 points, CHM one
+    # zoom-10 tile each (no mosaic), no overlap with any square (closest gaps 67-185 m, all 28 pairs in the plan). Names are the plan's
+    # recommended values; founder naming is pending.
+    "moosapet-erragadda": Area("moosapet-erragadda", "hyderabad", "Moosapet–Erragadda", LatLon(17.4570, 78.4205), 2800, 32644, "Aw",
+                               overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "ameerpet-punjagutta": Area("ameerpet-punjagutta", "hyderabad", "Ameerpet–Punjagutta", LatLon(17.4360, 78.4475), 2800, 32644, "Aw",
+                                overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "hussain-sagar": Area("hussain-sagar", "hyderabad", "Hussain Sagar–Necklace Road", LatLon(17.4250, 78.4745), 2800, 32644, "Aw",
+                          overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "kokapet-neopolis": Area("kokapet-neopolis", "hyderabad", "Kokapet–Neopolis", LatLon(17.3920, 78.3380), 2800, 32644, "Aw",
+                             overture_release=OVERTURE_RELEASE_HYDERABAD),
+    "financial-district": Area("financial-district", "hyderabad", "Financial District–Nanakramguda", LatLon(17.4220, 78.3440), 2800, 32644,
+                               "Aw", overture_release=OVERTURE_RELEASE_HYDERABAD),
 }
+
+#: The wave-2 areas: they read the wave-2 landmark rows and, where their box needs it, a third Open Buildings tile (`_src_obheights`).
+HYDERABAD_WAVE2: Final = ("moosapet-erragadda", "ameerpet-punjagutta", "hussain-sagar", "kokapet-neopolis", "financial-district")
 
 
 # ── locations ──────────────────────────────────────────────────────────────
@@ -259,7 +299,17 @@ def bounds_local_crs(a: Area, pad_m: float = 0.0) -> tuple[float, float, float, 
 
 #: "3dbag-p70-ahn4-ground": 3D BAG's roof, but the ground came from the AHN4 DTM ring outside the footprint, because 3D BAG's own
 #: `b3_h_maaiveld` failed the plausibility rule (`_src_3dbag.ground_decision`).
-HSource = Literal["3dbag-p70", "3dbag-p70-ahn4-ground", "plateau-measured", "plateau-lod1", "fill"]
+#: Hyderabad's rungs (`_src_obheights`), in the order of its `heightTiers` keys: a published height, floors x a use-based storey height,
+#: the raw Open Buildings 2.5D median (the fitted ratio is 1.0, so nothing is "corrected"), and the same median above 40 m (unverified;
+#: the dataset is censored near 98 m). `fill` is shared with every city.
+HSource = Literal["3dbag-p70", "3dbag-p70-ahn4-ground", "plateau-measured", "plateau-lod1", "fill",
+                  "published", "floors", "ob25d", "ob25d-unverified"]
+
+
+class HRef(TypedDict):
+    """Where a `published` or `floors` height came from: the source row (`<table>:<overture id>`) and its citation URL."""
+    id: str
+    url: str
 
 
 class CityBuilding(TypedDict):
@@ -279,6 +329,10 @@ class CityBuilding(TypedDict):
     quality: bool
     hCheck: float | None
     flag: bool
+    #: Hyderabad only. 80 % band [low, high] in metres around `h`; set on the `ob25d` rung alone (valid for buildings up to 40 m).
+    hb: NotRequired[list[float]]
+    #: Hyderabad only. Set on the `published` and `floors` rungs.
+    hRef: NotRequired[HRef]
 
 
 class CityBuildingsFile(TypedDict):
@@ -298,6 +352,10 @@ class CityBuildingsFile(TypedDict):
     #: Count of buildings by point-cloud source and acquisition year, e.g. {"ahn5-2023": 20000}.
     pointCloudMix: dict[str, int]
     crossCheck: str
+    #: Hyderabad only: sha256 of every input read, by file name.
+    sourceSha256: NotRequired[dict[str, str]]
+    #: Hyderabad only. INTERNAL QA, never shown: counts for the Open Buildings max > 1.5 x median check.
+    qa: NotRequired[dict[str, int]]
     b: list[CityBuilding]
 
 
@@ -316,6 +374,11 @@ class CityTerrainFile(TypedDict):
     resampleNote: str
     #: Set only where the DTM was patched under buildings put up after the AHN4 flight (`_src_dem.patch_post_ahn4`).
     postAhn4Patch: NotRequired[dict[str, object]]
+    #: Set by `_src_glo30` (Hyderabad): the credit the licence requires, the staged tile and its sha256, and the fetch date.
+    attribution: NotRequired[str]
+    sourceFile: NotRequired[str]
+    sourceSha256: NotRequired[str]
+    retrieved: NotRequired[str]
     #: Row-major, n*n, metres. Row 0 is the SOUTH edge (see the module header).
     h: list[float]
 
@@ -347,6 +410,8 @@ class CityContextFile(TypedDict):
     water: list[CityWater]
     green: list[CityGreen]
     roads: list[CityRoad]
+    #: Set when the features were clipped from a local archive (`_src_overture.clip_archive`): theme -> sha256 of the archive file read.
+    archive: NotRequired[dict[str, str]]
 
 
 class CityTree(TypedDict):
@@ -447,7 +512,8 @@ def _self_test() -> None:
     assert CRS.from_epsg(28992).name == "Amersfoort / RD New"
     assert "Japan Plane Rectangular CS IX" in CRS.from_epsg(6677).name, CRS.from_epsg(6677).name
     assert CRS.from_epsg(6697).is_geographic
-    assert all(a.local_crs in (28992, 6677) for a in AREAS.values())
+    assert CRS.from_epsg(32644).name == "WGS 84 / UTM zone 44N", CRS.from_epsg(32644).name
+    assert all(a.local_crs in (28992, 6677, 32644) for a in AREAS.values())
     assert len({a.id for a in AREAS.values()}) == len(AREAS)
 
     # (e) the species draw: tropical keeps Kolkata's tuple, temperate is broadleaf-only, an undecided group refuses.
@@ -464,6 +530,20 @@ def _self_test() -> None:
     arid = Area("x", "amsterdam", "X", LatLon(0.0, 0.0), 100, 28992, "BWh", tree_species=("palm",))
     assert arid.species_draw() == ("palm",), "an explicit draw overrides the Koppen default"
     assert all("palm" not in a.species_draw() for a in AREAS.values() if a.koppen[:1] in ("C", "D"))
+
+    # (g) Hyderabad: eight non-overlapping squares, measured Koppen Aw -> the tropical draw, no explicit species, its own Overture release.
+    hyd = [a for a in AREAS.values() if a.city == "hyderabad"]
+    assert [a.id for a in hyd] == ["jubilee-hills", "hitec-madhapur", "gachibowli-iiit", *HYDERABAD_WAVE2]
+    assert all(not AREAS[i].chm_mosaic for i in HYDERABAD_WAVE2), "WAVE2-PLAN section 4: every wave-2 square sits in one CHM tile"
+    assert all(a.koppen == "Aw" and a.tree_species is None and a.size_m == 2800 and a.local_crs == 32644 for a in hyd)
+    assert all(a.species_draw() == TROPICAL_SPECIES_DRAW for a in hyd)
+    assert all(a.release() == "2026-11-18.0" == OVERTURE_RELEASE_HYDERABAD for a in hyd)
+    assert AREAS["canal-ring"].release() == "2026-10-21.0" == OVERTURE_RELEASE, "Amsterdam must keep reading its own release"
+    for i, a in enumerate(hyd):
+        for b in hyd[i + 1:]:
+            wa, sa, ea, na = bounds(a)
+            wb, sb, eb, nb = bounds(b)
+            assert ea < wb or eb < wa or na < sb or nb < sa, f"{a.id} and {b.id} overlap"
 
     print(f"_city self-test: ok -- parity with _bangalore to {worst:.2e} m over {checked} lattice points + "
           f"{len(blr.WARDS)} centres x2 pads; sign test and CRS round trips pass for {len(AREAS)} area(s); "

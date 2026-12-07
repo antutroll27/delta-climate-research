@@ -8,8 +8,10 @@ import { allWards } from '../../src/data/cities.ts';
 const mPerDeg = (lat) => [111_320 * Math.cos((lat * Math.PI) / 180), 110_540];
 const havM = (a, b, c, d) => { const R = 6_371_008.8, r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 
-test('every Kolkata and Bengaluru area is registered, Baruipur deliberately without a station', () => {
+test('every Kolkata, Bengaluru and Hyderabad area is registered, Baruipur deliberately without a station', () => {
   assert.deepEqual(Object.keys(AREAS).sort(), ['in/bengaluru/indiranagar', 'in/bengaluru/mg-road', 'in/bengaluru/whitefield',
+    'in/hyderabad/ameerpet-punjagutta', 'in/hyderabad/financial-district', 'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur',
+    'in/hyderabad/hussain-sagar', 'in/hyderabad/jubilee-hills', 'in/hyderabad/kokapet-neopolis', 'in/hyderabad/moosapet-erragadda',
     'in/kolkata/ballygunge', 'in/kolkata/barrackpore', 'in/kolkata/baruipur']);
   assert.equal(stationFor('in/kolkata/baruipur'), null);
 });
@@ -70,7 +72,9 @@ import { gunzipSync } from 'node:zlib';
 test("each station's CPCB name is in CPCB's feed, within 100 m of the registered position", () => {
   /* Kolkata's against the 27 Sep capture; Bengaluru's against 5 Oct's (Kasturi Nagar was absent on 27 Sep). */
   const read = (f) => gunzipSync(readFileSync(new URL(`../fixtures/aqi/${f}`, import.meta.url))).toString('utf8');
-  const XML = { kolkata: read('cpcb-feed-2026-09-27T0500IST.xml.gz'), bengaluru: read('cpcb-feed-2026-10-05T0200IST.xml.gz') };
+  const XML = { kolkata: read('cpcb-feed-2026-09-27T0500IST.xml.gz'), bengaluru: read('cpcb-feed-2026-10-05T0200IST.xml.gz'),
+    /* Hyderabad's against 4 Dec 2026 20:00 IST, the live feed it was registered from. */
+    hyderabad: read('cpcb-feed-2026-12-04T2000IST.xml.gz') };
   for (const [key, st] of Object.entries(AREAS)) {
     if (!st) continue;
     const xml = XML[key.split('/')[1]];

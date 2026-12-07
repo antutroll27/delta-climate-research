@@ -43,6 +43,7 @@
  * fetching them.
  */
 
+import type { HyderabadAreaId } from '../../../data/hyderabad-copy.ts';
 import { DEFAULT_AREA, REGISTRY, splitKey, type AreaKey } from './registry.ts';
 
 /** The tool's URL root. The one literal; the data directory and every area page compose it. */
@@ -220,6 +221,55 @@ for (const [country, entry] of Object.entries(REGISTRY)) {
       if (areaEntry.drawable) SHIPPING.add(`${country}/${city}/${areaId}`);
     }
   }
+}
+
+/**
+ * THE OPTIONAL PER-AREA ARTEFACTS, and which areas DECLARE them (QA M10).
+ *
+ * `paths()` names eleven files for every drawable area. Six are the map's and every drawable area ships them; these five are
+ * optional, and a city that does not ship one used to request it anyway and log a 404 (Hyderabad: fifteen a load, its neighbours'
+ * prefetch included). Every consumer already treats a miss as "absent" (no street names, no footprint provenance, no canopy raster,
+ * no solar screen, no layer manifest), so NOT REQUESTING an undeclared file changes nothing but the request.
+ *
+ * AN AREA ABSENT FROM `DECLARED_OPTIONAL` DECLARES ALL FIVE: Kolkata, Bengaluru and Amsterdam keep exactly today's requests (their
+ * 404s included), so no frozen city moves. Only an area listed here is narrowed. `paths()` itself is unchanged (the layer registry
+ * reads its URLs to decide which layer rows exist); the fetch sites ask `declaresOptional` first.
+ */
+export const OPTIONAL_ARTEFACTS = ['labels', 'provenance', 'canopy', 'layers', 'pv'] as const;
+export type OptionalArtefact = (typeof OPTIONAL_ARTEFACTS)[number];
+
+/**
+ * HYDERABAD'S OPTIONAL ARTEFACTS, per area: FLIP HERE AT MERGE. Each list names the optional files that area ships, so add
+ * 'labels' ({area}-road-labels.geojson), 'provenance' ({area}-provenance.json) or 'canopy' ({area}-canopy.png) once the data
+ * agent's files are on disk; 'pv' (pv-{area}.json) also turns the Solar pane and the card's payback wording back on, and 'layers'
+ * ({area}-layers.json) the layer manifest. Every area ships its street names and footprint provenance; no canopy raster, layer
+ * manifest or PV screen yet.
+ */
+export const HYDERABAD_OPTIONAL_ARTEFACTS: Readonly<Record<HyderabadAreaId, readonly OptionalArtefact[]>> = {
+  'jubilee-hills': ['labels', 'provenance'],
+  'hitec-madhapur': ['labels', 'provenance'],
+  'gachibowli-iiit': ['labels', 'provenance'],
+  /* wave 2: the same two files, on disk for all five */
+  'moosapet-erragadda': ['labels', 'provenance'],
+  'ameerpet-punjagutta': ['labels', 'provenance'],
+  'hussain-sagar': ['labels', 'provenance'],
+  'kokapet-neopolis': ['labels', 'provenance'],
+  'financial-district': ['labels', 'provenance'],
+};
+
+const DECLARED_OPTIONAL: ReadonlyMap<string, readonly OptionalArtefact[]> = new Map(
+  Object.entries(HYDERABAD_OPTIONAL_ARTEFACTS).map(([area, list]) => [`in/hyderabad/${area}`, list] as const),
+);
+
+/** Whether area `key` ships optional artefact `a`: true for every area that declares nothing (today's behaviour), else its list. */
+export function declaresOptional(key: string, a: OptionalArtefact): boolean {
+  const list = DECLARED_OPTIONAL.get(key);
+  return list === undefined || list.includes(a);
+}
+
+/** The URL of an optional artefact of `key` to REQUEST, or null when the area does not declare it (so nothing is fetched). */
+export function optionalUrl(key: string, p: AreaPaths, a: OptionalArtefact): string | null {
+  return declaresOptional(key, a) ? p[a] : null;
 }
 
 /** The dev streaming build's pointer to the Amsterdam layer files on R2 (streaming/data-source.ts); same flat directory as the files it lists. */

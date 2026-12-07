@@ -28,6 +28,7 @@ export interface CityRef {
 export const CITIES: Readonly<Record<string, CityRef>> = {
   'in/kolkata': { name: 'Kolkata', cpcb_state: 'West Bengal', cpcb_city: 'Kolkata' },
   'in/bengaluru': { name: 'Bengaluru', cpcb_state: 'Karnataka', cpcb_city: 'Bengaluru' },
+  'in/hyderabad': { name: 'Hyderabad', cpcb_state: 'Telangana', cpcb_city: 'Hyderabad' },
 };
 
 /** The city an area key belongs to (`in/kolkata/ballygunge` → Kolkata), or null. */

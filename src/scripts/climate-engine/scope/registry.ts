@@ -46,6 +46,7 @@
    invariant is right: an area that SHIPS DATA must be in the published ward
    table, because shipsData is what puts it in the sitemap and the catalogue. */
 import { WARDS as WARD_TABLE } from '../../../data/wards.ts';
+import { CITIES, SMALL_CITY_MAX_AREAS } from '../../../data/cities.ts';
 import { AMSTERDAM_SHEET_AREAS, AMSTERDAM_SHEET_IDS } from '../../../data/sheets/amsterdam.ts';
 import type { AirNormals } from '../types.ts';
 
@@ -216,6 +217,47 @@ export const REGISTRY = {
           indiranagar: { shipsData: false, drawable: true },
           'mg-road': { shipsData: false, drawable: true },
           whitefield: { shipsData: false, drawable: true },
+        },
+      },
+      /* HYDERABAD: DRAWABLE since the release commit (plan: research/new-cities/hyderabad/PLAN-hyderabad-obos.md section 1.1;
+         AUDIT-final "release-commit checklist" 1). `shipsData` STAYS FALSE, as Bengaluru's and Canal Ring's did at their launches:
+         indexing follows `publishes`, so every page is noindex and out of the sitemap with no sitemap or robots code touched, until
+         the founder decides. EVERY registered Hyderabad area is drawable: the release ships the whole city at once, and
+         tests/unit/hyderabad-registry.test.mjs holds that, so an area registered later must be drawable in the same commit. The
+         names come from the ward table (src/data/cities.ts), as Bengaluru's do; `wards.ts` lists the city as RENDERABLE, never PUBLISHED.
+
+         `koppen` is MEASURED, not copied: Beck et al. (2023) 1 km 1991-2020, class Aw at all three centres and at all
+         twelve corners (P0-AUDIT section d). Hyderabad sits on an Aw/BSh edge (nearest BSh pixel 7.7 km from Jubilee Hills), so
+         a future area further south or east must measure its own class, never inherit this one. Aw gives the tropical
+         species draw, same as Kolkata and Bengaluru; no `tree_species` is needed.
+
+         `tier: 'geometry'` is the honest launch tier (plan section 4): the heat model has passed no check here, so the
+         city prints "Heat accuracy not yet checked for this city" (accuracy-claim.ts) until a pre-registered check passes and the founder
+         flips it. `airNormals` is IMD Begumpet (Hyderabad) 43128, 1991-2020. `data` is null for both: DC-URS is withdrawn
+         and no heatwave percentiles are measured for this city. It inherits India's pathway and INR costs. */
+      hyderabad: {
+        koppen: 'Aw',
+        tier: 'geometry',
+        tz: 'Asia/Kolkata',
+        airNormals: {
+          station: 'IMD Hyderabad (Begumpet) 43128',
+          period: '1991–2020',
+          source: 'IMD, Climatological Tables of Observatories in India 1991–2020 (National Data Centre, Pune), pp. 158–159',
+          measured: true,
+          maxC: [29.7, 32.5, 36.1, 38.2, 39.7, 35.1, 31.5, 30.5, 31.2, 31.4, 30.2, 29.2],
+          minC: [15.9, 18.3, 21.5, 24.5, 26.6, 24.4, 22.9, 22.5, 22.3, 20.9, 17.8, 15.3],
+        },
+        parkRadiusM: 50,
+        data: { heatwave: null, dcUrs: null },
+        areas: {
+          'jubilee-hills': { shipsData: false, drawable: true },
+          'hitec-madhapur': { shipsData: false, drawable: true },
+          'gachibowli-iiit': { shipsData: false, drawable: true },
+          'moosapet-erragadda': { shipsData: false, drawable: true },
+          'ameerpet-punjagutta': { shipsData: false, drawable: true },
+          'hussain-sagar': { shipsData: false, drawable: true },
+          'kokapet-neopolis': { shipsData: false, drawable: true },
+          'financial-district': { shipsData: false, drawable: true },
         },
       },
     },
@@ -545,6 +587,25 @@ export function areaKeysInCity(key: AreaKey): readonly AreaKey[] {
        list. The key itself stays in, so "including the key itself" holds even for a sheet key. */
     return candidate === key || COUNTRIES[country]!.cities[city]!.areas[parts.area]!.sheet !== true;
   });
+}
+
+/**
+ * The area the city picker's option opens, given the city's PUBLIC keys in declaration order (Hyderabad final audit NIT 1).
+ * A city of SMALL_CITY_MAX_AREAS or fewer opens on its first area, as the picker always has (Bengaluru keeps Indiranagar,
+ * so Kolkata pages do not change); a larger one opens on its declared showcase when that is public, else its first. Pure.
+ */
+export function pickerEntryKey(cityKeys: readonly AreaKey[], showcase: AreaKey | null): AreaKey | null {
+  const first = cityKeys[0] ?? null;
+  if (cityKeys.length <= SMALL_CITY_MAX_AREAS) return first;
+  return showcase !== null && cityKeys.includes(showcase) ? showcase : first;
+}
+
+/** `pickerEntryKey` for `key`'s city, from the registry's public keys and cities.ts's `showcase`. */
+export function cityPickerKey(key: AreaKey, publicKeys: readonly AreaKey[]): AreaKey {
+  const { country, city } = splitKey(key);
+  const inCity = publicKeys.filter((k) => { const p = splitKey(k); return p.country === country && p.city === city; });
+  const showcase = CITIES[city]?.showcase;
+  return pickerEntryKey(inCity, showcase === undefined ? null : `${country}/${city}/${showcase}` as AreaKey) ?? key;
 }
 
 /**

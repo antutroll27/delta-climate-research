@@ -86,11 +86,12 @@ test('the hourly record tracks every rung of every ladder, each once, and reads 
   const names = new Set(WARDS.flatMap((id) => candidatesFor(`in/bengaluru/${id}`).map((s) => s.cpcb_name)));
   for (const n of names) assert.ok(TRACKED.includes(n), `${n} is not recorded`);
   assert.equal(names.size, 8);
-  assert.equal(TRACKED.length, names.size + 2, 'Bengaluru\'s eight plus Kolkata\'s two, nothing else');
+  assert.equal(TRACKED.length, names.size + 2 + 13, 'Bengaluru\'s eight, Kolkata\'s two and the thirteen Hyderabad stations on its ladders, nothing else');
   const h = hourOf(FEED);
   assert.deepEqual(h.stations['Hombegowda Nagar, Bengaluru - KSPCB'], { pm25: 33, pm10: 49 });
   assert.deepEqual(h.stations['Kasturi Nagar, Bengaluru - KSPCB'], { pm25: null, pm10: null });
-  assert.ok(JSON.stringify(hourOf(LIVE)).length < 1200, 'one hour stays small');
+  /* a per-station bound, so it scales with TRACKED and stays tight: today 1,266 bytes for 23 stations (about 55 each) */
+  assert.ok(JSON.stringify(hourOf(LIVE)).length < TRACKED.length * 60 + 100, 'one hour stays small (60 bytes a tracked station plus 100)');
 });
 
 /* THE LADDER, DERIVED: after the nearest monitor, every other Bengaluru station in either
@@ -158,7 +159,9 @@ test('Whitefield with nothing reporting within 20 km is station_not_reporting, n
 });
 
 test('Kolkata has no ladder: each area is its one station, exactly as before', () => {
-  assert.deepEqual(Object.keys(FALLBACKS).sort(), ['in/bengaluru/indiranagar', 'in/bengaluru/mg-road', 'in/bengaluru/whitefield']);
+  assert.deepEqual(Object.keys(FALLBACKS).sort(), ['in/bengaluru/indiranagar', 'in/bengaluru/mg-road', 'in/bengaluru/whitefield',
+    'in/hyderabad/ameerpet-punjagutta', 'in/hyderabad/financial-district', 'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur',
+    'in/hyderabad/hussain-sagar', 'in/hyderabad/jubilee-hills', 'in/hyderabad/kokapet-neopolis', 'in/hyderabad/moosapet-erragadda']);
   assert.deepEqual(candidatesFor('in/kolkata/ballygunge'), [stationFor('in/kolkata/ballygunge')]);
   assert.deepEqual(candidatesFor('in/kolkata/barrackpore'), [stationFor('in/kolkata/barrackpore')]);
   assert.deepEqual(candidatesFor('in/kolkata/baruipur'), []);
@@ -331,5 +334,7 @@ test('a stale relay (or the feed off) is the honest unavailable state for Bengal
 
 test('every Bengaluru station is registered, and Kolkata\'s areas are unchanged', () => {
   assert.deepEqual(Object.keys(AREAS).sort(), ['in/bengaluru/indiranagar', 'in/bengaluru/mg-road', 'in/bengaluru/whitefield',
+    'in/hyderabad/ameerpet-punjagutta', 'in/hyderabad/financial-district', 'in/hyderabad/gachibowli-iiit', 'in/hyderabad/hitec-madhapur',
+    'in/hyderabad/hussain-sagar', 'in/hyderabad/jubilee-hills', 'in/hyderabad/kokapet-neopolis', 'in/hyderabad/moosapet-erragadda',
     'in/kolkata/ballygunge', 'in/kolkata/barrackpore', 'in/kolkata/baruipur']);
 });

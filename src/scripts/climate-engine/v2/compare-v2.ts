@@ -21,3 +21,39 @@ export function bindCompareLinks(ctx: ShellCtx): void {
   });
   mirror();
 }
+
+/**
+ * THE INTRO IS KOLKATA'S (QA M1, M7). PairedBenchV2.astro's intro names "Ballygunge is KMC Ward 68", true of a Kolkata pair only, and
+ * says nothing about why this page's 13:00 differs from the map's: Compare runs both sides under ONE fixed illustrative forcing
+ * (compare/reference-forcing.ts SCREENING_REFERENCE), the map under the city's own weather, so a Hyderabad visitor saw HITEC at
+ * 45.3 °C here and 35.5 °C on the map. For a Hyderabad pair the Ballygunge sentence goes and the forcing sentence follows "one pinned
+ * forcing record". The static page is untouched, so every other pair (Kolkata's included) reads exactly as before; Bengaluru's and
+ * Amsterdam's pairs are frozen and still print the Kolkata sentence (add their prefix to `NO_KMC_CITIES` to fix them).
+ */
+export const KMC_SENTENCE = 'Ballygunge is KMC Ward 68: its figures are taken inside the ward boundary, the rest of its 1.8 km square is context.';
+export const FORCING_SENTENCE = 'That record is one fixed illustrative reference, not this city\'s weather, so the temperatures here differ from the map\'s at the '
+  + 'same hour: read each side\'s cooling, not its temperature.';
+const NO_KMC_CITIES: readonly string[] = ['in/hyderabad/'];
+const PINNED = 'one pinned forcing record.';
+
+/** The intro paragraph for a pair whose ward A is `areaKey` (pure): unchanged unless the pair is in a city listed above. */
+export function compareIntro(original: string, areaKey: string): string {
+  if (!NO_KMC_CITIES.some((c) => areaKey.startsWith(c))) return original;
+  return original.replace(` ${KMC_SENTENCE}`, '').replace(PINNED, `${PINNED} ${FORCING_SENTENCE}`);
+}
+
+export function bindCompareIntro(ctx: ShellCtx): void {
+  const { root, cleanup } = ctx;
+  const select = $<HTMLSelectElement>(root, '[data-input="ward-a"]');
+  const paras = [...root.querySelectorAll<HTMLElement>('[data-panel="settings"] > p.body-s, p.cmp-phone-note')]
+    .filter((p) => p.textContent?.includes(KMC_SENTENCE));
+  const originals = paras.map((p) => p.textContent ?? '');
+  const sync = (): void => {
+    const key = select?.value ?? '';
+    paras.forEach((p, i) => { const want = compareIntro(originals[i] ?? '', key); if (p.textContent !== want) p.textContent = want; });
+  };
+  /* the controller fills the select (replaceChildren) on every state change, and a pick fires `change` */
+  observe(cleanup, select, { childList: true }, sync);
+  on(cleanup, select, 'change', sync);
+  sync();
+}

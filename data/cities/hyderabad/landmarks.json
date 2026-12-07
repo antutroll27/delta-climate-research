@@ -1,0 +1,166 @@
+{
+ "source": "Wikidata P625 (coordinate location), CC0",
+ "retrieved": "2026-12-06",
+ "landmarks": [
+  {
+   "area": "jubilee-hills",
+   "name": "Peddamma temple",
+   "qid": "Q7159040",
+   "lat": 17.430646,
+   "lon": 78.40499,
+   "minAreaM2": 1000.0,
+   "url": "https://www.wikidata.org/wiki/Q7159040",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "jubilee-hills",
+   "name": "State Art Gallery",
+   "qid": "Q125768244",
+   "lat": 17.43659,
+   "lon": 78.39769,
+   "minAreaM2": 1000.0,
+   "url": "https://www.wikidata.org/wiki/Q125768244",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "jubilee-hills",
+   "name": "Jubilee Hills Check Post metro station",
+   "qid": "Q64038090",
+   "lat": 17.42819,
+   "lon": 78.41371,
+   "minAreaM2": 2000.0,
+   "url": "https://www.wikidata.org/wiki/Q64038090",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "hitec-madhapur",
+   "name": "Avasa Hotel",
+   "qid": "Q111401971",
+   "lat": 17.44982,
+   "lon": 78.38215,
+   "minAreaM2": 4000.0,
+   "url": "https://www.wikidata.org/wiki/Q111401971",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "hitec-madhapur",
+   "name": "Raidurg metro station",
+   "qid": "Q58814837",
+   "lat": 17.44219,
+   "lon": 78.3772,
+   "minAreaM2": 1900.0,
+   "url": "https://www.wikidata.org/wiki/Q58814837",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "gachibowli-iiit",
+   "name": "IIIT Hyderabad",
+   "qid": "Q1666653",
+   "lat": 17.445612,
+   "lon": 78.349733,
+   "minAreaM2": 7000.0,
+   "url": "https://www.wikidata.org/wiki/Q1666653",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "gachibowli-iiit",
+   "name": "Gachibowli Indoor Stadium",
+   "qid": "Q5516201",
+   "lat": 17.448161,
+   "lon": 78.345172,
+   "minAreaM2": 4000.0,
+   "url": "https://www.wikidata.org/wiki/Q5516201",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "ameerpet-punjagutta",
+   "name": "Ameerpet metro station",
+   "qid": "Q56701862",
+   "lat": 17.435688,
+   "lon": 78.444594,
+   "minAreaM2": 4400.0,
+   "url": "https://www.wikidata.org/wiki/Q56701862",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "ameerpet-punjagutta",
+   "name": "Hyderabad Central",
+   "qid": "Q5953861",
+   "lat": 17.426401,
+   "lon": 78.453079,
+   "minAreaM2": 2700.0,
+   "url": "https://www.wikidata.org/wiki/Q5953861",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "ameerpet-punjagutta",
+   "name": "Punjagutta Metro Station",
+   "qid": "Q58814848",
+   "lat": 17.428522,
+   "lon": 78.451219,
+   "minAreaM2": 2500.0,
+   "url": "https://www.wikidata.org/wiki/Q58814848",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "hussain-sagar",
+   "name": "Prasads IMAX",
+   "qid": "Q7238450",
+   "lat": 17.412842,
+   "lon": 78.465879,
+   "minAreaM2": 4100.0,
+   "url": "https://www.wikidata.org/wiki/Q7238450",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "name": "SAS Crown",
+   "qid": "Q141253578",
+   "lat": 17.4015,
+   "lon": 78.3394,
+   "minAreaM2": 10700.0,
+   "url": "https://www.wikidata.org/wiki/Q141253578",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "name": "Andhra Bank Kokapet branch",
+   "qid": "Q73525866",
+   "lat": 17.38984,
+   "lon": 78.32914,
+   "minAreaM2": 700.0,
+   "url": "https://www.wikidata.org/wiki/Q73525866",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "financial-district",
+   "name": "Sheraton Hyderabad Hotel",
+   "qid": "Q111401991",
+   "lat": 17.42165,
+   "lon": 78.3374,
+   "minAreaM2": 2000.0,
+   "url": "https://www.wikidata.org/wiki/Q111401991",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "financial-district",
+   "name": "HDFC Bank Financial District branch",
+   "qid": "Q66651932",
+   "lat": 17.421772,
+   "lon": 78.338676,
+   "minAreaM2": 2100.0,
+   "url": "https://www.wikidata.org/wiki/Q66651932",
+   "retrieved": "2026-12-06"
+  },
+  {
+   "area": "financial-district",
+   "name": "HDFC Bank Golf View, Nanakramguda branch",
+   "qid": "Q132161690",
+   "lat": 17.419266,
+   "lon": 78.353615,
+   "minAreaM2": 1100.0,
+   "url": "https://www.wikidata.org/wiki/Q132161690",
+   "retrieved": "2026-12-06"
+  }
+ ]
+}

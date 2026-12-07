@@ -3,8 +3,10 @@
 import { COMPARE_ITEM, RAIL_ORDER, sectionOf, type RailId } from '../../../scripts/climate-engine/v2/sections.ts';
 import { DEFAULT_AREA_PATH } from '../../../scripts/climate-engine/scope/paths.ts';
 import { ICON } from './icons.ts';
-interface Props { current: RailId; hasData: boolean; areaName: string }
-const { current, hasData, areaName } = Astro.props;
+/* `unavailable`: a section this area's page has no data for although the area draws, with the reason as its tooltip (QA M5: Solar
+   where no pv file is declared, scope/paths.ts `declaresOptional`). Absent for every page that passes nothing: no button moves. */
+interface Props { current: RailId; hasData: boolean; areaName: string; unavailable?: Partial<Record<RailId, string>> }
+const { current, hasData, areaName, unavailable } = Astro.props;
 const onCompare = current === 'compare';
 ---
 <nav class="rail" id="v2Rail" data-hud aria-label="OBOS sections">
@@ -22,8 +24,9 @@ const onCompare = current === 'compare';
         return <li><a class="nav-item" href={DEFAULT_AREA_PATH} title={label}>{svg}<span class="nav-label">{label}</span></a></li>;
       }
       const off = sectionOf(id).needsData && !hasData;
+      const why = off ? undefined : unavailable?.[id];
       return <li><button class="nav-item" type="button" data-section={id} aria-current={id === 'overview' ? 'true' : 'false'}
-        disabled={off} title={off ? `Nothing ships for ${areaName}` : label}>{svg}<span class="nav-label">{label}</span></button></li>;
+        disabled={off || why !== undefined} title={off ? `Nothing ships for ${areaName}` : why ?? label}>{svg}<span class="nav-label">{label}</span></button></li>;
     })}
   </ul>
   <button class="nav-item rail-pin" type="button" data-menu-pin aria-pressed="true">

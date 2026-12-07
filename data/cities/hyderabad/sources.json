@@ -1,0 +1,180 @@
+{
+ "city": "hyderabad",
+ "retrieved": "2026-12-06",
+ "note": "Raw inputs of every Hyderabad layer (terrain, context, canopy, buildings). sha256 and sizes are from the research folder MANIFEST.md and P1-STAGING.md (every archive re-verified 7/7 on 2026-12-06); raw data is never committed. Surface and LST sources join in P2c.",
+ "sources": [
+  {
+   "id": "overture-water",
+   "role": "water polygons and centrelines (context)",
+   "name": "Overture Maps base/water",
+   "release": "2026-11-18.0",
+   "archive": "overture-water-2026-11-18.0.parquet",
+   "bytes": 994791,
+   "sha256": "3add9f1c8bd0c856ba9992f9b5c0d941001b51ece39fc564bdcd52f6beba2ea6",
+   "rows": 1436,
+   "origin": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=base/type=water/* (leaves the bucket about mid-January 2027; read from the archive only)",
+   "licence": "ODbL 1.0 (OpenStreetMap-derived, per-feature sources.license)"
+  },
+  {
+   "id": "overture-roads",
+   "role": "carriageways (context)",
+   "name": "Overture Maps transportation/segment",
+   "release": "2026-11-18.0",
+   "archive": "overture-segments-2026-11-18.0.parquet",
+   "bytes": 63831733,
+   "sha256": "3c7a2535041714079d37eafe5b5f770201184e04df1bf5e5d795573608314204",
+   "rows": 444100,
+   "origin": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=transportation/type=segment/*",
+   "licence": "ODbL 1.0 (OpenStreetMap-derived)"
+  },
+  {
+   "id": "overture-buildings",
+   "role": "footprints (buildings layer, clipped by centroid per area)",
+   "name": "Overture Maps buildings/building",
+   "release": "2026-11-18.0",
+   "archive": "overture-buildings-2026-11-18.0.parquet",
+   "bytes": 211928468,
+   "sha256": "7c051a96daa928328a11ab16707a1d930ca70d91d95cdd065eb9fd8ecc9936b6",
+   "rows": 1692010,
+   "licence": "ODbL 1.0 (every source record in the extract carries ODbL-1.0)"
+  },
+  {
+   "id": "overture-landuse",
+   "role": "green land use (context; includes class national_park for KBR National Park)",
+   "name": "Overture Maps base/land_use",
+   "release": "2026-11-18.0",
+   "archive": "overture-landuse-2026-11-18.0.parquet",
+   "bytes": 1720703,
+   "sha256": "938ba2057c6e0608ea49ba27044ed3dc20a5854b52d48f08d8374345cfe0299e",
+   "rows": 6161,
+   "origin": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=base/type=land_use/* (leaves the bucket about mid-January 2027; read from the archive only)",
+   "licence": "ODbL 1.0 (OpenStreetMap-derived, every row)"
+  },
+  {
+   "id": "glo30",
+   "role": "terrain surface model (a DSM, not bare earth)",
+   "name": "Copernicus DEM GLO-30",
+   "file": "Copernicus_DSM_COG_10_N17_00_E078_00_DEM.tif",
+   "bytes": 39667884,
+   "sha256": "8828d5074e5f76527e2cd4d20a00bbd121e4b5376821ec2e7ee2a5e782c1dee7",
+   "origin": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N17_00_E078_00_DEM/Copernicus_DSM_COG_10_N17_00_E078_00_DEM.tif",
+   "licence": "Copernicus DEM licence: free of charge, attribution required; the credit uses the licence's Art. 6(b) modified-data notice and its Art. 6(c) liability sentence (the P4 licence audit read the CDSE copy of the licence PDF)",
+   "doi": "10.5270/ESA-c5d3d65",
+   "requiredCredit": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+  },
+  {
+   "id": "chm-v2",
+   "role": "canopy height",
+   "name": "Meta/WRI global canopy height model v2 (dinov3_global_chm_v2_ml3)",
+   "origin": "s3://dataforgood-fb-data/forests/v2/global/dinov3_global_chm_v2_ml3/chm/<zoom-10 quadkey>.tif",
+   "tiles": [
+    "1233013312",
+    "1233013313"
+   ],
+   "access": "anonymous windowed reads (/vsis3/), nothing downloaded; jubilee-hills reads a VRT over both tiles (seam lon 78.39844)",
+   "licence": "CC BY 4.0",
+   "note": "The two tiles disagree across their shared edge in the source itself: mean height of the 10 columns either side of the seam is 3.06 m (west) and 2.40 m (east) over Jubilee Hills' rows."
+  },
+  {
+   "id": "koppen",
+   "role": "climate class (measured at the 15 points of each square, P0-AUDIT d)",
+   "name": "Beck et al. 2023 Koppen-Geiger 1991-2020, 1 km",
+   "file": "1991_2020/koppen_geiger_0p00833333.tif",
+   "sha256": "2130f0071dfb2904947d8ec3a0d807fac71004df76e769262004f1602e4d6a13",
+   "zipSha256": "bb84453d4541f1a0bc5a804ead83f483c19ce70f16a5197f6d3a7b6a63e65562",
+   "origin": "https://ndownloader.figshare.com/files/61012822",
+   "figshareFile": 61012822,
+   "doi": "10.6084/m9.figshare.21789074.v2",
+   "result": "Aw at all 15 points of all three squares",
+   "licence": "CC BY 4.0",
+   "citation": "Beck et al. 2023, Sci. Data 10, 724"
+  },
+  {
+   "id": "open-buildings-2.5d",
+   "role": "building heights: the median of band 2 over positive pixels in each footprint (buildings layer; ladder rungs ob25d / ob25d-unverified)",
+   "name": "Open Buildings 2.5D Temporal, 2023, EPSG:32644",
+   "files": [
+    {
+     "file": "tile_8qaURWYP6Fk.tif",
+     "bytes": 1607240277,
+     "sha256": "24031126a8749c90221ff4abb4516c280850b02b00911b7fa6e596f31845a799"
+    },
+    {
+     "file": "tile_0PX-jEEaiBo.tif",
+     "bytes": 848247904,
+     "sha256": "cd47a9f567e06a22a3764819d5e25130f72bc5a070ea3e465a0283a518f31cd6"
+    },
+    {
+     "file": "tile_f00yNfQ-CZo.tif",
+     "bytes": 318136252,
+     "sha256": "97a0539929c8d50f838dc0b949c40c1b3a5f355d87a4d6f06028f6470c019397",
+     "note": "read by kokapet-neopolis only (with tile_0PX-jEEaiBo); fetched 6 Dec 2026 for wave 2"
+    }
+   ],
+   "licence": "CC BY 4.0 or ODbL 1.0 at the user's election; used here under ODbL 1.0 (founder decision E1)"
+  },
+  {
+   "id": "utglobus",
+   "role": "independent height cross-check only (hCheck; never blended into h)",
+   "name": "UT-GLOBUS, Asia/Hyderabad",
+   "file": "Hyderabad.gpkg",
+   "sha256": "eb5c7e38803d3e1fbc3bba707d260dd5362b7487ffb6f5b56c53c6b769b74c2c",
+   "licence": "CC BY 4.0",
+   "bytes": 374214656
+  },
+  {
+   "id": "height-rule",
+   "role": "the pre-registered Open Buildings median rule (r = 1.0, 80 % band -6.22 / +7.05 m valid up to 40 m, flag max > 1.5 x median); a committed copy of the research folder's height-rule/rule.json",
+   "file": "height-rule.json",
+   "sha256": "20a8585285d782f16825b8aa15bba19b8285112b2922a797b5f6d691f05c10c9",
+   "committed": "data/cities/hyderabad/height-rule.json"
+  },
+  {
+   "id": "landmark-heights-v2",
+   "role": "published and floors-based anchors (ladder rungs published / floors)",
+   "file": "landmark-heights-all-nocomment.csv",
+   "sha256": "5cbde22dca5c201a85ec35e832acec48937620a812df4dbcfb2883efb493bd9c",
+   "note": "Rows with best_height_basis published (high|medium) or floors estimate (high|medium), not under construction or proposed; filed/EC values and the HEIGHTS-STATEMENT claim-8 names are excluded. Per-row source URLs travel in each building's hRef."
+  },
+  {
+   "id": "towers-audited",
+   "role": "published tower heights (ladder rung published)",
+   "file": "towers-audited.csv",
+   "sha256": "dc00cbe9a38fd398fe817df197041b224a822e7d9955e76c36f462e9e7bffe5c",
+   "note": "Group 'A published', used in the audited stats, footprint match ok, confidence high or medium, status completed, no audit flag."
+  },
+  {
+   "id": "ob-stats-oracle",
+   "role": "parity oracle only: the research run's per-footprint Open Buildings median/max; every footprint the build shares with it must reproduce it to 1e-6 m",
+   "file": "ob_stats.csv",
+   "sha256": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"
+  },
+  {
+   "id": "landmark-heights-wave2",
+   "role": "published and floors-based anchors for the five wave-2 squares (ladder rungs published / floors)",
+   "files": [
+    {
+     "file": "wave2-sanathnagar-moosapet.csv",
+     "sha256": "72233f5828b1065e4470a9a62f80d47f3a0946c014582a4795d87267266573f7"
+    },
+    {
+     "file": "wave2-ameerpet-punjagutta.csv",
+     "sha256": "00693efc7c181fd6da76885ac98e44d164d603787f5674d34e81c3b59843ef59"
+    },
+    {
+     "file": "wave2-hussainsagar-necklace.csv",
+     "sha256": "8993285878ed7152f0f6f048ec376fbcbbd0655618507e8a27350a31993ba686"
+    },
+    {
+     "file": "wave2-kokapet-neopolis.csv",
+     "sha256": "3d4697a8e0c584ac890283874c07c14925151c2a4ce09fe2218e6466a593badb"
+    },
+    {
+     "file": "wave2-financial-district.csv",
+     "sha256": "94065b68f6b526b92635d0d9756bda02ed69065444ba76e0838e07077e32b896"
+    }
+   ],
+   "note": "next-areas/wave2/heights/*.csv (REPORT.md). Every do_not_use reason honoured; +4 m ground allowance on residential floors with no podium/stilt (the v2 table's rule at 97e10ef0); read by the wave-2 squares only."
+  }
+ ]
+}

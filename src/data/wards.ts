@@ -74,7 +74,11 @@ export const WARDS: readonly Ward[] = PUBLISHED_CITIES.flatMap((c) => [...wardsO
  * That is the honest state rather than a gap: the catalogue must not advertise
  * files that are not on disk, and the map must not refuse data that is.
  */
-export const RENDERABLE_CITIES: readonly string[] = ['kolkata', 'bengaluru', 'amsterdam'];
+/* 'hyderabad' is listed so the registry can NAME its areas (scope/resolve.ts label() reads this table at module load).
+   Whether an area is routed, switched to or opened is the scope registry's `drawable` flag, never this list; Amsterdam's
+   31 streamed sheets are listed here the same way and stay `drawable: false`. Not PUBLISHED: no provenance record, STAC
+   item or tileset exists for Hyderabad, the split Bengaluru has. */
+export const RENDERABLE_CITIES: readonly string[] = ['kolkata', 'bengaluru', 'amsterdam', 'hyderabad'];
 
 export const RENDERABLE_WARDS: readonly Ward[] =
   RENDERABLE_CITIES.flatMap((c) => [...wardsOfCity(c)]);

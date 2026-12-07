@@ -32,6 +32,15 @@ export const METAR_STATIONS: Readonly<Record<string, readonly MetarStation[]>> =
   amsterdam: [
     { icao: 'EHAM', name: 'Schiphol airport', lat: 52.315, lon: 4.79 },
   ],
+  /* Two, and the NEARER per area is used (by area-centre distance from cities.ts): Begumpet for all eight (wave 1: 6.7, 9.7 and
+     13.4 km against Rajiv Gandhi at 22.0, 24.0 and 25.6 km; wave 2: Moosapet 5.1 / 24.9, Ameerpet 2.9 / 22.7, Hussain Sagar 3.2 / 21.9,
+     Kokapet 15.4 / 20.1, Financial District 13.6 / 22.9 km). Begumpet (VOHY) is a city airport that goes quiet from about
+     01:30 to 05:30 IST; Rajiv Gandhi (VOHS) reports through the night and is the rural reference. Coordinates are the
+     stations' own aviationweather.gov records. */
+  hyderabad: [
+    { icao: 'VOHY', name: 'Begumpet airport', lat: 17.453, lon: 78.468 },
+    { icao: 'VOHS', name: 'Rajiv Gandhi airport', lat: 17.233, lon: 78.429 },
+  ],
 });
 
 /** Every station any city reads — the API's allow-list. */

@@ -49,13 +49,16 @@ function stripComments(src) {
 test('the registry still NAMES Dubai (the scope code relies on it) but the gate excludes it', () => {
   assert.ok(AREA_KEYS.includes('ae/dubai/creek'), 'Dubai left the registry -- the scope code needs to name it');
   /* The public set is DEFINED as the drawable keys (the next test pins the derivation), so the count is the drawable count: Kolkata (3)
-     + Bengaluru (3) + Amsterdam's canal ring (1) = 7 after plan Task A12 (6 before). It is never "everything but /ae/": the registry holds
-     other not-yet-drawable areas too. */
+     + Bengaluru (3) + Amsterdam's canal ring (1) = 7 after plan Task A12 (6 before), plus every Hyderabad area since its release commit
+     (READ from the registry, so its later areas need no edit here). It is never "everything but /ae/": the registry holds other
+     not-yet-drawable areas too. */
+  const hyderabad = Object.keys(REGISTRY.in.cities.hyderabad.areas).map((a) => `in/hyderabad/${a}`);
   const drawable = AREA_KEYS.filter((k) => {
     const { country, city, area } = splitKey(k);
     return REGISTRY[country].cities[city].areas[area].drawable;
   });
-  assert.equal(PUBLIC_AREA_KEYS.length, 7, 'Kolkata (3) + Bengaluru (3) + Amsterdam canal ring (1)');
+  assert.equal(PUBLIC_AREA_KEYS.length, 7 + hyderabad.length, 'Kolkata (3) + Bengaluru (3) + Amsterdam canal ring (1) + Hyderabad');
+  for (const k of hyderabad) assert.ok(PUBLIC_AREA_KEYS.includes(k), `${k} is public`);
   assert.deepEqual([...PUBLIC_AREA_KEYS].sort(), drawable.sort());
   assert.ok(PUBLIC_AREA_KEYS.includes('nl/amsterdam/canal-ring'));
   assert.ok(AREA_KEYS.length > PUBLIC_AREA_KEYS.length, 'something registered is still not public');

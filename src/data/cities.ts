@@ -106,6 +106,14 @@ export interface CityRecord {
   readonly showcase?: string;
 }
 
+/**
+ * The largest city that still behaves as the first three did (Hyderabad final audit S4 and NIT 1). A city with MORE areas
+ * prefetches only its showcase and the two areas nearest the open one (climate-engine/ward-prefetch.ts), and the city picker
+ * opens it on its showcase (climate-engine/scope/registry.ts `pickerEntryKey`). Kolkata and Bengaluru have three, so their
+ * prefetch and their picker option are exactly what they were.
+ */
+export const SMALL_CITY_MAX_AREAS = 3;
+
 const KOLKATA_WARDS: readonly WardRecord[] = [
   { id: 'ballygunge', name: 'Bally<em>gunge</em>', zone: 'Urban Core · Ward 68',
     body: 'Kolkata Municipal Corporation, Ward 68',
@@ -168,6 +176,67 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
 ];
 
 /**
+ * HYDERABAD, fourth city, geometry tier (plan: research/new-cities/hyderabad/PLAN-hyderabad-obos.md section 1.1;
+ * P0-AUDIT.md section e and "Changes the build must make" 7-11).
+ *
+ * `body` NAMES THE 2016 GHMC WARDS ONLY, MEASURED by intersecting each 2.8 km square with the GHMC 150-ward layout
+ * (OSM relations fetched 2026-12-06, agreeing with DataMeet's 2018 export to 0.1 %): Jubilee Hills is 68.4 % ward 95
+ * Jubilee Hills; HITEC-Madhapur is 79.8 % ward 104 Kondapur; Gachibowli-IIIT is 73.3 % ward 105 Gachibowli plus 26.6 %
+ * ward 106 Serilingampally. The 2026 reorganisation into three corporations and 300 wards has no published boundary
+ * file, so no body line names a 2026 corporation or a 2026 ward; the methods card says so in one sentence
+ * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east), so the square is
+ * named and keyed Jubilee Hills (founder decision D5).
+ *
+ * `swatch` is a neutral stand-in for the founder's visual review.
+ *
+ * DRAWABLE, announced and NOT indexed (release commit; AUDIT-final checklist 2, founder decision D6): `since` / `showcase` make the
+ * NEW CITY card announce Hyderabad (newest arrival wins, so it takes the card from Amsterdam) and open HITEC-Madhapur;
+ * `shipsData` stays false in registry.ts, so the pages are noindex and out of the sitemap, as Bengaluru's and Amsterdam's were.
+ *
+ * `veg` IS MEASURED: round(fvc_mean, 3) of surface-meta.json, the Sentinel-2 FVC that scripts/export-surface-rasters.py
+ * wrote for each area (fvc_mean 0.3516 / 0.1904 / 0.4204); tests/unit/hyderabad-registry.test.mjs holds the two equal to
+ * three places, the Amsterdam rule.
+ */
+const HYDERABAD_WARDS: readonly WardRecord[] = [
+  { id: 'jubilee-hills', name: 'Jubilee <em>Hills</em>', zone: 'Hillside Residential',
+    body: 'Hyderabad · 2016 GHMC ward 95 (Jubilee Hills)',
+    lat: 17.4300, lon: 78.4100, veg: 0.352, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#b08d57,#6fcad6 58%,#093a3e)' },
+  { id: 'hitec-madhapur', name: 'HITEC <em>Madhapur</em>', zone: 'IT Corridor',
+    body: 'Hyderabad · 2016 GHMC ward 104 (Kondapur)',
+    lat: 17.4435, lon: 78.3772, veg: 0.190, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#6fcad6,#b08d57 55%,#093a3e)' },
+  { id: 'gachibowli-iiit', name: 'Gachibowli <em>IIIT</em>', zone: 'Campus · IT Fringe',
+    body: 'Hyderabad · 2016 GHMC wards 105–106 (Gachibowli, Serilingampally)',
+    lat: 17.4480, lon: 78.3420, veg: 0.420, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#9fb98a,#6fcad6 58%,#093a3e)' },
+  /* WAVE 2 (founder-approved names and body lines, 6 Dec 2026; research next-areas/wave2/WAVE2-PLAN.md section 2). The body
+     lines name 2016 GHMC wards, MEASURED as for wave 1; Kokapet-Neopolis lies outside the 2016 limit and is named by its revenue
+     mandal, and the Financial District's south edge crosses into Gandipet mandal. `veg` is round(fvc_mean, 3) of surface-meta.json
+     (0.1757 / 0.2643 / 0.2035 / 0.2230 / 0.2869). Zones and swatches are neutral stand-ins for the founder's visual review. */
+  { id: 'moosapet-erragadda', name: 'Moosapet–<em>Erragadda</em>', zone: 'Dense Residential',
+    body: 'Hyderabad · 2016 GHMC wards 117, 101 (Moosapet, Erragadda) and 9 others',
+    lat: 17.4570, lon: 78.4205, veg: 0.176, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#8a9aa0,#6fcad6 58%,#093a3e)' },
+  { id: 'ameerpet-punjagutta', name: 'Ameerpet–<em>Punjagutta</em>', zone: 'Commercial Core',
+    body: 'Hyderabad · 2016 GHMC wards 98, 97 (Ameerpet, Somajiguda) and 9 others',
+    lat: 17.4360, lon: 78.4475, veg: 0.264, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#b08d57,#8a9aa0 55%,#093a3e)' },
+  { id: 'hussain-sagar', name: 'Hussain Sagar–<em>Necklace Road</em>', zone: 'Lakefront',
+    body: 'Hyderabad · 2016 GHMC ward 91 (Khairatabad) and 5 others',
+    lat: 17.4250, lon: 78.4745, veg: 0.204, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#6fcad6,#8a9aa0 55%,#093a3e)' },
+  { id: 'kokapet-neopolis', name: 'Kokapet–<em>Neopolis</em>', zone: 'Urban Edge',
+    body: 'Hyderabad · Gandipet mandal, Rangareddy · outside the 2016 GHMC limit',
+    lat: 17.3920, lon: 78.3380, veg: 0.223, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#9fb98a,#8a9aa0 58%,#093a3e)' },
+  { id: 'financial-district', name: 'Financial District–<em>Nanakramguda</em>', zone: 'Office District',
+    body: 'Hyderabad · 2016 GHMC ward 105 (Gachibowli) · south edge in Gandipet mandal, Rangareddy',
+    lat: 17.4220, lon: 78.3440, veg: 0.287, footprintM: 2800,
+    swatch: 'radial-gradient(circle at 40% 40%,#8a9aa0,#9fb98a 58%,#093a3e)' },
+];
+
+/**
  * A city's cell size is DERIVED from its wards, never typed in beside them.
  *
  * Typing it in is how the two drift: 384 cells over a 1400 m ward yields arrays
@@ -192,6 +261,9 @@ export const CITIES: Record<string, CityRecord> = {
   amsterdam: { id: 'amsterdam', name: 'Amsterdam', country: 'Netherlands',
     cellMeters: declaredCellMeters(AMSTERDAM_WARDS), wards: AMSTERDAM_WARDS,
     since: '2026-11-07', showcase: 'canal-ring' },
+  hyderabad: { id: 'hyderabad', name: 'Hyderabad', country: 'India',
+    cellMeters: declaredCellMeters(HYDERABAD_WARDS), wards: HYDERABAD_WARDS,
+    since: '2026-12-07', showcase: 'hitec-madhapur' },
 };
 
 export const CITY_OF: Record<string, string> = Object.fromEntries(
