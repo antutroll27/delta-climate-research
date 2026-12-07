@@ -22,7 +22,7 @@ import { HEIGHT_BADGE } from '../../src/data/hyderabad-copy.ts';
  *     B2), "Checked" in Jubilee Hills and "Not yet checked" everywhere else, never Validated or Calibrated; the 80 % band only on
  *     `ob25d`, worded "likely X–Y m", or "up to Y m" where its lower end is at the fill height (rule L2); a cited source link on
  *     `published` / `floors`; the fill wording; and the Floors row shown ONLY on the `floors` rung, printing the sourced count
- *     (`hFloors`, e.g. My Home Twitza 20), hidden on every other rung (height-provenance.ts `showFloorsRow`);
+ *     (`hFloors`, e.g. TCS Deccan Park 9), hidden on every other rung (height-provenance.ts `showFloorsRow`);
  *   · the methods card's 2016-wards sentence and the ground (terrain) note in the credits;
  *   · the Air card naming the nearest station and its distance, from a stubbed /api/air-quality built from stations.ts;
  *   · the phone credit chip naming Natural Earth.
