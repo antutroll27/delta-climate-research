@@ -38,8 +38,9 @@ The canvas is 1200×630 px. The text sits on a 56 px left and right margin.
 4. **White papers `/white-papers/<slug>` and the index.** The paper number as a thin outlined ghost on faint stars.
    - Tag: "White paper". Eyebrow: "WP/0n — <series>".
    - Headline: the title, bold then light.
-   - The index card uses the same layout, with "White papers" as the headline and no number.
+   - The index card uses the same layout, with "White papers" as the headline and no number. Tag "White papers", eyebrow "Research notes", headline "White *papers*." Approved by the founder on 2026-12-08.
 5. **Projects `/projects/<slug>` and the index.** Tag: "Case study". Eyebrow: "CS/0n — <field>".
+   - The index card: tag "Case study", eyebrow "Case studies", headline "Ongoing *projects*." Approved by the founder on 2026-12-08.
    - Project Kolkata: the Ballygunge twin with a scrim.
    - Mangrove Blue Carbon and Sustainable Materials Trading: procedural contour lines (stroke `#1c2a2c`), as on their pages.
 6. **OBOS tools:**
@@ -48,6 +49,7 @@ The canvas is 1200×630 px. The text sits on a 56 px left and right margin.
 7. **Area pages `/heat-map/<country>/<city>/<area>`.** The area's own twin, Dark view at 13:00 peak, with the UI hidden and a scrim.
    - Tag: "OBOS". Eyebrow: "<CITY> · Urban heat twin".
    - Headline: the area name HTML from `src/data/cities.ts` (e.g. `HITEC <em>Madhapur</em>`), so the card always matches the page.
+   - Gachibowli IIIT is set all bold, with no `<em>` split: the founder chose this on 2026-12-08 because the light-weight "IIIT" read as "IIT" in small previews.
 8. **Default:** team, standards, uncertainty, attribution, blog, climate-highlights and 404 (veg-styles is a dev mockup without Base.astro and carries no card). Contour lines.
    - Tag: "deltaclimate.earth". Eyebrow: "Research-led climate intelligence".
    - Headline: "Between the data *and the decision*."
