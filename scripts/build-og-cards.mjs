@@ -137,12 +137,28 @@ function background(bg) {
 const strip = (svg) => svg.replace(/class="[^"]*"/, '').replace('<svg', '<svg width="100%" height="100%" preserveAspectRatio="xMidYMax meet"');
 const step = (n, label, svg) => `<div><div class="ic">${strip(svg)}</div><div class="lb">${n} · ${label}</div></div>`;
 
+/**
+ * The headline with its cyan full stop, set so the stop and a split word can never wrap apart.
+ *  - A headline that ends in </em> takes the stop INSIDE the em (an inline-block), so it cannot land alone on a new line.
+ *  - Bold glued straight to <em> (Bally<em>gunge</em>) is one word: bold + light go in one nowrap span.
+ *    A space or dash before <em> (Hussain Sagar–<em>Necklace Road</em>) is left alone, so it still wraps after the dash.
+ *  - A headline with no final em (Gachibowli IIIT) keeps its last word and the stop in one nowrap span.
+ */
+function headlineHtml(headline, dot) {
+  const stop = `<span class="dot" style="color:${dot}">.</span>`;
+  const lastWord = /([^\s<>]+)$/;
+  const h = headline.endsWith('</em>') ? `${headline.slice(0, -'</em>'.length)}${stop}</em>`
+    : lastWord.test(headline) ? headline.replace(lastWord, `<span style="white-space:nowrap">$1${stop}</span>`)
+    : headline + stop;
+  return h.replace(/([^\s<>–—-]+)(<em>[\s\S]*?<\/em>)/g, '<span style="white-space:nowrap">$1$2</span>');
+}
+
 function cardHtml(c) {
   const calc = c.bg.kind === 'calc';
   const dot = calc ? '#2a8f9c' : '#6fcad6';
   const brand = `<div class="brand"><img src="${LOGO}" alt=""><span>Delta<i style="color:${dot}">·</i>Climate<i style="color:${dot}">·</i>Research</span></div>`;
   const tag = c.tag ? `<div class="tag">${c.tag}</div>` : '';
-  const head = `<div class="eyebrow">${c.eyebrow}</div><h1 style="font-size:${c.size}px">${c.headline}<span class="dot" style="color:${dot}">.</span></h1>`;
+  const head = `<div class="eyebrow">${c.eyebrow}</div><h1 style="font-size:${c.size}px">${headlineHtml(c.headline, dot)}</h1>`;
   const body = calc
     ? `<div class="head-top">${head}</div><div class="steps">${step(1, 'Good', goodIll('cement'))}${step(2, 'Origin &amp; route', INPUT_ILL.origin)}${step(3, 'Import date', INPUT_ILL.date)}${step(4, 'Net mass', INPUT_ILL.mass)}</div>`
     : `<div class="foot">${head}</div>`;
@@ -175,21 +191,26 @@ h1 em{font-style:normal;font-weight:200;display:inline-block}
 }
 
 const browser = await chromium.launch({ headless: true });
+try {
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
 for (const card of OG_CARDS) {
   await page.setContent(cardHtml(card), { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   // Long names (Financial District–Nanakramguda) step down until two lines fit in 1088 px.
-  await page.evaluate(() => {
+  const fit = await page.evaluate(() => {
     const h = document.querySelector('h1');
     let s = parseFloat(getComputedStyle(h).fontSize);
-    const lines = () => h.getBoundingClientRect().height / (s * 1.02);
-    while ((h.scrollWidth > 1088 || lines() > 2.05) && s > 48) { s -= 2; h.style.fontSize = `${s}px`; }
+    const fits = () => h.scrollWidth <= 1088 && h.getBoundingClientRect().height / (s * 1.02) <= 2.05;
+    while (!fits() && s > 48) { s -= 2; h.style.fontSize = `${s}px`; }
+    return { fits: fits(), size: s };
   });
+  if (!fit.fits) throw new Error(`${card.file}: the headline does not fit in two lines even at ${fit.size}px`);
   for (let q = 88; ; q -= 6) {
     const buf = await page.screenshot({ type: 'jpeg', quality: q });
     if (buf.length <= MAX_BYTES) { writeFileSync(`${OUT}/${card.file}`, buf); console.log(card.file, q, buf.length); break; }
     if (q <= 52) throw new Error(`${card.file}: ${buf.length} bytes even at quality ${q}`);
   }
 }
-await browser.close();
+} finally {
+  await browser.close();
+}
