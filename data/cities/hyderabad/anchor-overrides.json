@@ -1,5 +1,5 @@
 {
-  "note": "Floors anchors re-typed from a primary source. Applied by scripts/_src_obheights.apply_overrides after the landmark tables are read; the research csvs are not edited. An override refuses unless the table still gives the footprint a floors anchor of wasM (floors above ground x the table use's storey height, no ground allowance), or no anchor at all when wasM is null.",
+  "note": "Anchors re-typed from a primary source, and the quotes that state an anchored number where the table has no quote column. Applied by scripts/_src_obheights.apply_overrides after the landmark tables are read (table \"wave2\": after the wave-2 merge, in the wave-2 areas only); the research csvs are not edited. An override refuses unless the table still gives the footprint an anchor of wasRung (floors unless field is \"rung\", from published) and wasM (a floors anchor is floors above ground x the table use's storey height, no ground allowance), or no anchor at all when wasM is null. quoteParts: the parts the quote states the floor count in. quotes: attached to an anchor whose table row has no quote; the sourceUrl must be one the anchor cites. completionSources: a second, dated (by June 2023), non-Wikipedia source for a 2023 completion (S2); none recorded.",
   "overrides": [
     {
       "overtureId": "1aa8c761-2b41-4907-9be0-f80fabff0c1c",
@@ -27,6 +27,41 @@
       "corroboration": "https://aurorealty.com/blog/galaxy-the-future-of-commercial-advancements/ (developer's own blog): \"Ground plus 24 floors and 4 basements, about 100 metres\"; \"Floor to floor height 4.2 metres\". The tables' 105 m came only from Wikipedia's List of tallest buildings in Hyderabad, which is CTBUH-derived and refused as a sole source (E5).",
       "retrieved": "2026-12-06",
       "completionSearch": "7 Dec 2026: no dated non-Wikipedia source puts Galaxy complete by the end of 2023. aurorealty.com says 'Ready to occupy' on pages last updated 2026 (the blog's 2019 date is its first-publication date, before completion); web searches for an inauguration, tenant move-in or occupancy certificate found only undated listings (one gives 2022, another 2030). The tables' 2023 came only from the CTBUH-derived Wikipedia list (E5), so the completion gate refuses this footprint and it keeps the Open Buildings rung; this override is not applied until a dated source is added here."
+    },
+    {
+      "overtureId": "8ff53e1e-674b-4e7b-a7a7-2cf27132a41e",
+      "name": "Amazon Development Center",
+      "field": "rung",
+      "from": "published",
+      "value": "office/IT",
+      "table": "wave2",
+      "floors": 15,
+      "wasM": 86.0,
+      "sourceUrl": "https://www.aboutamazon.in/news/workplace/amazons-largest-office-building-is-in-hyderabad",
+      "quote": "While the first three floors are usually referred to as the ‘amenity floors’, the remaining 12 floors are referred to as the ‘office floors’.",
+      "quoteParts": [
+        3,
+        12
+      ],
+      "corroboration": "The table's 86 m (282 ft) came from AFP / Bloomberg search snippets whose pages were never opened (the row's own note); the owner page it cites states no height (Fable final audit M1). 3 amenity + 12 office floors = 15 above ground, x 4.0 m (office/IT) = 60 m.",
+      "retrieved": "2026-12-07"
     }
-  ]
+  ],
+  "quotes": [
+    {
+      "overtureId": "5db6133a-1c33-48f4-bda9-4a93d59fe66e",
+      "name": "Continental Hospitals, Nanakramguda",
+      "sourceUrl": "https://continentalhospitals.com/about-us/",
+      "quote": "With 585 beds and more than 50 specialties, the healthcare institution is spread across 18 floors (1.4 million sq. ft)",
+      "retrieved": "2026-12-07"
+    },
+    {
+      "overtureId": "471de128-c08e-46e5-8059-de07680f9679",
+      "name": "TCS Deccan Park",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Deccan_Park_(building)",
+      "quote": "The centre has been set up in 11 acres (45,000 m2) of land, with a built-up area around 320,000 sq ft (9 floors).",
+      "retrieved": "2026-12-07"
+    }
+  ],
+  "completionSources": []
 }

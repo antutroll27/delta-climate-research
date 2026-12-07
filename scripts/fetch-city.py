@@ -66,16 +66,20 @@ def fetch_buildings_hyderabad(area: Area) -> None:
     rule = obh.load_rule(os.path.join(_city.data_dir(area.city), "height-rule.json"))
     gate: obh.Gate = {}
     unapplied: list[str] = []
+    valued: dict[str, obh.ValueRefusal] = {}
+    ov_path = os.path.join(_city.data_dir(area.city), "anchor-overrides.json")
+    overrides = obh.read_overrides(ov_path)
     anchors = obh.read_anchors(os.path.join(raw, "heights", "landmark-heights-all-nocomment.csv"), os.path.join(raw, "heights", "towers-audited.csv"),
-                               gate=gate)
-    anchors = obh.apply_overrides(anchors, obh.read_overrides(os.path.join(_city.data_dir(area.city), "anchor-overrides.json")), gate, unapplied)
+                               gate=gate, dated=obh.read_completion_sources(ov_path), value_refused=valued)
+    anchors = obh.apply_overrides(anchors, [o for o in overrides if o.table == "v1"], gate, unapplied)
     held = {k: v for k, v in sorted(gate.items()) if v is not None}
-    print(f"  completion gate held {len(held)} v1 footprints {held}; overrides not applied {unapplied}")
+    print(f"  completion gate held {len(held)} v1 footprints {held}; values refused {dict(sorted(valued.items()))}; overrides not applied {unapplied}")
     if obh.is_wave2(area):
         skipped: dict[str, list[str]] = {}
         wave2 = obh.read_wave2_anchors([os.path.join(raw, "heights", n) for n in obh.WAVE2_CSVS], skipped=skipped)
-        anchors = obh.anchors_for(area, anchors, wave2)
+        anchors = obh.apply_overrides(obh.anchors_for(area, anchors, wave2), [o for o in overrides if o.table == "wave2"])
         print(f"  wave-2 anchors {len(wave2)} footprint ids; rows skipped by reason {dict((k, len(v)) for k, v in sorted(skipped.items()))}")
+    anchors = obh.attach_quotes(anchors, obh.read_quotes(ov_path))
     doc, rep = obh.build_area(area, raw, TODAY, rule, anchors)
     problems = validate_buildings_file(area, doc)
     assert not problems, problems
