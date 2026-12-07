@@ -1452,6 +1452,11 @@ def gh5b(areas: Sequence[Area]) -> GuardRecord:
 # G9_BLOCK x G9_BLOCK cells (instances are jittered inside their 10 m cell). The mutation moves the PNG: the moved raster at a cell centre is
 # the shipped raster at `m.inv(centre)`, which for a flip or the transpose is exactly another cell centre.
 
+#: HEADROOM (measured 7 Dec 2026, Fable final audit NIT 5; no threshold moved). North-up rho per square against the 0.2 limit: Kokapet 0.249
+#: (1.25x, the thin one), Financial District 0.322, Moosapet 0.501, HITEC 0.541, Gachibowli 0.663, Jubilee Hills 0.665, Hussain Sagar 0.678,
+#: Ameerpet 0.737. Worst control against the 2x ratio (it must be <= north-up / 2): Gachibowli transpose 0.156 vs 0.332 (north-up 4.25x
+#: its worst control), Financial District E-W flip 0.101 vs 0.161 (3.19x); Kokapet's worst is 0.038 vs 0.125. A rebuild can fail Kokapet
+#: on the floor with no frame error: re-measure before reading a G9 failure there as a mirror.
 G9_RULE: Final = Rule(lower_better=False, limit=0.2, ratio=2.0, shifts=False, floor=0.05)
 G9_BLOCK: Final = 4
 #: Wave 2 (6 Dec 2026, MEASURED before this change): a block at least half under the context layer's water polygons is left out. Open water
@@ -1593,6 +1598,9 @@ def gh10(areas: Sequence[Area]) -> GuardRecord:
 # less a 150 m edge. A mutation moves the MESH (sampled at `m.inv`, as G6). Both the committed mesh (row 0 = south) and the exported file
 # (row 0 = north, read back as terrain.ts reads it) are judged, so it stands in for G6 and G8 together.
 
+#: HEADROOM (measured 7 Dec 2026, Fable final audit NIT 5; no threshold moved). Moosapet north-up r 0.202 against the 0.15 limit (1.35x).
+#: Worst flip 0.054 (N-S) against the 2x ratio's 0.101; worst 100 m shift 0.113 (W) against the 1.1x margin's 0.184. Mesh and export read
+#: alike. A weak correlation in absolute terms: a rebuild of the terrain or the surface objects could fail the floor with no frame error.
 G11_RULE: Final = Rule(lower_better=False, limit=0.15, ratio=2.0, margin=1.1, floor=0.05)
 G11_STEP_M: Final = 2.0
 G11_CELL_M: Final = 10.0
