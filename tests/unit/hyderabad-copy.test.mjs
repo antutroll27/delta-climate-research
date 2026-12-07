@@ -273,6 +273,22 @@ test('the card: the number, one small line, a band only on a satellite estimate 
   assert.equal(heightCardHtml(p, 9, 5), null, 'an index the arrays do not cover prints nothing of its own');
 });
 
+/* Amendment 8 drift guard: the pipeline (scripts/_src_obheights.py) writes the towers sentence into every area's heightNote and the
+   front end prints HEIGHTS_TOWERS in the tooltip; the two are one sentence, so they may never differ again. */
+test('the towers sentence inside every Hyderabad heightNote (data and served file) is exactly HEIGHTS_TOWERS', () => {
+  const read = (rel) => JSON.parse(readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8'));
+  for (const k of ALL_KEYS) {
+    const id = k.split('/')[2];
+    for (const [where, note] of [[`data/cities/hyderabad/${id}-buildings.json heightNote`, read(`data/cities/hyderabad/${id}-buildings.json`).heightNote],
+      [`public/heat-map/data/${id}.json heightsNote`, read(`public/heat-map/data/${id}.json`).heightsNote]]) {
+      assert.equal(typeof note, 'string', where);
+      const towers = note.match(/For towers,[^]*?\.(?=\s|$)/g);
+      assert.deepEqual(towers, [HEIGHTS_TOWERS], `${where}: one towers sentence, equal to HEIGHTS_TOWERS`);
+      assert.ok(!note.includes('take published heights'), `${where}: Amendment 8's dropped clause is back`);
+    }
+  }
+});
+
 /* Fable FE re-check N3: the phrase is tied to the file's own height source, not to the file's shape. */
 test('N3: "as measured in" takes its year from the file\'s source; no year, or another city\'s height source, prints no phrase', () => {
   const card = (file) => heightCardHtml(parseHeightProvenance(file, 5), 2, 18.0).replace(/^.*<small>/, '');
