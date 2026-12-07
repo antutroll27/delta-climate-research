@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "og:cards": "node --import tsx scripts/build-og-cards.mjs",
     "dev": "astro dev",
     "build": "node scripts/verify-served-data.mjs && astro build && node scripts/prune-dist-assets.mjs && node scripts/check-maplibre-worker.mjs",
     "preview": "astro preview",
