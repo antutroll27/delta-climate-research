@@ -467,6 +467,9 @@ test('the document title, canonical and social tags follow the ward', async ({ p
     ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute('content') ?? null,
     description: document.querySelector('meta[name="description"]')?.getAttribute('content') ?? null,
     twitterTitle: document.querySelector('meta[name="twitter:title"]')?.getAttribute('content') ?? null,
+    ogImage: document.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? null,
+    ogImageAlt: document.querySelector('meta[property="og:image:alt"]')?.getAttribute('content') ?? null,
+    twitterImage: document.querySelector('meta[name="twitter:image"]')?.getAttribute('content') ?? null,
   }));
 
   const before = await read();
@@ -496,6 +499,10 @@ test('the document title, canonical and social tags follow the ward', async ({ p
   expect(after.ogTitle).toContain('Baruipur');
   expect(after.twitterTitle).toContain('Baruipur');
   expect(after.description).toContain('Baruipur');
+  expect(after.ogImage, 'the link-preview image still shows the ward the page was '
+    + 'opened at while og:url names the one on screen').toContain('area-in-kolkata-baruipur.jpg');
+  expect(after.twitterImage).toContain('area-in-kolkata-baruipur.jpg');
+  expect(after.ogImageAlt).toContain('Baruipur');
 
   /* AND NONE OF THEM STILL NAMES THE OLD WARD, which a `toContain` on the new name
      alone would not catch: a writer that appended rather than replaced would

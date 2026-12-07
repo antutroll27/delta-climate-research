@@ -15,7 +15,6 @@ import { projects } from './src/data/projects.ts';
 // Same idea, one layer up: an area page's indexability is its `shipsData` flag, so
 // the sitemap reads the registry rather than keeping a list of heat-map routes.
 import { areaPageIndexable } from './src/scripts/climate-engine/scope/public-routes.ts';
-import { DEFAULT_AREA_PATH } from './src/scripts/climate-engine/scope/paths.ts';
 
 /**
  * Vercel functions in `npm run dev`.
@@ -86,9 +85,9 @@ const sitemapFilter = (page) => {
   // — but only once it has the explainer copy. Until then it is noindex like any
   // other coming-soon page, and this line comes out with the placeholder.
   if (path === '/cbam/') return false;
-  // THE HEAT-MAP ROUTES. /heat-map itself is no longer a page — it is a redirect
-  // to DEFAULT_AREA_PATH, and Astro leaves redirect routes out of the sitemap, so
-  // there is nothing here to say about it. What IS indexable is one page per area,
+  // THE HEAT-MAP ROUTES. /heat-map itself is no longer a view — it is a hand-written
+  // forwarding stub (src/pages/heat-map/index.astro), and the startsWith test below
+  // already keeps it out of the sitemap. What IS indexable is one page per area,
   // and the test is the area's own `shipsData` flag read through the registry —
   // the same mechanism as `published` above, for the same reason: `noindex` on the
   // page and absence from the sitemap are then driven by ONE fact and cannot drift.
@@ -143,27 +142,16 @@ export default defineConfig({
   //
   // A `redirects` ENTRY, not `Astro.redirect` in a page: this build is static (no
   // `output` here, so Astro defaults to static) and `Astro.redirect` needs a server
-  // to run on. What this emits is a prerendered stub — `dist/heat-map/index.html`,
+  // to run on. What this emits is a prerendered stub — `dist/cbam-calculator/index.html`,
   // carrying a meta-refresh, `robots: noindex` and a canonical pointing at the
   // destination — verified against the `/cbam-calculator` entry that has been doing
   // this job here for months.
   //
-  // /heat-map WAS the tool. It is now one URL per area, so the bare route has no
-  // view of its own to render: keeping it as a second page showing Ballygunge would
-  // put two URLs on one view, which is the thing the route change exists to remove,
-  // and turning it into a chooser would insert a click between the nav and the
-  // instrument. So it redirects, and every in-app link that used to point at it —
-  // the nav, the Explore link in the stage and in PairedBench — now points at
-  // DEFAULT_AREA_PATH directly, so nobody inside the site pays the hop.
-  //
-  // TRAILING SLASHES: the key is written bare, exactly as the cbam entry is, because
-  // the emitted stub is a directory index and answers to both spellings. The TARGET
-  // carries one, because it must be byte-identical to the destination page's own
-  // canonical or the redirect costs a second hop that Vercel and `astro preview`
-  // would resolve differently.
+  // /heat-map is NOT here: it is src/pages/heat-map/index.astro, a hand-written
+  // stub with the same meta-refresh, noindex and canonical, plus the og: tags
+  // Astro's stub cannot carry (the four-city link-preview card).
   redirects: {
     '/cbam-calculator': '/cbam/cbam-calculator',
-    '/heat-map': DEFAULT_AREA_PATH,
   },
   integrations: [
     // Omit <lastmod> until routes have content-owned modification dates. A

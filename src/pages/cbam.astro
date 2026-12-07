@@ -17,9 +17,11 @@ import Base from '../layouts/Base.astro';
 import Nav from '../components/layout/Nav.astro';
 import Footer from '../components/layout/Footer.astro';
 import SoonTide from '../components/states/SoonTide.astro';
+import { ogProps } from '../data/og-cards.ts';
 ---
 
 <Base
+  {...ogProps('cbam.jpg')}
   title="CBAM explained — Delta Climate Research"
   description="What the EU Carbon Border Adjustment Mechanism is, which goods and exporters it reaches, and what it costs — written for exporters being asked for embedded-emissions data for the first time. Currently in preparation."
   noindex

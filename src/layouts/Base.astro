@@ -5,6 +5,7 @@ import SpeedInsights from '@vercel/speed-insights/astro';
 // Fonts are self-hosted via @font-face in global.css (Mona Sans, Noplato Mono).
 import 'lenis/dist/lenis.css';
 import '../styles/global.css';
+import { ogProps } from '../data/og-cards.ts';
 
 interface Props {
   title?: string;
@@ -19,11 +20,15 @@ interface Props {
   ogType?: 'website' | 'article';
   /** OBOS pages pass 'v2': rendered as <html data-ui="v2">, which every v2 selector is keyed on. Pages without it carry no data-ui. */
   ui?: 'v2';
+  /** Link-preview card: spread `ogProps(file)` from src/data/og-cards.ts. Absent = the default card. */
+  ogImage?: string;
+  ogImageAlt?: string;
 }
 
 const BRAND_DESCRIPTION =
   'A full-stack, interdisciplinary climate studio uniting science, technology, policy, and finance to turn decision-grade measurement into defensible strategy.';
 
+const DEFAULT_OG = ogProps('default.jpg');
 const {
   title = 'Delta Climate Research — Research-led climate intelligence',
   description = BRAND_DESCRIPTION,
@@ -32,11 +37,12 @@ const {
   structuredData,
   ogType = 'website',
   ui,
+  ogImage: ogImagePath = DEFAULT_OG.ogImage,
+  ogImageAlt = DEFAULT_OG.ogImageAlt,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const ogImage = new URL('/images/og-card.jpg', Astro.site).href;
-const ogImageAlt = 'Delta Climate Research — research-led climate intelligence';
+const ogImage = new URL(ogImagePath, Astro.site).href;
 
 // Structured data: only truthfully-assertable facts (public founder email; no
 // `sameAs` until real socials exist). `Astro.site!` relies on `site` being set in

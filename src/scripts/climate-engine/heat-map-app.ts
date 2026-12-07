@@ -81,6 +81,7 @@ import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
 import { floorsApproximate, floorsHeader, heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
 import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
+import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
 import { wardSummary, validatedSentence, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf } from './solar-copy.ts';
@@ -4037,21 +4038,21 @@ export function mountHeatMap(): () => void {
   }
 
   /**
-   * EVERY HEAD TAG THAT RESTATES THE AREA, and which of the three values it carries.
+   * EVERY HEAD TAG THAT RESTATES THE AREA, and which of the five values it carries.
    *
-   * A LIST RATHER THAN SEVEN ASSIGNMENTS, because the set is Base.astro's to decide
+   * A LIST RATHER THAN ELEVEN ASSIGNMENTS, because the set is Base.astro's to decide
    * and it grows: the layout already prints the title three times and the canonical
    * URL twice, and the next social card added there would be one more stale
    * statement nobody thought to enrol. The guard in
    * tests/unit/heat-map-console-coherence.test.mjs reads Base.astro for every tag
-   * whose value is `{title}`, `{description}` or `{canonical}` and fails if this
-   * list does not cover it — so the enrolment is checked against the layout rather
+   * whose value is `{title}`, `{description}`, `{canonical}`, `{ogImage}` or
+   * `{ogImageAlt}` and fails if this list does not cover it — so the enrolment is checked against the layout rather
    * than against someone's memory of it.
    *
    * `document.title` is not in here because it is a property rather than an
    * attribute; it is written beside the loop, from the same string.
    */
-  const WARD_META: ReadonlyArray<{ sel: string; attr: string; of: 'title' | 'description' | 'url' }> = [
+  const WARD_META: ReadonlyArray<{ sel: string; attr: string; of: 'title' | 'description' | 'url' | 'image' | 'imageAlt' }> = [
     { sel: 'meta[name="description"]', attr: 'content', of: 'description' },
     { sel: 'link[rel="canonical"]', attr: 'href', of: 'url' },
     { sel: 'meta[property="og:title"]', attr: 'content', of: 'title' },
@@ -4059,6 +4060,10 @@ export function mountHeatMap(): () => void {
     { sel: 'meta[property="og:url"]', attr: 'content', of: 'url' },
     { sel: 'meta[name="twitter:title"]', attr: 'content', of: 'title' },
     { sel: 'meta[name="twitter:description"]', attr: 'content', of: 'description' },
+    { sel: 'meta[property="og:image"]', attr: 'content', of: 'image' },
+    { sel: 'meta[property="og:image:alt"]', attr: 'content', of: 'imageAlt' },
+    { sel: 'meta[name="twitter:image"]', attr: 'content', of: 'image' },
+    { sel: 'meta[name="twitter:image:alt"]', attr: 'content', of: 'imageAlt' },
   ];
 
   /**
@@ -4089,12 +4094,12 @@ export function mountHeatMap(): () => void {
   function updateDocumentMeta() {
     const foreign = STREAM_ON ? foreignArea() : null;
     if (foreign !== null) {
-      /* A STREAMED AREA HAS NO PAGE: the address is Canal Ring's with `?area=F4`, and the tags that name the PAGE (canonical, og:url) must go on naming Canal Ring's,
+      /* A STREAMED AREA HAS NO PAGE: the address is Canal Ring's with `?area=F4`, and the tags that name the PAGE (canonical, og:url, the preview image and its alt) must go on naming Canal Ring's,
          query-free. Only what the reader sees (the tab, the description) names the open area; `resolve(state.ward)` would describe it as "registered, no artefacts". */
       const title = streamSurfaces!.title(foreign), description = streamSurfaces!.description(foreign);
       document.title = title;
       for (const { sel, attr, of } of WARD_META) {
-        if (of !== 'url') document.head.querySelector(sel)?.setAttribute(attr, of === 'title' ? title : description);
+        if (of === 'title' || of === 'description') document.head.querySelector(sel)?.setAttribute(attr, of === 'title' ? title : description);
       }
       return;
     }
@@ -4102,16 +4107,19 @@ export function mountHeatMap(): () => void {
     const title = areaPageTitle(scope);
     const description = areaPageDescription(scope);
     const path = areaPath(state.ward);
+    const imagePath = `/og/${areaOgFile(state.ward)}`;
+    const imageAlt = areaOgAlt(scope.area.name, scope.city.name);
     document.title = title;
     for (const { sel, attr, of } of WARD_META) {
       const node = document.head.querySelector(sel);
       if (!node) continue;
-      if (of === 'url') {
+      if (of === 'url' || of === 'image') {
+        /* The preview image is addressed like the URL: the tag's own absolute value, path swapped. */
         const was = node.getAttribute(attr);
-        if (was) node.setAttribute(attr, new URL(path, was).toString());
+        if (was) node.setAttribute(attr, new URL(of === 'url' ? path : imagePath, was).toString());
         continue;
       }
-      node.setAttribute(attr, of === 'title' ? title : description);
+      node.setAttribute(attr, of === 'title' ? title : of === 'imageAlt' ? imageAlt : description);
     }
   }
 

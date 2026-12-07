@@ -206,7 +206,7 @@ const HYDERABAD_WARDS: readonly WardRecord[] = [
     body: 'Hyderabad · 2016 GHMC ward 104 (Kondapur)',
     lat: 17.4435, lon: 78.3772, veg: 0.190, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#6fcad6,#b08d57 55%,#093a3e)' },
-  { id: 'gachibowli-iiit', name: 'Gachibowli <em>IIIT</em>', zone: 'Campus · IT Fringe',
+  { id: 'gachibowli-iiit', name: 'Gachibowli IIIT', zone: 'Campus · IT Fringe',
     body: 'Hyderabad · 2016 GHMC wards 105–106 (Gachibowli, Serilingampally)',
     lat: 17.4480, lon: 78.3420, veg: 0.420, footprintM: 2800,
     swatch: 'radial-gradient(circle at 40% 40%,#9fb98a,#6fcad6 58%,#093a3e)' },

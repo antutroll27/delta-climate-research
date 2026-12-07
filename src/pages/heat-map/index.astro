@@ -1,0 +1,39 @@
+---
+/* /heat-map has no view of its own: it forwards to the default area, exactly as
+   the old `redirects` stub did (meta-refresh, noindex, canonical to the target).
+   It is a page rather than a `redirects` entry only so a shared /heat-map link
+   carries the four-city preview card; Astro's stub emits no og: tags. */
+import { DEFAULT_AREA_PATH } from '../../scripts/climate-engine/scope/paths.ts';
+import { ogProps } from '../../data/og-cards.ts';
+
+const target = new URL(DEFAULT_AREA_PATH, Astro.site).href;
+const { ogImage, ogImageAlt } = ogProps('heat-map.jpg');
+const image = new URL(ogImage, Astro.site).href;
+const title = 'OBOS — Urban Heat Explorer · Delta Climate Research';
+const description = 'Urban heat twins of Kolkata, Bengaluru, Hyderabad and Amsterdam.';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <meta http-equiv="refresh" content={`0;url=${DEFAULT_AREA_PATH}`} />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={target} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Delta Climate Research" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={new URL('/heat-map/', Astro.site).href} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+  </head>
+  <body><a href={DEFAULT_AREA_PATH}>Open the Urban Heat Explorer</a></body>
+</html>

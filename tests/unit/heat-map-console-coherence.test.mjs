@@ -140,10 +140,13 @@ async function readOrFail(url, why) {
  * the day it was written and to stop agreeing the next time a social card is added.
  * Reading the layout is what makes the next tag covered automatically.
  */
+/* Base.astro's variable name -> the `of` WARD_META files it under. */
+const WARD_VALUE = { canonical: 'url', ogImage: 'image', ogImageAlt: 'imageAlt' };
+
 function wardVaryingHeadTags(baseSrc) {
   const found = [];
   for (const [, tag, attrs] of baseSrc.matchAll(/<(meta|link)\b([^>]*?)\/?>/g)) {
-    const bound = attrs.match(/\b(content|href)=\{(title|description|canonical)\}/);
+    const bound = attrs.match(/\b(content|href)=\{(title|description|canonical|ogImage|ogImageAlt)\}/);
     if (!bound) continue;
     const [, attr, value] = bound;
     /* The selector the runtime writer would have to use, built from whichever
@@ -156,7 +159,7 @@ function wardVaryingHeadTags(baseSrc) {
     found.push({
       sel: `${tag}[${id[1]}="${id[2]}"]`,
       attr,
-      of: value === 'canonical' ? 'url' : value,
+      of: WARD_VALUE[value] ?? value,
     });
   }
   return found;
@@ -184,10 +187,10 @@ test('every per-page head tag the layout renders is enrolled in the ward project
   const code = await appSource();
 
   const required = wardVaryingHeadTags(baseSrc);
-  assert.ok(required.length >= 5,
+  assert.ok(required.length >= 11,
     `Base.astro yielded only ${required.length} per-page head tags. It renders the `
     + 'title in <title>, og:title and twitter:title, the description in three more '
-    + 'and the canonical URL in two -- a number this small means the matcher has '
+    + 'the canonical URL in two and the preview image and its alt in two each -- a number this small means the matcher has '
     + 'stopped finding them and this test is passing over an empty list');
 
   const declared = code.match(/const WARD_META[^=]*=\s*\[([\s\S]*?)\n\s*\];/);
@@ -208,7 +211,7 @@ test('every per-page head tag the layout renders is enrolled in the ward project
   for (const want of required) {
     const got = enrolled.find((e) => e.sel === want.sel);
     assert.ok(got,
-      `Base.astro renders \`${want.sel}\` from the page's own {${want.of === 'url' ? 'canonical' : want.of}} `
+      `Base.astro renders \`${want.sel}\` from the page's own {${Object.keys(WARD_VALUE).find((k) => WARD_VALUE[k] === want.of) ?? want.of}} `
       + 'and heat-map-app.ts never rewrites it. After an in-place ward switch that '
       + 'tag still describes the ward the page was opened at, while the URL beside '
       + 'it describes the one on screen. Add it to WARD_META.');
