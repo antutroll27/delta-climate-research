@@ -46,15 +46,38 @@ async function clickByName(page, name) {
   await page.waitForTimeout(2500);
 }
 
+/** Waits for `selector` to match, or throws: a Dark or Peak click that did not take must never reach a screenshot. */
+async function mustHold(page, selector, what) {
+  try { await page.waitForSelector(selector, { timeout: 8000 }); }
+  catch { throw new Error(`${page.url()}: ${what} did not take effect (no ${selector})`); }
+}
+
+/** The instrument writes "SELECTING ENGINE" into #simBackend until its map and engine are up (shell-v2.ts whenInstrumentReady). */
+async function instrumentReady(page) {
+  try {
+    await page.waitForFunction(() => { const b = document.getElementById('simBackend'); return b !== null && !/SELECTING ENGINE/.test(b.textContent ?? ''); }, null, { timeout: 60_000 });
+  } catch { throw new Error(`${page.url()}: the instrument never finished selecting its engine`); }
+}
+
 async function capture(browser, url, out, obos) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2, userAgent: UA });
-  await page.goto(url, { waitUntil: 'load', timeout: 90_000 });
-  await page.waitForTimeout(10_000);
-  if (obos) { await clickByName(page, 'Dark'); await clickByName(page, '13:00 Peak'); await page.waitForTimeout(6000); }
-  await page.addStyleTag({ content: HIDE_UI });
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: out, type: 'jpeg', quality: 92 });
-  await page.close();
+  try {
+    await page.goto(url, { waitUntil: 'load', timeout: 90_000 });
+    await page.waitForTimeout(10_000); // a floor: the render-ready signals below can fire before the first frames settle
+    if (obos) {
+      await instrumentReady(page);
+      await clickByName(page, 'Dark');
+      await mustHold(page, '[data-pref="theme"][data-v="dark"][aria-pressed="true"]', 'the Dark theme');
+      await clickByName(page, '13:00 Peak');
+      await mustHold(page, '#segPhase button[data-p="peak"].on', 'the 13:00 Peak phase');
+      await page.waitForTimeout(6000);
+    }
+    await page.addStyleTag({ content: HIDE_UI });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: out, type: 'jpeg', quality: 92 });
+  } finally {
+    await page.close();
+  }
   console.log('captured', out);
 }
 
@@ -62,15 +85,16 @@ const missing = twinKeys.filter((k) => !existsSync(areaBg(k)));
 if (process.argv.includes('--twins') || missing.length || !existsSync(bgFile('river'))) {
   if (!existsSync('dist/index.html')) throw new Error('run `npm run build` before capturing backgrounds');
   const preview = spawn('node_modules/.bin/astro', ['preview', '--port', String(PORT)], { stdio: 'ignore' });
-  const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+  let browser;
   try {
+    browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
     const base = `http://localhost:${PORT}`;
     await waitFor(`${base}/`);
     const all = process.argv.includes('--twins');
     for (const key of all ? twinKeys : missing) await capture(browser, base + areaPath(key), areaBg(key), true);
     if (all || !existsSync(bgFile('river'))) await capture(browser, `${base}/`, bgFile('river'), false);
   } finally {
-    await browser.close();
+    await browser?.close();
     preview.kill();
   }
 }
