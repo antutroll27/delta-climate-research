@@ -161,6 +161,8 @@ async function publicSurfaces(page: Page, code: string, how: string): Promise<vo
     description: document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '',
     ogUrl: document.querySelector('meta[property="og:url"]')?.getAttribute('content') ?? '',
     canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '',
+    ogImage: document.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? '',
+    twitterImage: document.querySelector('meta[name="twitter:image"]')?.getAttribute('content') ?? '',
     compare: { href: document.querySelector('a[data-rail="analysis"]')?.getAttribute('href') ?? null, off: document.querySelector('a[data-rail="analysis"]')?.getAttribute('data-unavailable') ?? null },
     brief: { href: document.querySelector('[data-v2-brief]')?.getAttribute('href') ?? null, off: document.querySelector('[data-v2-brief]')?.getAttribute('data-unavailable') ?? null },
     recordNote: document.querySelector('[data-v2-card="record"] [data-streamed-note]')?.textContent ?? null,
@@ -172,6 +174,8 @@ async function publicSurfaces(page: Page, code: string, how: string): Promise<vo
   expect(s.dev, `${how}: no dev hook in a public build`).toBe('undefined');
   expect(s.caveat, `${how}: ${code} shows the Amsterdam heat-accuracy caveat`).toBe(true);
   for (const url of [s.ogUrl, s.canonical]) if (url !== '') expect(url.endsWith('/heat-map/nl/amsterdam/canal-ring/'), `${how}: URL tag ${url} is Canal Ring's page, not a page of ${code}`).toBe(true);
+  /* the link-preview card is Canal Ring's, the one page this streamed area shares (no per-sub-area cards) */
+  for (const [tag, url] of [['og:image', s.ogImage], ['twitter:image', s.twitterImage]]) expect(url.endsWith('/og/area-nl-amsterdam-canal-ring.jpg'), `${how}: ${tag} ${url} is Canal Ring's card`).toBe(true);
   if (code === 'E4') {
     expect(s.title).toContain('Canal Ring');
     expect(s.compare.href, `${how}: Canal Ring keeps its Compare link`).toContain('/heat-map/compare/');
