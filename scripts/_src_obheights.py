@@ -163,13 +163,12 @@ SHA256: Final[dict[str, str]] = {
     "height-rule.json": "20a8585285d782f16825b8aa15bba19b8285112b2922a797b5f6d691f05c10c9",
     "ob_stats.csv": "7032290f0d314267351f4dd4dd28d88da42074ef8a25e538880648e6efcfbfe8"}
 
-#: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendments 1 and 2 of 2026-12-06), verbatim. The first area is named "Jubilee Hills" in
+#: HEIGHTS-STATEMENT.md sentences (2026-12-05, with Amendments 1 and 2 of 2026-12-06 and Amendment 6 of 2026-12-07), verbatim. The first area is named "Jubilee Hills" in
 #: sentence text and its id is `jubilee-hills` (founder D5). Amendment 1's scope sentence is one sentence per area.
 _PRIMARY: Final = (
     "Building heights from Google Open Buildings 2.5D (2023) were checked against NASA ICESat-2 laser returns on 127 buildings (116 in "
     "Jubilee Hills and HITEC City-Madhapur, 11 in Gachibowli-IIIT). For buildings under about 40 m the median difference is about 3 m, "
-    "three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset cannot show heights above about 98 m, so "
-    "towers taller than that use published heights.")
+    "three quarters are within 5 m, and the dataset reads slightly low, by about 1 m. The dataset cannot show heights above about 98 m.")
 _SCOPE: Final[dict[str, str]] = {
     "jubilee-hills": "The laser check is conclusive for Jubilee Hills (61 buildings under 40 m; 52 with ground measured without bridging "
                        "over gaps).",
@@ -1028,6 +1027,7 @@ def self_test() -> None:
     assert (at.rung, at.h, at.hb) == ("ob25d", 2.5, [0.0, 9.6]), at
     assert decide(rule, flo, ob(1.0)).rung == "floors"                 # an anchor still wins over a sub-floor median
     assert _AS_MEASURED == "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached."
+    assert _PRIMARY.endswith("The dataset cannot show heights above about 98 m.") and "published heights" not in _PRIMARY, "Amendment 6"
     for area in _SCOPE:                                                 # Amendment 5 ends every area's note, after the statement
         assert height_note(area).endswith(f"{_LANDMARKS} {_AS_MEASURED}"), area
     # card names: whitespace normalised, empty dropped, markup refused
