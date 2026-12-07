@@ -266,9 +266,9 @@ _SCOPE: Final[dict[str, str]] = {
                         "ground).",
     "financial-district": "For Financial District–Nanakramguda there are not yet enough laser crossings to assess (22 buildings under 40 m "
                           "without bridged ground)."}
-_TOWERS: Final = (                                       # Amendment 2 (E5 in prose): no CTBUH-only figure
-    "For towers, Open Buildings 2.5D under-reads and tops out near 98 m; in the model, towers above about 60-90 m take published heights "
-    "where we have them.")
+#: Amendment 2's towers sentence, shortened by Amendment 8 (7 Dec 2026): no tower ships on the published rung, so the clause "in the model,
+#: towers above about 60-90 m take published heights where we have them" is gone. Restore it only when a tower ships published or floors.
+_TOWERS: Final = "For towers, Open Buildings 2.5D under-reads and tops out near 98 m."
 _LANDMARKS: Final = (
     "Landmark heights are a best estimate from a stated ladder: published value, floor count times a use-based storey height, then the Open "
     "Buildings median. They are not individually laser-verified.")
@@ -1106,16 +1106,17 @@ class OvMeta(NamedTuple):
     dataset: str
     confidence: float | None
     cls: str | None
+    subtype: str | None = None
 
 
 def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, OvMeta]:
-    """id -> names.primary, first source's dataset, its confidence and the building class, for exactly `ids`, from the sha-verified
-    buildings archive."""
+    """id -> names.primary, first source's dataset, its confidence and the building class and subtype, for exactly `ids`, from the
+    sha-verified buildings archive."""
     con = duckdb.connect()
-    rows = con.execute(f"SELECT id, names.primary, sources[1].dataset, sources[1].confidence, class FROM read_parquet('{verify(parquet)}') "
+    rows = con.execute(f"SELECT id, names.primary, sources[1].dataset, sources[1].confidence, class, subtype FROM read_parquet('{verify(parquet)}') "
                        "WHERE id IN (SELECT unnest(?::VARCHAR[])) ORDER BY id", [sorted(ids)]).fetchall()
-    out = {str(i): OvMeta(None if n is None else str(n), str(d or ""), None if c is None else float(c), None if k is None else str(k))
-           for i, n, d, c, k in rows}
+    out = {str(i): OvMeta(None if n is None else str(n), str(d or ""), None if c is None else float(c), None if k is None else str(k),
+                          None if t is None else str(t)) for i, n, d, c, k, t in rows}
     if missing := ids - set(out):
         raise SystemExit(f"{len(missing)} footprint id(s) are not in the archive, e.g. {sorted(missing)[:3]}")
     return out
@@ -1127,10 +1128,24 @@ def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, OvMeta]:
 CARD_NAMES_OFF: Final = frozenset({"hussain-sagar"})
 CARD_NAME_BANNED: Final = re.compile(r"secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|"
                                      r"security|intelligence|army|military|cantonment|jail|prison", re.IGNORECASE)
-#: Overture classes of homes: their names (OpenStreetMap) are often private individuals' ("<owner>'s residence"), so they are shown only on
-#: an anchored landmark (a published / floors row), never otherwise (M4).
-PRIVATE_CLASSES: Final = frozenset({"residential", "house"})
-NameDrop = Literal["off", "banned", "generic", "private"]
+#: Private names (Fable final audit M4; main session's call 7 Dec 2026: privacy wins over name coverage). Off an anchored landmark (a
+#: published / floors row, which carries its own quote), a card is named ONLY when Overture calls the building public-facing: its class is
+#: in PUBLIC_CLASSES, or its subtype is in PUBLIC_SUBTYPES. No class and no subtype means no name ("madhavis residence"); a home class or a
+#: residential subtype means no name; a home word in the name means no name (a second net: "Amma Nilayam", "Villa No. 1"); and an id in
+#: `name-withheld-ids.json` is never named. Chosen from the class/subtype values of the named footprints of all eight areas (7 Dec 2026):
+#: left out are the residential subtype (apartments, residential, house, dormitory, garage, cabin, detached), outbuilding (shed) and service.
+PUBLIC_CLASSES: Final = frozenset({"office", "commercial", "retail", "industrial", "warehouse", "supermarket", "hotel", "hospital", "clinic",
+                                   "school", "kindergarten", "college", "university", "library", "temple", "mosque", "church", "stadium",
+                                   "train_station", "transportation", "parking", "civic"})
+PUBLIC_SUBTYPES: Final = frozenset({"commercial", "industrial", "medical", "education", "religious", "entertainment", "transportation", "civic"})
+HOME_CLASSES: Final = frozenset({"residential", "house", "apartments", "dormitory", "detached", "semidetached_house", "terrace", "bungalow",
+                                 "cabin", "garage", "garages", "hut", "static_caravan"})
+#: Words that make a name a home's: nilayam (and its misspellings), nivas / nivasam, kuteer / kutir, residence, villa(s), a possessive house,
+#: and bhavan outside a public institution (a school, hospital, temple or civic building keeps it).
+HOME_WORDS: Final = re.compile(r"\bnil[a]?y[a]?m\b|\bnivas(?:am)?\b|\bkut(?:ee|i)r\b|\bresidence\b|\bvillas?\b|['’]s\s+house\b", re.IGNORECASE)
+BHAVAN: Final = re.compile(r"\bbhavan\b", re.IGNORECASE)
+INSTITUTION_SUBTYPES: Final = frozenset({"education", "medical", "religious", "civic"})
+NameDrop = Literal["off", "banned", "generic", "withheld", "home_class", "home_word", "unlisted"]
 
 
 #: A name that is only a generic part of a building ("Building 11", "B Block", "Block-C", "Tower 3", "Wing A", "Phase II"): a title that names
@@ -1141,21 +1156,40 @@ _GENERIC_WORD: Final = r"(?:Building|Block|Tower|Wing|Phase)"
 CARD_NAME_GENERIC: Final = re.compile(rf"^(?:{_GENERIC_WORD}[\s\-]*{_GENERIC_PART}|{_GENERIC_PART}[\s\-]*{_GENERIC_WORD})$", re.IGNORECASE)
 
 
-def name_drop(area_id: str, name: str, cls: str | None = None, anchored: bool = True) -> NameDrop | None:
-    """Why a card shows no name, or None to show it."""
+def name_drop(area_id: str, name: str, cls: str | None = None, anchored: bool = True, subtype: str | None = None, oid: str = "",
+              withheld: frozenset[str] = frozenset()) -> NameDrop | None:
+    """Why a card shows no name, or None to show it. The sensitivity, generic and withheld rules hold everywhere; the privacy allow-list
+    (home class, home word, not public-facing) holds off an anchored landmark."""
     if area_id in CARD_NAMES_OFF:
         return "off"
     if CARD_NAME_BANNED.search(name):
         return "banned"
     if CARD_NAME_GENERIC.match(name):
         return "generic"
-    if not anchored and cls in PRIVATE_CLASSES:
-        return "private"
+    if oid in withheld:
+        return "withheld"
+    if anchored:
+        return None
+    if cls in HOME_CLASSES or subtype == "residential":
+        return "home_class"
+    if HOME_WORDS.search(name) or (BHAVAN.search(name) and subtype not in INSTITUTION_SUBTYPES):
+        return "home_word"
+    if cls not in PUBLIC_CLASSES and subtype not in PUBLIC_SUBTYPES:
+        return "unlisted"
     return None
 
 
 def card_name(area_id: str, name: str | None, cls: str | None = None, anchored: bool = True) -> str | None:
     return None if name is None or name_drop(area_id, name, cls, anchored) is not None else name
+
+
+def read_withheld(path: str) -> frozenset[str]:
+    """Overture ids whose name is never shown (`name-withheld-ids.json`): each entry carries a reason."""
+    with open(path, encoding="utf-8") as fh:
+        rows = cast(list[dict[str, str]], json.load(fh)["ids"])
+    if any(not r.get("overtureId") or not r.get("reason", "").strip() for r in rows):
+        raise SystemExit(f"{path}: every withheld id needs an overtureId and a reason")
+    return frozenset(r["overtureId"] for r in rows)
 
 
 _NUM_WORDS: Final = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
@@ -1184,9 +1218,9 @@ def quote_supports(a: Anchor) -> bool:
 
 
 def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor],
-               dropped: dict[NameDrop, list[str]] | None = None) -> CardsFile:
+               dropped: dict[NameDrop, list[str]] | None = None, withheld: frozenset[str] = frozenset()) -> CardsFile:
     """The card fields of each row: a name (Overture `names.primary`, else the landmark table's name without its parentheticals, on an
-    anchored row; none on a home that is not an anchored landmark), the integer floor count of a `floors` row (the count its height was
+    anchored row; off an anchored landmark only on a public-facing building, `name_drop`), the integer floor count of a `floors` row (the count its height was
     computed from) and whether it is approximate, the quote that states an anchored row's number (refused when it does not), and the
     footprint's source dataset with its confidence (-1: none). `dropped` (when given) collects the names withheld, by reason."""
     meta = read_overture_meta(os.path.join(raw, "overture", "overture-2026-11-18.0-buildings.parquet"),
@@ -1204,7 +1238,7 @@ def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, 
         for cand in (clean_name(m.name), clean_table_name(a.name) if a is not None else None):
             if cand is None:
                 continue
-            if (why := name_drop(area.id, cand, m.cls, a is not None)) is None:
+            if (why := name_drop(area.id, cand, m.cls, a is not None, m.subtype, oid, withheld)) is None:
                 names[r["src_id"]] = cand
                 break
             if dropped is not None:
@@ -1225,7 +1259,8 @@ def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, 
         conf.append(round(m.confidence, 3) if m.confidence is not None else -1.0)
     return CardsFile(city=area.city, area=area.id, release="Overture Maps 2026-11-18.0",
                      note=("names: Overture names.primary (OpenStreetMap contributors, ODbL 1.0), else the landmark table's name (parentheticals "
-                           "dropped) on a published/floors row; none on a home (Overture class residential/house) unless it is such a row; "
+                           "dropped) on a published/floors row; off such a row, only on a building Overture calls public-facing (class/subtype "
+                           "allow-list), never on a home or a withheld id; "
                            "floors: the floor count a floors-rung height is computed from; floorsApprox: floors rows whose count is project-wide "
                            "or a range midpoint; quotes: the source's words that state each published/floors row's number; src/confidence: each "
                            "row's footprint dataset and its published confidence (-1: none published), parallel to the buildings file's b"),
@@ -1273,6 +1308,8 @@ def self_test() -> None:
     assert decide(rule, flo, ob(1.0)).rung == "floors"                 # an anchor still wins over a sub-floor median
     assert _AS_MEASURED == "Heights are as measured in 2023; buildings under construction then are shown at the height they had reached."
     assert _PRIMARY.endswith("The dataset cannot show heights above about 98 m.") and "published heights" not in _PRIMARY, "Amendment 6"
+    assert _TOWERS == "For towers, Open Buildings 2.5D under-reads and tops out near 98 m.", "Amendment 8"
+    assert all("take published heights" not in height_note(a) for a in _SCOPE), "Amendment 8: the clause is gone from every note"
     for area in _SCOPE:                                                 # Amendment 5 ends every area's note, after the statement
         assert height_note(area).endswith(f"{_LANDMARKS} {_AS_MEASURED}"), area
     # card names: whitespace normalised, empty dropped, markup refused
@@ -1284,10 +1321,23 @@ def self_test() -> None:
                    "Raj Bhavan", "CM's Camp Office", "Governor's Quarters", "DGP Office", "Intelligence Wing", "Army Quarters", "Military Hospital",
                    "Cantonment Board", "Chanchalguda Jail", "Central Prison", "Police Station"):
         assert name_drop("ameerpet-punjagutta", banned) == "banned", banned
-    assert name_drop("jubilee-hills", "Madhavis Residence", "house", anchored=False) == "private"
-    assert name_drop("jubilee-hills", "Madhavis Residence", "residential", anchored=False) == "private"
-    assert name_drop("moosapet-erragadda", "Rainbow Vistas Phase 1, A Block", "residential", anchored=True) is None, "an anchored landmark keeps its name"
-    assert name_drop("jubilee-hills", "Apollo Hospital", "hospital", anchored=False) is None and name_drop("jubilee-hills", "X", None, False) is None
+    # the privacy allow-list, each rule on its own: off an anchored landmark a name needs a public-facing class or subtype
+    assert name_drop("ameerpet-punjagutta", "sri vijaya laxmi", None, False, None) == "unlisted", "no class, no subtype: no name"
+    assert name_drop("ameerpet-punjagutta", "madhavis residence", None, False, None) == "home_word", "and its home word catches it first"
+    assert name_drop("hitec-madhapur", "Pinnacle Pride", "apartments", False, "residential") == "home_class"
+    assert name_drop("hitec-madhapur", "Pinnacle Pride", None, False, "residential") == "home_class" and name_drop("x", "Y", "house", False) == "home_class"
+    assert name_drop("hitec-madhapur", "Amma Nilayam", None, False, "commercial") == "home_word"
+    assert name_drop("kokapet-neopolis", "Villa No. 1", "commercial", False, "commercial") == "home_word"
+    for home in ("Sri Balaji Nilaym", "Buddha Nivas", "Sai Nivasam", "Sai kuteer", "Ram Kutir", "Alekhya Villas", "Ravi's House"):
+        assert name_drop("x", home, "office", False, "commercial") == "home_word", home
+    assert name_drop("x", "Lakshmi Bhavan", None, False, "commercial") == "home_word" and name_drop("x", "Vidya Bhavan", "school", False, "education") is None
+    assert name_drop("jubilee-hills", "geethika kanumili", "retail", False, "commercial", "f304670f", frozenset({"f304670f"})) == "withheld"
+    assert name_drop("jubilee-hills", "geethika kanumili", "retail", True, "commercial", "f304670f", frozenset({"f304670f"})) == "withheld"
+    assert name_drop("x", "Shed 4", "shed", False, "outbuilding") == "unlisted" and name_drop("x", "Pump", "service", False, "service") == "unlisted"
+    for ok_cls, ok_sub in (("hospital", "medical"), ("office", "commercial"), (None, "religious"), (None, "education"), ("train_station", "transportation")):
+        assert name_drop("x", "Apollo Hospital", ok_cls, False, ok_sub) is None, (ok_cls, ok_sub)
+    assert name_drop("moosapet-erragadda", "Rainbow Vistas Phase 1, A Block", "apartments", True, "residential") is None, "an anchored landmark keeps its name"
+    assert name_drop("x", "Police Quarters", "office", True, "commercial") == "banned", "the banned words hold on an anchored row too"
     # M3: a table name's parentheticals are notes, not the name
     assert clean_table_name("Continental Hospitals, Nanakramguda (outside buffer)") == "Continental Hospitals, Nanakramguda"
     assert clean_table_name("Rainbow Vistas Phase 1 (Cybercity), B Block") == "Rainbow Vistas Phase 1, B Block" and clean_table_name("(x)") is None

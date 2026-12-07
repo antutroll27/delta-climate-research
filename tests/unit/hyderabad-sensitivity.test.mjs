@@ -124,3 +124,34 @@ test('names and labels: no research note and no government, police, security, mi
   const kokapet = wardsOfCity('hyderabad').find((w) => w.id === 'kokapet-neopolis');
   assert.ok(/outside/i.test(JSON.stringify(kokapet)), 'Kokapet\'s body line still says "outside the 2016 GHMC limit"');
 });
+
+/* M4, main session's call 7 Dec 2026: privacy wins over name coverage. Off an anchored landmark a card is named only on a building Overture
+   calls public-facing (scripts/_src_obheights.py PUBLIC_CLASSES / PUBLIC_SUBTYPES); never on a home class, a home word or a withheld id. The
+   audit's two private names and two home names are unnamed everywhere. */
+test('names: the private and home names the audit found are not shown, and every withheld id is unnamed', () => {
+  const GONE = [/^geethika kanumili$/i, /^madhavis residence$/i, /^Amma Nilayam$/i, /^Villa No\. 1$/i];
+  const HOME = /\bnil[a]?y[a]?m\b|\bnivas(?:am)?\b|\bkut(?:ee|i)r\b|\bresidence\b|\bvillas?\b|['’]s\s+house\b/i;
+  const withheld = JSON.parse(readFileSync(`${DATA}/name-withheld-ids.json`, 'utf8')).ids;
+  assert.ok(withheld.length > 0 && withheld.every((w) => w.overtureId && w.reason));
+  for (const id of ALL) {
+    const cards = JSON.parse(readFileSync(`${DATA}/${id}-cards.json`, 'utf8'));
+    const pubNames = Object.values(JSON.parse(readFileSync(`${PUB}/${id}.json`, 'utf8')).bNames ?? {});
+    for (const n of [...Object.values(cards.names), ...pubNames]) for (const g of GONE) assert.ok(!g.test(n), `${id}: "${n}" is shown`);
+    const quoted = new Set(Object.keys(cards.quotes));
+    for (const [sid, n] of Object.entries(cards.names)) {
+      if (!quoted.has(sid)) assert.ok(!HOME.test(n), `${id}: the home name "${n}" is shown off an anchored landmark`);
+      assert.ok(!withheld.some((w) => sid.startsWith(w.overtureId)), `${id}: withheld id ${sid} is named "${n}"`);
+    }
+  }
+});
+
+/* HEIGHTS-STATEMENT Amendment 8: no tower ships a published height, so the towers sentence is shortened in every area's note. */
+test('heights note: the towers sentence is Amendment 8\'s, in every data file and export', () => {
+  const TOWERS = 'For towers, Open Buildings 2.5D under-reads and tops out near 98 m.';
+  for (const id of ALL) {
+    const note = JSON.parse(readFileSync(`${DATA}/${id}-buildings.json`, 'utf8')).heightNote;
+    assert.ok(note.includes(` ${TOWERS} `), `${id}: the Amendment 8 towers sentence is missing`);
+    assert.ok(!/take published heights|60-90 m/.test(note), `${id}: the dropped clause is still in the note`);
+    assert.equal(JSON.parse(readFileSync(`${PUB}/${id}.json`, 'utf8')).heightsNote, note, `${id}: exported as written`);
+  }
+});
