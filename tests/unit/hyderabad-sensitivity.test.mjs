@@ -14,6 +14,7 @@ import { candidatesFor } from '../../src/lib/aqi/stations.ts';
 
 const DATA = 'data/cities/hyderabad', PUB = 'public/heat-map/data';
 const WAVE2 = ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'];
+const ALL = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit', ...WAVE2];
 
 /** Every file an area ships: its committed layers and its browser exports (the surface PNG is pixels, not words, and is left out). */
 function shipped(id) {
@@ -85,7 +86,8 @@ test('Kokapet and the Financial District: construction land is bare ground; no p
     const b = JSON.parse(readFileSync(`${DATA}/${id}-buildings.json`, 'utf8'));
     const hs = b.b.map((r) => r.h);
     for (const p of PLANNED_M) assert.ok(!hs.includes(p), `${id}: ships the planned height ${p} m`);
-    /* the tallest shipped building is a measured or built one: Vamsiram SD Tech Park, 32 floors x 4.0 m (a completed office), in the FD */
+    /* a ceiling, not the tallest: since the completion gate and the Fable final audit no tower takes a published or floors height above
+       81 m here (Continental Hospitals, 18 x 4.5 m); the satellite rung tops out near 98 m */
     assert.ok(Math.max(...hs) <= 128, `${id}: max ${Math.max(...hs)} m is above any built tower in the square`);
     /* the founder's Amendment 5 methods line is the one permitted mention: it says part-built 2023 structures show the height they had reached */
     const pub = readFileSync(`${PUB}/${id}.json`, 'utf8').replace(copy.HEIGHTS_AS_MEASURED, '');
@@ -100,4 +102,25 @@ test('Moosapet, Kokapet and the Financial District: no auction or land-value con
     const m = t.match(BANNED);
     assert.equal(m, null, `${id}: auction or land-value content ("${m?.[0]}")`);
   }
+});
+
+/* Fable final audit M3 and M4 (main session's calls, 7 Dec 2026). Building names and road labels are names, never research notes ("(outside
+   buffer)"), and no card names a seat or office of government, the police, or a security, military or custodial site. Only names and labels
+   are scanned: an area's body line (Kokapet's "outside the 2016 GHMC limit") is prose, not a name. */
+const NOTE_WORDS = /\b(?:buffer|outside|note)\b/i;
+const OFFICE_WORDS = /secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|security|intelligence|army|military|cantonment|jail|prison/i;
+test('names and labels: no research note and no government, police, security, military or custodial site, in any of the eight areas', () => {
+  let n = 0;
+  for (const id of ALL) {
+    const names = [...Object.values(JSON.parse(readFileSync(`${PUB}/${id}.json`, 'utf8')).bNames ?? {}),
+      ...Object.values(JSON.parse(readFileSync(`${DATA}/${id}-cards.json`, 'utf8')).names)];
+    const labels = JSON.parse(readFileSync(`${PUB}/${id}-road-labels.geojson`, 'utf8')).features.map((f) => f.properties.name);
+    for (const x of [...names, ...labels]) { n += 1; assert.ok(!NOTE_WORDS.test(x), `${id}: "${x}" carries a note word`); }
+    for (const x of names) assert.ok(!OFFICE_WORDS.test(x), `${id}: the card name "${x}" names a government, police, security or custodial site`);
+    assert.ok(!names.some((x) => /\(/.test(x) && /outside|buffer|cybercity/i.test(x)), `${id}: a table parenthetical reached a card`);
+  }
+  assert.ok(n > 900, `${n} names and labels scanned`);
+  /* the scan is of names: Kokapet's body line, which does say "outside", is not one of them */
+  const kokapet = wardsOfCity('hyderabad').find((w) => w.id === 'kokapet-neopolis');
+  assert.ok(/outside/i.test(JSON.stringify(kokapet)), 'Kokapet\'s body line still says "outside the 2016 GHMC limit"');
 });

@@ -129,13 +129,15 @@ test('buildings: hRefs carries each published / floors row\'s citation URLs, and
     }
     assert.equal(parse(d, d.b.length).refs.size, Object.keys(want).length, `${id}: the browser reads every citation`);
   }
-  /* wave 1: three floor-count rows of HITEC-Madhapur (Galaxy by Auro Realty left: its only completion date was the CTBUH-derived list, E5); wave 2: Moosapet 13 (Rainbow Vistas), Ameerpet 3, Kokapet 0, Financial District 7
-     (round 3: Meenakshi Technova 12.5 and Microsoft Building 4 6.5 floors leave, part floors). The completion gate (Amendment 5) took
-     My Home Twitza and The Skyview (low status source) and Tarkshya and Regalia (status not stated built) to the Open Buildings median;
-     its positive-evidence rule (a completion year <= 2023, a built status dated <= 2023, or post_2023_epoch "no") then took Ameerpet's two
-     HMDA complexes (built as of 2026, no year) and the Financial District's Vamsiram SD and Sattva Knowledge Capital (built as of 2025, no
-     year): Ameerpet 3 -> 1, Financial District 7 -> 5. A CTBUH-only row dates nothing either (Galaxy, HITEC-Madhapur 4 -> 3). A change here is a data change to look at. */
-  assert.equal(cited, 3 + 19, 'cited rows: 3 in wave 1, 19 in wave 2');
+  /* wave 1: one floor-count row, HITEC-Madhapur's TCS Deccan Park; wave 2: Moosapet 4 (Rainbow Vistas Phase 1), Ameerpet 1, Kokapet 0,
+     Financial District 3. The history: Galaxy left on its CTBUH-only completion date (E5); the completion gate (Amendment 5) took My Home
+     Twitza, The Skyview, Tarkshya, Regalia, Ameerpet's two HMDA complexes, Vamsiram SD and Sattva Knowledge Capital to the Open Buildings
+     median. The Fable final audit then took (M1) Q-City (an OpenStreetMap floor count) and T-Hub 2.0 (an EC Form-1 count: a permit, never
+     as-built); (S1) Sohini Tech Park and Rainbow Vistas Phase 2's nine blocks (a built status recorded before the completion the row
+     itself calls proposed / expected); (S2) Sattva Knowledge Park Tower 1 ("completed in 2023", no month by June); and moved Amazon from
+     an unopened 86 m to the owner page's 3 + 12 floors (60 m). HITEC 3 -> 1, Moosapet 13 -> 4, Financial District 5 -> 3. A change here
+     is a data change to look at. */
+  assert.equal(cited, 1 + 8, 'cited rows: 1 in wave 1, 8 in wave 2');
 });
 
 /* QA M3: the card's Landmark and Floors rows. SPARSE, keyed by exported row index, written only when non-empty. bNames: normalised text
@@ -357,4 +359,73 @@ test('buildings: no card name is only a generic part of a building', () => {
   let named = 0;
   for (const id of AREAS) for (const n of Object.values(pub(id).bNames ?? {})) { named += 1; assert.ok(!generic.test(n), `${id}: ${n}`); }
   assert.ok(named > 400, `${named} named rows`);
+});
+
+/* Fable final audit M1: a "source" link must hold the number the card shows. Every hRefs-backed row has a recorded quote (its table row's
+   `quote`, or anchor-overrides.json) in the cards file, and the quote states the shipped number: the floor count (in digits, in words to
+   twenty, or as stated parts that sum to it: Amazon's 3 amenity + 12 office floors), or the published height in metres or in feet. */
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen',
+  'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const states = (text, n) => new RegExp(`(?<![\\d.])${n}(?![\\d]|\\.\\d)`).test(text) || (n < WORDS.length && new RegExp(`\\b${WORDS[n]}\\b`, 'i').test(text));
+test('buildings: every cited height has a recorded quote that states the number it ships', () => {
+  let quoted = 0;
+  for (const id of AREAS) {
+    const d = pub(id), src = data(id, 'buildings'), cards = data(id, 'cards');
+    for (const k of Object.keys(d.hRefs ?? {})) {
+      const s = src.b[Number(k)];
+      const q = cards.quotes[s.src_id];
+      assert.ok(q && typeof q.text === 'string' && q.text.length > 0, `${id} row ${k}: a cited ${s.hSource} row with no recorded quote`);
+      if (s.hSource === 'floors') {
+        const fl = d.hFloors[k];
+        const ok = q.parts.length > 0 ? q.parts.reduce((x, y) => x + y, 0) === fl && q.parts.every((p) => states(q.text, p)) : states(q.text, fl);
+        assert.ok(ok, `${id} row ${k}: the quote does not state ${fl} floors: ${q.text}`);
+      } else {
+        const h = d.b[Number(k)][0];
+        const metres = new RegExp(`(?<![\\d.])${h}(?![\\d]|\\.\\d)\\s*(?:m\\b|metre|meter)`).test(q.text);
+        const feet = [...q.text.matchAll(/(\d+(?:\.\d+)?)\s*(?:ft\b|feet|foot)/g)].some((m) => Math.abs(Math.round(Number(m[1]) * 0.3048 * 10) / 10 - h) < 0.05);
+        assert.ok(metres || feet, `${id} row ${k}: the quote does not state ${h} m: ${q.text}`);
+      }
+      quoted += 1;
+    }
+    for (const sid of Object.keys(cards.quotes)) assert.ok(src.b.some((s) => s.src_id === sid && ['published', 'floors'].includes(s.hSource)), `${id}: a quote on ${sid}, not a cited row`);
+  }
+  assert.equal(quoted, 9);
+  /* Amazon's unopened 86 m is gone: the owner page's 15 floors x 4.0 m ship instead */
+  const fd = data('financial-district', 'buildings').b;
+  const amazon = fd.filter((r) => r.src_id.startsWith('8ff53e1e-674b-4e7b-a7a7-2cf27132a41e'));
+  assert.ok(amazon.length > 0 && amazon.every((r) => r.hSource === 'floors' && r.h === 60), `Amazon ships ${amazon.map((r) => `${r.hSource} ${r.h}`)}`);
+});
+
+/* Fable final audit NIT 8: a floor count that is project-wide (one figure for several blocks) or a range midpoint is marked, so the card
+   says "Floors ≈". `hFloorsApprox` is a sparse array of exported row-index strings, only on floors rows that carry hFloors, flagged by the
+   table's own note (never by name), and absent when empty. */
+test('buildings: hFloorsApprox marks approximate floor counts, on floors rows only', () => {
+  const approx = {};
+  for (const id of AREAS) {
+    const d = pub(id), src = data(id, 'buildings'), cards = data(id, 'cards');
+    const want = src.b.map((s, i) => (cards.floorsApprox.includes(s.src_id) ? String(i) : null)).filter((x) => x !== null);
+    if (want.length === 0) { assert.ok(!('hFloorsApprox' in d), `${id}: an empty hFloorsApprox is written`); continue; }
+    assert.deepEqual(d.hFloorsApprox, want, id);
+    assert.equal(new Set(d.hFloorsApprox).size, d.hFloorsApprox.length, `${id}: a repeated row`);
+    for (const k of d.hFloorsApprox) {
+      const i = Number(k);
+      assert.ok(typeof k === 'string' && Number.isInteger(i) && i >= 0 && i < d.count && String(i) === k, `${id}: hFloorsApprox key ${k}`);
+      assert.equal(TIERS[d.hs[i]], 'floors', `${id} row ${k}: hFloorsApprox on a ${TIERS[d.hs[i]]} row`);
+      assert.ok(Number.isInteger(d.hFloors?.[k]), `${id} row ${k}: hFloorsApprox without hFloors`);
+    }
+    approx[id] = d.hFloorsApprox.length;
+  }
+  /* Rainbow Vistas Phase 1: "a 15-storeyed township", one count for blocks A-D */
+  assert.deepEqual(approx, { 'moosapet-erragadda': 4 });
+});
+
+/* Fable final audit NIT 2: the served trees file carries CHMv2's modification statement and its imagery notice, as the credits panel does. */
+test('trees: the CHMv2 credit carries the modification statement and the Vantor imagery notice', () => {
+  for (const id of AREAS) {
+    const src = pub(id, '-trees').source;
+    assert.match(src, /CC BY 4\.0/, id);
+    assert.ok(src.includes('modified: tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area'), id);
+    assert.ok(src.endsWith('source imagery © 2016 Vantor'), id);
+  }
+  assert.ok(!json('public/heat-map/data/ballygunge-trees.json').source.includes('Vantor'), 'another city carries the Hyderabad credit');
 });
