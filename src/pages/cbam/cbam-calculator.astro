@@ -36,9 +36,11 @@ import '../../styles/cbam-ill.css';
 import { renderSectorChips } from '../../scripts/cbam-ui/good-sheet.ts';
 import { renderTitleCard } from '../../scripts/cbam-ui/title-card.ts';
 import { INPUT_ILL } from '../../scripts/cbam-ui/illustrations.ts';
+import { ogProps } from '../../data/og-cards.ts';
 ---
 
 <Base
+  {...ogProps('cbam-calculator.jpg')}
   title="CBAM Calculator · Delta Climate"
   description="Estimate EU CBAM certificate exposure for a good, origin and production route. Runs entirely in your browser from the Commission's published default values and benchmarks. Screening-grade: it shows what it cannot compute rather than guessing."
   noindex

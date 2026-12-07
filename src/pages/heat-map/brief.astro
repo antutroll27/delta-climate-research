@@ -1,10 +1,12 @@
 ---
 import Base from '../../layouts/Base.astro';
 import HeatMapBriefV2 from '../../components/ClimateEngine/brief/HeatMapBriefV2.astro';
+import { ogProps } from '../../data/og-cards.ts';
 /* OBOS v2 is the default UI (flip plan A.2): its one stylesheet is the LAST import. */
 import '../../styles/obos-v2/index.css';
 ---
 <Base
+  {...ogProps('heat-map-compare.jpg')}
   title="Urban Heat Scenario Brief — Delta Climate Research"
   description="A printable screening-grade record for an Urban Heat Explorer comparison scenario."
   noindex={true}

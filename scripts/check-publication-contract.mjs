@@ -293,9 +293,9 @@ const routeContracts = [
   routeContract('/team/', 'core', true),
   routeContract('/climate-highlights/', 'permanent-preview', false, true),
   // THE HEAT-MAP ROUTES, one page per registered area. /heat-map itself is no longer
-  // a page — it redirects to the default area — and a redirect stub is not a route
-  // this contract can speak about: Astro emits it noindex, and it is not in the
-  // sitemap, so there is nothing to hold it to.
+  // a view — it forwards to the default area from a hand-written noindex stub
+  // (src/pages/heat-map/index.astro), and a stub is not a route this contract can
+  // speak about: it is noindex and not in the sitemap, so there is nothing to hold it to.
   //
   // Kolkata's three ship measured artefacts and carry their caveats on the page.
   // Dubai has no page at all: the founder took it off the site (2026-09-05,
