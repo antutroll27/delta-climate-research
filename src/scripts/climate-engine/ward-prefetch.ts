@@ -23,6 +23,11 @@
  * (cities.ts `showcase`, where the NEW CITY card and the picker land) and the two
  * areas whose centres are nearest the open one. A city of three or fewer areas
  * (Kolkata, Bengaluru) warms every sibling in declaration order, exactly as before.
+ * ONCE PER VISIT, PLANNED FROM THE LANDING AREA (Fable FE re-check N4): heat-map-app.ts
+ * latches `prefetchDone` after the first run that completes, so the plan is made from
+ * the area open when that run started (the landing area, unless a switch aborted the
+ * first run). Later switches are not re-planned: in a large city an area that is
+ * near a later area but not near the landing one is fetched cold.
  * Amsterdam's sheets are not areas here (`areaKeysInCity` leaves them out; they
  * stream through streaming/sheet-manager.ts), so Canal Ring has no sibling to warm.
  *
