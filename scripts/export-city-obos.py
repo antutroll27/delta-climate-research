@@ -185,6 +185,14 @@ def name_of(b: CityBuilding, cards: obh.CardsFile) -> str | None:
     return n
 
 
+def floors_approx(cards: obh.CardsFile) -> frozenset[str]:
+    """The src_ids whose floor count is project-wide or a range midpoint; each must be a floors row of the cards file."""
+    approx = frozenset(cards["floorsApprox"])
+    if stray := sorted(approx - set(cards["floors"])):
+        raise ValueError(f"floorsApprox names rows with no floor count: {stray[:3]}")
+    return approx
+
+
 def exported(src: CityBuildingsFile) -> list[int]:
     """Indices into the data file's `b` of the rows the browser gets (a row whose ring is not a polygon is dropped)."""
     return [i for i, b in enumerate(src["b"]) if len(b["p"]) >= 6]
@@ -198,6 +206,8 @@ def buildings_doc(area: Area, src: CityBuildingsFile, cards: obh.CardsFile | Non
     hrefs: dict[str, list[str]] = {}
     names: dict[str, str] = {}
     floors: dict[str, int] = {}
+    approx_rows: list[str] = []
+    approx = floors_approx(cards) if cards is not None else frozenset()
     for i in exported(src):
         b = src["b"][i]
         rows.append([round(float(b["h"]), 2), *[round(float(v), 1) for v in b["p"]]])
@@ -211,6 +221,8 @@ def buildings_doc(area: Area, src: CityBuildingsFile, cards: obh.CardsFile | Non
                 names[str(len(rows) - 1)] = n
             if (fl := floors_of(b, cards)) is not None:
                 floors[str(len(rows) - 1)] = fl
+                if b["src_id"] in approx:
+                    approx_rows.append(str(len(rows) - 1))
     doc: dict[str, Any] = {
         "name": area.id,
         "type": "",                          # zone labels live on the registry row; carried empty for shape parity
@@ -237,6 +249,8 @@ def buildings_doc(area: Area, src: CityBuildingsFile, cards: obh.CardsFile | Non
         doc["bNames"] = names
     if floors:
         doc["hFloors"] = floors
+    if approx_rows:
+        doc["hFloorsApprox"] = approx_rows
     return doc
 
 
