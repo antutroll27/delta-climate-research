@@ -323,7 +323,7 @@ test.describe('Hyderabad, every drawable area', () => {
           const word = badgeFor(id);
           expect(cell.badges, `${at}: the area's badge sits beside the satellite estimate`).toEqual([word]);
           expect(cell.badgeAttr, `${at}: #bcH[data-heights-badge]`).toBe(word);
-          expect(cell.text, at).toContain('Satellite estimate · Open Buildings 2.5D, median over the footprint');
+          expect(cell.text, at).toContain('Satellite estimate, as measured in 2023 · Open Buildings 2.5D, median over the footprint');
           expect(cell.text, `${at}: the 80 % band, "up to Y m" where it reaches the fill height, else "likely X–Y m"`).toContain(` · ${bandWords(band!)}`);
           expect(Number(/^([\d.]+)\sm/.exec(cell.text)?.[1]), `${at}: a band only under 40 m`).toBeLessThanOrEqual(40);
         } else {
@@ -341,7 +341,7 @@ test.describe('Hyderabad, every drawable area', () => {
           expect(cell.links, `${at}: only cited rungs link a source`).toEqual([]);
           expect(cell.text, `${at}: "From floor count" belongs to the floors rung`).not.toContain('From floor count');
         }
-        if (rung === 'ob25d-unverified') expect(cell.text, at).toContain('Unverified height · from satellite data above the range of the laser comparison');
+        if (rung === 'ob25d-unverified') expect(cell.text, at).toContain('Unverified height, as measured in 2023 · from satellite data above the range of the laser comparison');
         if (rung === 'fill') expect(cell.text, `${at}: fill says it is not a measurement`).toMatch(/No height data · .*not a measurement/);
         /* Case-sensitive on purpose: "Not yet checked" is allowed, the badge word "Checked" is not, off Jubilee Hills' ob25d rung. */
         expect(/\bChecked\b/.test(plain(cell.html)) && !(rung === 'ob25d' && id === CHECKED_AREA), `${at}: "Checked" only on Jubilee Hills' ob25d rung`).toBe(false);
