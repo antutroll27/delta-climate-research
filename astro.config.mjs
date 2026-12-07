@@ -142,7 +142,7 @@ export default defineConfig({
   //
   // A `redirects` ENTRY, not `Astro.redirect` in a page: this build is static (no
   // `output` here, so Astro defaults to static) and `Astro.redirect` needs a server
-  // to run on. What this emits is a prerendered stub — `dist/heat-map/index.html`,
+  // to run on. What this emits is a prerendered stub — `dist/cbam-calculator/index.html`,
   // carrying a meta-refresh, `robots: noindex` and a canonical pointing at the
   // destination — verified against the `/cbam-calculator` entry that has been doing
   // this job here for months.
