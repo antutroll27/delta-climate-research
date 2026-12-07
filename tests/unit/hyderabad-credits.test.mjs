@@ -37,9 +37,13 @@ test('published heights and floor counts are credited as what ships: cited sourc
   assert.ok(!/filing/i.test(text), 'no "public filings"');
 });
 
-test('UT-GLOBUS is credited as a cross-check only, CC BY 4.0, never as a height source', () => {
-  assert.match(html, /Height cross-check only: <a href="https:\/\/zenodo\.org\/records\/11156602"[^>]*>UT-GLOBUS<\/a>/);
-  assert.match(html, /never blended into a height/);
+test('UT-GLOBUS is credited as a cross-check compared during research, CC BY 4.0, never as a height source (audit NIT 3)', () => {
+  assert.match(html, /Height cross-check: <a href="https:\/\/zenodo\.org\/records\/11156602"[^>]*>UT-GLOBUS<\/a>/);
+  assert.ok(text.includes('Height cross-check: UT-GLOBUS (Zenodo 11156602), compared during research; never blended into a height'), text);
+  assert.ok(!/flag disagreement|used to flag/.test(text), 'no flag reaches the browser, so the credit claims none');
+  const entry = CITY_CREDITS.hyderabad.find((e) => e.kind === 'line' && e.parts.some((p) => typeof p === 'object' && p.text === 'UT-GLOBUS'));
+  assert.ok(entry && entry.licence !== null && /CC BY 4\.0/.test(entry.licence.text), 'CC BY 4.0 kept');
+  assert.equal(entry.modified, null);
 });
 
 test('ground: Copernicus GLO-30 with the licence\'s own modified-data wording, verbatim, and one #terrLab slot', () => {
