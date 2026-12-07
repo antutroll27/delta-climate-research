@@ -63,7 +63,11 @@ test('the licence endpoint says what it does NOT cover, not just what it does', 
   const doc = readDist('/api/licence.json');
   assert.equal(doc.licence, ODBL_ID);
   assert.ok(doc.appliesTo.length >= 4);
-  assert.ok(doc.appliesTo.includes('/heat-map/data/{area}.json'), 'the heat-map area file carries the building rows (Hyderabad final audit NIT 4)');
+  const AREA_FILES = '/heat-map/data/{area}.json for the Kolkata, Bengaluru and Hyderabad areas (Overture building footprints)';
+  assert.ok(doc.appliesTo.includes(AREA_FILES), 'the heat-map area file carries the building rows (Hyderabad final audit NIT 4)');
+  // scoped to the Overture-footprint cities (Fable FE re-check N2): Amsterdam's area files are 3D BAG + AHN, CC BY 4.0, not ODbL
+  assert.ok(!doc.appliesTo.some((p) => p.startsWith('/heat-map/data/') && p !== AREA_FILES), 'no unscoped heat-map area entry');
+  assert.ok(!/amsterdam|canal/i.test(JSON.stringify(doc.appliesTo)), 'the ODbL block never claims an Amsterdam area file');
   // over-claiming coverage would be its own kind of dishonesty: the indicators
   // and the ward record are not ODbL-derived, and the doc must say so
   const excluded = doc.notAppliesTo.map((x) => x.path);

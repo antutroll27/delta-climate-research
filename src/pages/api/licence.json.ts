@@ -12,7 +12,7 @@ export const GET: APIRoute = () => new Response(JSON.stringify({
     '/api/collections/wards/items/{id}.json',
     '/3d-tiles/{id}/tileset.json and its content.glb',
     '/api/ngsi-ld/entities/{id}.jsonld (the location GeoProperty)',
-    '/heat-map/data/{area}.json',
+    '/heat-map/data/{area}.json for the Kolkata, Bengaluru and Hyderabad areas (Overture building footprints)',
   ],
   notAppliesTo: [
     { path: '/api/wards/{id}/metadata.json', note: 'Carries no geometry beyond a bounding box: measured confidence and provenance only.' },
