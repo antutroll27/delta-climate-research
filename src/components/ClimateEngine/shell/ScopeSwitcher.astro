@@ -44,6 +44,7 @@ import {
 } from '../../../scripts/climate-engine/scope/registry.ts';
 import { resolve, type CityTier } from '../../../scripts/climate-engine/scope/resolve.ts';
 import type { SelectFieldOption } from '../../../scripts/climate-engine/shell/select-field.ts';
+import { cityPickerKey } from '../../../scripts/climate-engine/shell/new-city.ts';
 import SelectField from './SelectField.astro';
 
 interface Props {
@@ -155,12 +156,14 @@ const countryOptions = groupOptions(
 );
 
 /** The cities of the selected country — the fiddly one, and the reason
-    `resolve` is asked for the name: a city's display name is not in the key. */
+    `resolve` is asked for the name: a city's display name is not in the key.
+    Another city's option opens on `cityPickerKey`: its first area, or for a city of more than three areas its showcase
+    (Hyderabad final audit NIT 1: HITEC-Madhapur, not Jubilee Hills). */
 const cityOptions = groupOptions(
   PUBLIC_AREA_KEYS.filter((key) => splitKey(key).country === here.country),
   (key) => splitKey(key).city,
   (key) => resolve(key).city.name,
-);
+).map((o) => (o.value === current ? o : { ...o, value: cityPickerKey(o.value, PUBLIC_AREA_KEYS) }));
 
 /**
  * The areas of the selected city, each carrying its own availability.

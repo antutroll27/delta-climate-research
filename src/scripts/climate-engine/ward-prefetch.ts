@@ -29,7 +29,7 @@
  * Three-free on purpose, and pinned by heat-explore-module-boundary.test.mjs: the
  * model URL comes from scope/paths.ts, never from the explore model loader.
  */
-import { CITIES } from '../../data/cities.ts';
+import { CITIES, SMALL_CITY_MAX_AREAS } from '../../data/cities.ts';
 import { areaKeysInCity, splitKey, type AreaKey } from './scope/registry.ts';
 import { modelPath, optionalUrl, paths, wardMaskPath, type AreaPaths, type OptionalArtefact } from './scope/paths.ts';
 
@@ -58,7 +58,7 @@ export function wardFiles(key: string, p: AreaPaths): string[] {
 }
 
 /** A city with at most this many areas warms every sibling; a larger one warms its showcase and its nearest two (S4). */
-export const WARM_ALL_MAX_AREAS = 3;
+export const WARM_ALL_MAX_AREAS = SMALL_CITY_MAX_AREAS;
 /** How many nearest areas a larger city warms, besides its showcase. */
 export const WARM_NEAREST = 2;
 
