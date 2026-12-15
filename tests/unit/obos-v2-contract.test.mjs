@@ -51,6 +51,10 @@ const NOT_ON_PAGE = new Map([
     ['big-barrackpore', 'the building-card tab of another city\'s ward: Hyderabad\'s tabs are its own areas'],
     ['big-baruipur', 'the building-card tab of another city\'s ward: Hyderabad\'s tabs are its own areas'],
     ['report-link', 'the ward-record download exists only where area.publishes (shipsData false)'],
+    ['srcBtn', 'the Data receipts button reads {area}-layers.json, which Hyderabad does not declare (369fa958: MethodsCards draws it only where declaresOptional(key, "layers"))'],
+    ['srcPanel', 'the Data receipts panel: same reason as srcBtn'],
+    ['newCity', 'a Hyderabad page promotes no other city (369fa958: CityRecord.promotesNothing makes newCityToAnnounce return null)'],
+    ['newCityHide', 'the New-city toast\'s dismiss button: same reason as newCity'],
     ...PAYBACK_NOT_ON_PAGE,
   ])],
   ['heat-map/nl/amsterdam/canal-ring', new Map([
