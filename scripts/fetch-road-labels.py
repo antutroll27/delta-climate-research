@@ -338,9 +338,16 @@ def hyd_build(area: _city.Area) -> dict[str, Any]:
         f"SELECT id, names.primary, class, subclass, geometry FROM read_parquet('{src}') "
         f"WHERE subtype = 'road' AND class IN {HYD_BASE} AND names.primary IS NOT NULL "
         f"AND bbox.xmin <= {e} AND bbox.xmax >= {w} AND bbox.ymin <= {n} AND bbox.ymax >= {s} ORDER BY id").fetchall()
+    fixes = hyd_fixes()
+    hit: set[str] = set()
     features: list[dict[str, Any]] = []
     for _id, primary, cls, sub, geom in rows:
         name = hyd_normalise(str(primary))
+        if name is not None and str(_id) in fixes.roads:
+            fixed = obh.apply_fix(fixes.roads, str(_id), name)
+            if fixes.road_area[str(_id)] == area.id:
+                hit.add(str(_id))
+            name = fixed
         g = shapely.from_wkb(bytes(geom))
         if name is None or hyd_is_driveway(str(cls), None if sub is None else str(sub), name) or g.geom_type != "LineString" \
                 or not hyd_label_allowed(area.id, name):
@@ -355,8 +362,16 @@ def hyd_build(area: _city.Area) -> dict[str, Any]:
     features.sort(key=lambda f: (f["properties"]["name"], f["geometry"]["coordinates"][0], f["geometry"]["coordinates"][-1]))
     with open(os.path.join(_city.ROOT, "data", "licence", "odbl-block.json"), encoding="utf-8") as fh:
         licence = json.load(fh)
-    return {"type": "FeatureCollection", "ward": area.id, "source": HYD_SOURCE, "note": HYD_NOTE, "licence": licence,
+    if not hit and any(a == area.id for a in fixes.road_area.values()):
+        raise SystemExit(f"{area.id}: a road-label display fix matched no segment of the archive: stale")
+    note = HYD_NOTE + (f" {len(set(fixes.roads[i].new for i in hit))} label spelling(s) corrected for display by data/cities/hyderabad/name-display-fixes.json, "
+                       "the source data untouched." if hit else "")
+    return {"type": "FeatureCollection", "ward": area.id, "source": HYD_SOURCE, "note": note, "licence": licence,
             "count": len(features), "names": sorted({f["properties"]["name"] for f in features}), "features": features}
+
+
+def hyd_fixes() -> obh.DisplayFixes:
+    return obh.read_display_fixes(os.path.join(_city.data_dir("hyderabad"), "name-display-fixes.json"))
 
 
 def hyd_text(doc: dict[str, Any]) -> str:
@@ -383,6 +398,9 @@ def hyd_check() -> int:
                       and hyd_label_allowed(area.id, f["properties"]["name"]) for f in feats))
         if not ok:
             print(f"  {area.id}: the committed labels break the contract"); bad += 1
+        olds = {fx.old for i, fx in hyd_fixes().roads.items() if hyd_fixes().road_area[i] == area.id}
+        if olds & {f["properties"]["name"] for f in feats}:
+            print(f"  {area.id}: a label still carries a name the display fixes correct: {sorted(olds & set(doc['names']))}"); bad += 1
         if staged and hyd_text(hyd_build(area)) != text:
             print(f"  {area.id}: differs from a fresh build of the archive"); bad += 1
         print(f"  {area.id}: {doc['count']} ways, {len(doc['names'])} names" + ("" if staged else " (archive not staged: determinism skipped)"))

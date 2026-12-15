@@ -108,7 +108,21 @@ test('Moosapet, Kokapet and the Financial District: no auction or land-value con
    buffer)"), and no card names a seat or office of government, the police, or a security, military or custodial site. Only names and labels
    are scanned: an area's body line (Kokapet's "outside the 2016 GHMC limit") is prose, not a name. */
 const NOTE_WORDS = /\b(?:buffer|outside|note)\b/i;
-const OFFICE_WORDS = /secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|security|intelligence|army|military|cantonment|jail|prison/i;
+/* Mirrors CARD_NAME_BANNED in scripts/_src_obheights.py, as widened by the Fable final round S-1 (15 Dec 2026). */
+const OFFICE_WORDS = new RegExp(String.raw`secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|`
+  + String.raw`security|intelligence|army|military|cantonment|jail|prison|\bsainik\b|`
+  + String.raw`\bmlas?\b|\bjudges?\b|\bjudicial\b|\btribunals?\b|\b(?:high|supreme|district|civil|sessions|family|magistrate|law)\s+courts?\b|`
+  + String.raw`\bdrdo\b|\bcisf\b|\bcrpf\b|\bbsf\b|\bitbp\b|\bnaval\b|\bnavy\b|\bair[\s\-]*force\b|\bdefen[cs]e\b|\bordnance\b|`
+  + String.raw`\bcollector(?:ate)?s?\b|\bministers?\b|\bministry\b|\bofficers?['’]?s?\s+(?:quarters|colony|residen\w*)|`
+  + String.raw`(?:state|government|govt\.?|vip)[\s\-]+guest[\s\-]*house|circuit\s+house`, 'i');
+test('names: the widened sensitivity pattern blocks each S-1 word and keeps ordinary public names', () => {
+  for (const x of ['MLA Quarters', 'Judges Quarters', 'High Court of Telangana', 'DRDO Guest House', 'CISF Unit', 'CRPF Camp', 'Naval Dockyard',
+    'Indian Air Force Station', 'Air-Force Club', "Collector's Office", "Minister's Quarters", 'Officers Colony', 'State Guest-House', 'State Guest House', 'Circuit House'])
+    assert.ok(OFFICE_WORDS.test(x), `${x} must be blocked`);
+  for (const x of ['Food court', 'Administer Solutions', 'Navya Hospital', 'Tech Mahindra Guest House', 'Inorbit Mall Cyberabad', 'Apollo Hospitals',
+    'Ratnadeep Supermarket', 'Narayana Junior College', 'TV5 Office'])
+    assert.ok(!OFFICE_WORDS.test(x), `${x} must stay`);
+});
 test('names and labels: no research note and no government, police, security, military or custodial site, in any of the eight areas', () => {
   let n = 0;
   for (const id of ALL) {
@@ -133,10 +147,12 @@ test('names: the private and home names the audit found are not shown, and every
   const GONE = ['geethika kanumili', 'Nandamuri', 'madhavis residence', 'vellanki subba Rao', 'Himakar.V', 'CHATINYA BANKRU',
     'Dubbaka Krishna Moorthy Residency', '7-1-222', 'Satyanarayana Nilayam 14-20-130', 'prabhakar building', "Vaishnavi's Ananda Nilayam",
     "Charmi's Ganesh Nilayam", "Riddhi's Nest", "Abhi's NG", 'Telangana State Guesthouse', 'Sainik Welfare housing', 'Amma Nilayam',
-    'Villa No. 1'].map((n) => new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')).concat([/^villa\s*(?:no\.?\s*)?\d+$/i]);
+    'Villa No. 1', 'Gvr building', 'karthikeya mens PG', 'Singhania Mansion'].map((n) => new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')).concat([/^villa\s*(?:no\.?\s*)?\d+$/i]);
   const HOME = /\bnil[a]?y[a]?m\b|\bnivas(?:am)?\b|\bkut(?:ee|i)r\b|\bresiden(?:ce|cy)\b|\bvillas?\b|['’]s\s+house\b/i;
   const withheld = JSON.parse(readFileSync(`${DATA}/name-withheld-ids.json`, 'utf8')).ids;
   assert.ok(withheld.length > 0 && withheld.every((w) => w.overtureId && w.reason));
+  for (const id of ['b7bd9e70-350b-4308-a75a-65928fdf4553', 'ff17dca0-b8e7-4341-a07d-55ff687f3460', 'aac03eb3-4b33-44a2-869f-05a8a4446493'])
+    assert.ok(withheld.some((w) => w.overtureId === id), `${id} (S-2 / unsure names) is withheld`);
   for (const id of ALL) {
     const cards = JSON.parse(readFileSync(`${DATA}/${id}-cards.json`, 'utf8'));
     const pubNames = Object.values(JSON.parse(readFileSync(`${PUB}/${id}.json`, 'utf8')).bNames ?? {});
@@ -146,6 +162,33 @@ test('names: the private and home names the audit found are not shown, and every
       if (!quoted.has(sid)) assert.ok(!HOME.test(n), `${id}: the home name "${n}" is shown off an anchored landmark`);
       assert.ok(!withheld.some((w) => sid.startsWith(w.overtureId)), `${id}: withheld id ${sid} is named "${n}"`);
     }
+  }
+});
+
+/* Fable live-page walkthrough, 15 Dec 2026: the display corrections (data/cities/hyderabad/name-display-fixes.json) reach every card and road label,
+   and no old text is left in any shipped file. Source data (Overture) is never altered: the fixes are applied at build time. */
+test('names: every display fix is applied on its card or road label, and no corrected text is left', () => {
+  const fixes = JSON.parse(readFileSync(`${DATA}/name-display-fixes.json`, 'utf8'));
+  assert.ok(fixes.buildings.length >= 15 && fixes.roads.length === 3);
+  for (const f of fixes.buildings) {
+    assert.ok(f.overtureId && f.why && f.old && f.new && f.old !== f.new, JSON.stringify(f));
+    const cards = JSON.parse(readFileSync(`${DATA}/${f.area}-cards.json`, 'utf8')).names;
+    const pub = Object.values(JSON.parse(readFileSync(`${PUB}/${f.area}.json`, 'utf8')).bNames);
+    assert.equal(cards[f.overtureId], f.new, `${f.area}: ${f.old} is not shown as ${f.new}`);
+    assert.ok(pub.includes(f.new), `${f.area}: the export lacks ${f.new}`);
+    assert.ok(!Object.values(cards).includes(f.old) || f.old === f.new, `${f.area}: "${f.old}" still ships`);
+  }
+  for (const r of fixes.roads) {
+    assert.ok(r.overtureIds.length > 0 && r.why && r.confirmedBy && r.old !== r.new);
+    const names = JSON.parse(readFileSync(`${PUB}/${r.area}-road-labels.geojson`, 'utf8')).names;
+    assert.ok(names.includes(r.new) && !names.includes(r.old), `${r.area}: road label ${r.old} -> ${r.new}`);
+  }
+  /* the three typos and the two address-like or lower-case names are gone everywhere */
+  for (const id of ALL) {
+    const shown = [...Object.values(JSON.parse(readFileSync(`${PUB}/${id}.json`, 'utf8')).bNames ?? {}),
+      ...JSON.parse(readFileSync(`${PUB}/${id}-road-labels.geojson`, 'utf8')).names];
+    for (const bad of ['Roasd No. 5', 'Vittal Roa Nagar', 'Golden Mile Extention Road', 'Hotel Halycon Jubilee', 'Reliance Commnications', 'Theory Cafe & Desert Bar',
+      'Himalaya Book World, SR Nagar, Ameerpet, Hyderabad', 'mohammedia masjid', 'poornima hospital']) assert.ok(!shown.includes(bad), `${id}: ${bad}`);
   }
 });
 
