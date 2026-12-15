@@ -36,7 +36,11 @@ test('the declaration: five optional artefacts; Hyderabad declares labels, prove
   assert.deepEqual([...OPTIONAL_ARTEFACTS], ['labels', 'provenance', 'canopy', 'layers', 'pv']);
   assert.deepEqual(Object.keys(HYDERABAD_OPTIONAL_ARTEFACTS).sort(), Object.keys(REGISTRY.in.cities.hyderabad.areas).sort(),
     'one list per registered Hyderabad area');
-  for (const list of Object.values(HYDERABAD_OPTIONAL_ARTEFACTS)) assert.deepEqual([...list], HYD_DECLARED, 'street names, provenance and the solar screen only');
+  /* every area ships street names and provenance; the solar screen only for the areas on the shipping list (a partial release leaves the rest without 'pv') */
+  for (const [area, list] of Object.entries(HYDERABAD_OPTIONAL_ARTEFACTS)) {
+    assert.deepEqual([...list], SHIPPING.includes(area) ? HYD_DECLARED : ['labels', 'provenance'],
+      `${area}: street names and provenance, plus the solar screen exactly when it is on the shipping list`);
+  }
   for (const k of HYD) {
     for (const a of OPTIONAL_ARTEFACTS) assert.equal(declaresOptional(k, a), HYD_DECLARED.includes(a), `${k} ${a}`);
     for (const a of ['canopy', 'layers']) assert.equal(declaresOptional(k, a), false, `${k} ${a}: not shipped`);
