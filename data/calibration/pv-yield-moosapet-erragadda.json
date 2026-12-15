@@ -85,8 +85,16 @@
   },
   "known_limitations": [
     "POWER's hour label is UTC plus a whole number of hours, about 14 minutes from true solar time at this longitude; the chain reads it as solar time. Measured effect: specific yield about 0.1 %; mean shading -0.11 pp on one 600 m HITEC crop. The method is unchanged.",
-    "The smoothed GLO-30 surface partly contains the buildings here (slope 1.15 against mean building height), so the flat-ground sensitivity is not pure relief."
+    "The smoothed GLO-30 surface partly contains the buildings here (slope 1.15 against mean building height), so the flat-ground sensitivity is not pure relief.",
+    "Kept in the figures, not excluded (uncertain) idx 14694: unnamed multipolygon, no context, no height.",
+    "Overlapping polygons that double-count one roof are kept: at most about 0.4 % of an area's capacity.",
+    "Capacity-weighted mean shading loss 7.25 % beside the per-roof mean 9.44 %: the per-roof mean counts a shed and a tower alike, the capacity-weighted one counts a roof by the power it would carry."
   ],
+  "capacity_weighted_shading_loss": {
+    "capacity_weighted": 0.0725,
+    "per_roof_mean": 0.0944,
+    "basis": "sum(kWp x total loss) / sum(kWp), and the plain mean, over the counted roofs"
+  },
   "installable_ge_3kwp": {
     "n": 6058,
     "mean_shading_loss": 0.0724,

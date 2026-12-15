@@ -84,13 +84,57 @@
     "holds": true
   },
   "known_limitations": [
-    "POWER's hour label is UTC plus a whole number of hours, about 14 minutes from true solar time at this longitude; the chain reads it as solar time. Measured effect: specific yield about 0.1 %; mean shading -0.11 pp on one 600 m HITEC crop. The method is unchanged."
+    "POWER's hour label is UTC plus a whole number of hours, about 14 minutes from true solar time at this longitude; the chain reads it as solar time. Measured effect: specific yield about 0.1 %; mean shading -0.11 pp on one 600 m HITEC crop. The method is unchanged.",
+    "Kept in the figures, not excluded (uncertain) idx 1066, 626, 1046: 1066: stadium ring, mostly open terracing; 626 and 1046: unnamed building=yes with no height.",
+    "Overlapping polygons that double-count one roof are kept: at most about 0.4 % of an area's capacity.",
+    "Capacity-weighted mean shading loss 6.35 % beside the per-roof mean 10.40 %: the per-roof mean counts a shed and a tower alike, the capacity-weighted one counts a roof by the power it would carry."
   ],
+  "capacity_weighted_shading_loss": {
+    "capacity_weighted": 0.0635,
+    "per_roof_mean": 0.104,
+    "basis": "sum(kWp x total loss) / sum(kWp), and the plain mean, over the counted roofs"
+  },
+  "not_roofs": {
+    "amendment": "docs/superpowers/specs/2026-12-16-hyderabad-solar-amendment-1.md",
+    "excluded": [
+      {
+        "area": "gachibowli-iiit",
+        "idx": 2038,
+        "footprint_m2": 6441.0,
+        "reason": "machine-drawn footprint (confidence 0.889) lying on a field-hockey pitch; artificial turf read as a roof",
+        "source": "OpenStreetMap leisure=pitch, sport=field_hockey; review file hyd-false-roofs/flagged.csv"
+      }
+    ],
+    "before_exclusion": {
+      "capacity_mwp": 22.066,
+      "generation_gwh_yr": 30.555,
+      "roofs": [
+        {
+          "idx": 2038,
+          "kwp": 180.348,
+          "kwh_yr": 266447.0
+        }
+      ]
+    },
+    "note": "kWp and kWh are 0 for these polygons and they are out of every total, mean, share and stratum; their shading values are as measured. The shading gates are evaluated on ALL polygons as registered (see the shading record); gates_without_excluded repeats the raster-against-polygon cross-check without them so any change is visible. The sun-fall gate is a property of the whole scene and is not repeated.",
+    "gates_without_excluded": {
+      "mean_diff_pp": 0.173,
+      "mean_margin_pp": 0.827,
+      "share_diff_pp": 0.752,
+      "share_margin_pp": 2.248,
+      "pass": true,
+      "buildings": 3324
+    },
+    "gates_on_all_polygons": {
+      "mean_diff_pp": 0.173,
+      "share_diff_pp": 0.782
+    }
+  },
   "installable_ge_3kwp": {
-    "n": 1692,
+    "n": 1691,
     "mean_shading_loss": 0.0602,
-    "share_losing_5pct": 0.2648,
-    "mean_shading_loss_trees": 0.0427,
+    "share_losing_5pct": 0.2649,
+    "mean_shading_loss_trees": 0.0428,
     "mean_shading_loss_buildings": 0.0174
   },
   "totals_packing_range": {
@@ -99,19 +143,19 @@
       0.4
     ],
     "capacity_mwp": [
-      22.066,
-      31.524
+      21.886,
+      31.266
     ],
     "generation_gwh_yr": [
-      30.555,
-      43.649
+      30.288,
+      43.269
     ]
   },
   "totals": {
-    "gross_roof_ha": 78.81,
-    "usable_roof_ha": 22.07,
-    "capacity_mwp": 22.066,
-    "generation_gwh_yr": 30.555,
+    "gross_roof_ha": 78.16,
+    "usable_roof_ha": 21.89,
+    "capacity_mwp": 21.886,
+    "generation_gwh_yr": 30.288,
     "shading_loss_gwh_yr": 2.053
   },
   "per_building_kwp": [
@@ -2153,7 +2197,7 @@
     2.299,
     2.282,
     7.302,
-    180.348,
+    0.0,
     5.211,
     5.362,
     1.173,
@@ -5485,7 +5529,7 @@
     3194.0,
     3367.0,
     7519.0,
-    266447.0,
+    0.0,
     7679.0,
     7923.0,
     1422.0,

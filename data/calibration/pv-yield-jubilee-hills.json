@@ -84,13 +84,56 @@
     "holds": true
   },
   "known_limitations": [
-    "POWER's hour label is UTC plus a whole number of hours, about 14 minutes from true solar time at this longitude; the chain reads it as solar time. Measured effect: specific yield about 0.1 %; mean shading -0.11 pp on one 600 m HITEC crop. The method is unchanged."
+    "POWER's hour label is UTC plus a whole number of hours, about 14 minutes from true solar time at this longitude; the chain reads it as solar time. Measured effect: specific yield about 0.1 %; mean shading -0.11 pp on one 600 m HITEC crop. The method is unchanged.",
+    "Overlapping polygons that double-count one roof are kept: at most about 0.4 % of an area's capacity.",
+    "Capacity-weighted mean shading loss 7.17 % beside the per-roof mean 14.05 %: the per-roof mean counts a shed and a tower alike, the capacity-weighted one counts a roof by the power it would carry."
   ],
+  "capacity_weighted_shading_loss": {
+    "capacity_weighted": 0.0717,
+    "per_roof_mean": 0.1405,
+    "basis": "sum(kWp x total loss) / sum(kWp), and the plain mean, over the counted roofs"
+  },
+  "not_roofs": {
+    "amendment": "docs/superpowers/specs/2026-12-16-hyderabad-solar-amendment-1.md",
+    "excluded": [
+      {
+        "area": "jubilee-hills",
+        "idx": 2708,
+        "footprint_m2": 32066.8,
+        "reason": "Jubilee Hills Club grounds: club=yes, landuse=club, wrongly also building=yes; contains a swimming pool, tennis courts, a lawn and separately mapped buildings",
+        "source": "OpenStreetMap way 250951951 (tags confirmed directly); review file hyd-false-roofs/flagged.csv"
+      }
+    ],
+    "before_exclusion": {
+      "capacity_mwp": 45.996,
+      "generation_gwh_yr": 62.791,
+      "roofs": [
+        {
+          "idx": 2708,
+          "kwp": 897.87,
+          "kwh_yr": 936869.0
+        }
+      ]
+    },
+    "note": "kWp and kWh are 0 for these polygons and they are out of every total, mean, share and stratum; their shading values are as measured. The shading gates are evaluated on ALL polygons as registered (see the shading record); gates_without_excluded repeats the raster-against-polygon cross-check without them so any change is visible. The sun-fall gate is a property of the whole scene and is not repeated.",
+    "gates_without_excluded": {
+      "mean_diff_pp": 0.252,
+      "mean_margin_pp": 0.748,
+      "share_diff_pp": 1.758,
+      "share_margin_pp": 1.242,
+      "pass": true,
+      "buildings": 8420
+    },
+    "gates_on_all_polygons": {
+      "mean_diff_pp": 0.252,
+      "share_diff_pp": 1.758
+    }
+  },
   "installable_ge_3kwp": {
-    "n": 4830,
+    "n": 4829,
     "mean_shading_loss": 0.0691,
-    "share_losing_5pct": 0.3205,
-    "mean_shading_loss_trees": 0.0516,
+    "share_losing_5pct": 0.3204,
+    "mean_shading_loss_trees": 0.0515,
     "mean_shading_loss_buildings": 0.0175
   },
   "totals_packing_range": {
@@ -99,20 +142,20 @@
       0.4
     ],
     "capacity_mwp": [
-      45.996,
-      65.708
+      45.098,
+      64.426
     ],
     "generation_gwh_yr": [
-      62.791,
-      89.702
+      61.854,
+      88.363
     ]
   },
   "totals": {
-    "gross_roof_ha": 164.27,
-    "usable_roof_ha": 46.0,
-    "capacity_mwp": 45.996,
-    "generation_gwh_yr": 62.791,
-    "shading_loss_gwh_yr": 5.169
+    "gross_roof_ha": 161.06,
+    "usable_roof_ha": 45.1,
+    "capacity_mwp": 45.098,
+    "generation_gwh_yr": 61.854,
+    "shading_loss_gwh_yr": 4.779
   },
   "per_building_kwp": [
     7.65,
@@ -2823,7 +2866,7 @@
     10.004,
     1.156,
     3.326,
-    897.87,
+    0.0,
     1.103,
     0.283,
     2.131,
@@ -11247,7 +11290,7 @@
     13196.0,
     1400.0,
     4448.0,
-    936869.0,
+    0.0,
     1540.0,
     412.0,
     3056.0,
