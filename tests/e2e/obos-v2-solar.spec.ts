@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openV2 } from './obos-v2-helpers';
+import { openV2, visibleText } from './obos-v2-helpers';
 
 const BALLYGUNGE = '/heat-map/in/kolkata/ballygunge/';
 /** The icon, not the item's centre: in icons mode the centre is clipped away (S2 audit F10, as obos-v2-shell.spec.ts does). */
@@ -186,6 +186,46 @@ test.describe('@v2 solar', () => {
     await openSolar(page);
     await expect(page.locator('#solPaneSum')).toContainText('No solar screen ships for');
     for (const sel of ['.sl-tariff', '#solTariffNote', '.sl-listh', '.roofs-scroll', '#solCsv']) await expect(page.locator(sel), `${sel} stays hidden`).toBeHidden();
+  });
+
+  test('@v2 [H] Hyderabad: the Solar screen opens, its roofs open a card with the strict floor, and no payback or Kolkata word is visible anywhere in it', async ({ page }) => {
+    /* the prereg (2026-12-15) "What the screen may say": no payback figure and no named utility without a Telangana cost basis; a floor wherever the headline is */
+    await page.addInitScript(() => { window.print = () => undefined; });
+    await openV2(page, '/heat-map/in/hyderabad/jubilee-hills/');
+    await expect(page.locator('.nav-item[data-section="solar"]')).toBeEnabled();
+    await openSolar(page);
+    await expect(page.locator('[data-side-pane="solar"] #solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#solList tr[data-idx]')).toHaveCount(10);
+    await expect(page.locator('#solPaneKwp')).toContainText('MWp');
+    await expect(page.locator('#solPaneFloor')).toContainText('strict roof mask');
+    await expect(page.locator('#solPaneTier')).toHaveText('screened');
+    await expect(page.locator('#solTariffNote')).toContainText('No local tariff is sourced for this city yet');
+    /* no payback anywhere on the pane: no ward estimate card, no line */
+    await expect(page.locator('#solPanePay')).toBeHidden();
+    await expect(page.locator('[data-v2-card="ward-payback"]')).toBeHidden();
+    await page.locator('#solList tr[data-idx]').first().click();
+    await expect(page.locator('#bcard')).not.toHaveAttribute('hidden', '');
+    await expect(page.locator('#bcSol')).toBeVisible();
+    await expect(page.locator('#bcSolFloor')).toContainText('strict roof mask');
+    await expect(page.locator('#bcSolTier')).toHaveText('screened');
+    await expect(page.locator('#bcPay')).toBeHidden();
+    await expect(page.locator('#bcExpand')).not.toContainText(/payback/i);
+    /* the ladder says nothing of a study it cannot name */
+    await page.locator('#bcSure summary').click();
+    await expect(page.locator('#bcSureValid')).toContainText('Never compared with real rooftops in this city.');
+    /* the installer brief carries no payback row */
+    await page.locator('#bcBrief').click();
+    await expect(page.locator('#solBrief')).toBeVisible();
+    await expect(page.locator('#brPay')).toBeHidden();
+    const texts: string[] = [];
+    for (const sel of ['[data-side-pane="solar"]', '#bcSol', '.sl-ward', '#solBrief']) texts.push(await visibleText(page, sel));
+    for (const t of texts) {
+      expect(t).not.toMatch(/West Bengal|CESC|WBERC|Kolkata|Ballygunge|PM Surya Ghar/i);
+      expect(t).not.toMatch(/payback|pays back|bankable/i);
+      expect(t).not.toMatch(/\bvalidated\b|\bcalibrated\b/i);
+    }
+    await page.locator('#brClose').click();
+    await expect(page.locator('#solBrief')).toBeHidden();
   });
 
   /* FLIP: v1 is no longer served, so v1's half of this proof is frozen. These are the SHA-256 of the three CSVs v1 produced at obos-v2-rc6 for Ballygunge's first roof (#3736) and the default inputs,

@@ -84,7 +84,7 @@ import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
-import { wardSummary, validatedSentence, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf } from './solar-copy.ts';
+import { wardSummary, validatedSentence, unvalidatedRung, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf } from './solar-copy.ts';
 import { costBasisFor } from './solar-cost.ts';
 import { CITY_MAP_CREDIT, joinMapCredits } from '../../data/city-credits.ts';
 import { wardRoi, roofMaxKw, MIN_SYSTEM_KW, tariffOk } from './solar-roi.ts';
@@ -1088,7 +1088,7 @@ export function mountHeatMap(): () => void {
     }
     const v = pv.tiers.validated;
     const tier = tierOf(pv);
-    const rung = v === null ? SURE_VALID_DEFAULT : validatedSentence(v);
+    const rung = v === null ? unvalidatedRung(SCOPE.city.id, SURE_VALID_DEFAULT) : validatedSentence(v);
     if (rung !== solTierPainted) {
       solTierPainted = rung;
       setText('bcSolTier', tier);
@@ -1167,6 +1167,9 @@ export function mountHeatMap(): () => void {
     /* THE PAYBACK, ON PAPER, NEVER WITHOUT ITS ASSUMPTIONS (spec §4 rule 2). */
     const pay = SOLAR_BASIS && paySheet ? paySheet.summaryFor({ idx: i, pv }) : null;
     setText('brPay', pay && SOLAR_BASIS ? `${pay.payback} · net over ${SOLAR_BASIS.horizonYears.value} years: ${pay.saving}` : '—');
+    /* No cost basis, no payback: the row (label and value) is withdrawn rather than left as a dash that promises one. */
+    const payValue = el('brPay');
+    if (payValue) { payValue.hidden = !SOLAR_BASIS; if (payValue.previousElementSibling instanceof HTMLElement) payValue.previousElementSibling.hidden = !SOLAR_BASIS; }
     const payAssume = el('brPayAssume');
     if (payAssume) {
       if (pay) { payAssume.textContent = `${pay.assume} · ${ESTIMATE_TAG}`; payAssume.removeAttribute('hidden'); }
@@ -1485,7 +1488,9 @@ export function mountHeatMap(): () => void {
     if (!sum || !list || !link) return;
     if (!pv) {
       const foreign = STREAM_ON ? foreignArea() : null;
-      sum.textContent = foreign !== null ? streamSurfaces!.solar(foreign) : `No solar screen ships for ${areaName()}. The screen needs footprints, heights and canopy, and this area ships none.`;
+      sum.textContent = foreign !== null ? streamSurfaces!.solar(foreign)
+        : !declaresOptional(state.ward, 'pv') ? `No rooftop-solar screen for ${areaName()} yet.`
+        : `No solar screen ships for ${areaName()}. The screen needs footprints, heights and canopy, and this area ships none.`;
       list.innerHTML = '';
       link.setAttribute('hidden', '');
       return;
@@ -2326,6 +2331,8 @@ export function mountHeatMap(): () => void {
       && f.tiers?.yield_bracket_kwh_per_kwp?.length === 2
       && typeof f.tiers.yield_bracket_kwh_per_kwp[0] === 'number'
       && typeof f.tiers.yield_bracket_kwh_per_kwp[1] === 'number'
+      // The flat-ground sentence prints this number, so a present one must be a finite number (absent is the normal case).
+      && (f.flat_ground_note_pp === undefined || (typeof f.flat_ground_note_pp === 'number' && Number.isFinite(f.flat_ground_note_pp)))
       // `validated` is null until measure-pv-validation.py fills it; every field it
       // then carries is probed, not just `n` — the card prints median_ratio and
       // within_15pct_share too (spec §3), so a half-written slot must be refused

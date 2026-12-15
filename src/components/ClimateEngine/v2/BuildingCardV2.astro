@@ -6,8 +6,11 @@
 import Sym from './Sym.astro';
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import { declaresOptional } from '../../../scripts/climate-engine/scope/paths.ts';
+import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
+/* "payback" is promised only where the screen ships AND the city has a sourced cost basis (no basis, no payback sheet). */
+const promisesPayback = declaresOptional(scope.key, 'pv') && costBasisFor(scope.city.id) !== null;
 ---
 <div class="bcard card" id="bcard" hidden role="dialog" aria-label="Selected building" data-peek="1">
   <span class="lead" aria-hidden="true"></span>
@@ -103,6 +106,6 @@ const { scope } = Astro.props;
       <p class="bc-prov" id="bcSrc"></p>
     </details>
     {/* PHONE ONLY: the peek's one door to the whole card (the same #bcard grows; nothing is cloned). Hidden off a phone. */}
-    <button class="bc-expand" id="bcExpand" type="button" aria-controls="bcBody" aria-expanded="false">{declaresOptional(scope.key, 'pv') ? 'All details and payback' : 'All details'}</button>
+    <button class="bc-expand" id="bcExpand" type="button" aria-controls="bcBody" aria-expanded="false">{promisesPayback ? 'All details and payback' : 'All details'}</button>
   </div>
 </div>

@@ -9,20 +9,35 @@ type Validated = NonNullable<PvFile['tiers']['validated']>;
     happens to need, never hardcoded to the many case. */
 const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
+/** THE FLAT-GROUND SENTENCE, when the artefact carries one (`flat_ground_note_pp`, present only where real ground height moves the
+    average shading loss by more than 1.0 pp). One sentence, printed beside the headline loss: the card's note, the ward block and the
+    brief's footer. It states a sensitivity; it never replaces the headline. */
+export function flatGroundSentence(pv: Pick<PvFile, 'flat_ground_note_pp'>): string | null {
+  const pp = pv.flat_ground_note_pp;
+  return pp === undefined ? null
+    : `Assumes flat ground; using real ground height changes the average shading loss here by about ${Math.abs(pp).toFixed(1)} points.`;
+}
+
+/** `text` with the flat-ground sentence after it, where there is one. */
+const withFlat = (text: string, pv: Pick<PvFile, 'flat_ground_note_pp'>): string => {
+  const flat = flatGroundSentence(pv);
+  return flat === null ? text : `${text}${/[.!?]$/.test(text) ? '' : '.'} ${flat}`;
+};
+
 /** THE WARD BLOCK'S ONE-LINE LADDER SUMMARY (spec 2026-09-07-solar-guide §5): the
     same limits the card's five rungs name, condensed to a sentence for the pane
     that opens before any building is selected. Pure string building only — no
     currency lives here, so a future consumer (the installer brief, Task 5) can
     import it without pulling in `fmtMoney`. */
-export function wardSummary(pv: Pick<PvFile, 'tiers'>): string {
+export function wardSummary(pv: Pick<PvFile, 'tiers' | 'flat_ground_note_pp'>): string {
   const v = pv.tiers.validated;
-  return v === null
+  return withFlat(v === null
     ? 'Screened from satellites and open data. What limits it: roof obstacles, canopy over roofs, '
       + 'sunlight from a coarse cell, unverified heights, and no comparison with real rooftops yet. '
       + 'Open any roof for what would narrow each.'
     : `Checked against ${plural(v.n, 'real rooftop')} over ${plural(v.months, 'month')} `
       + `(median ratio ${v.median_ratio.toFixed(2)}). Still limited by roof obstacles, canopy over roofs, `
-      + 'sunlight from a coarse cell and unverified heights; open any roof for what would narrow each.';
+      + 'sunlight from a coarse cell and unverified heights; open any roof for what would narrow each.', pv);
 }
 
 /** The card's fifth rung once a validation result exists (`#bcSureValid`, spec §2.3). */
@@ -32,10 +47,10 @@ export function validatedSentence(v: Validated): string {
 }
 
 /** THE TWO "NARROWS TO" BANDS ON THE LADDER (about ±10 % for a roof walk, about ±5 % for a
-    ground station) were written for Kolkata, the only city with a solar screen. They are an
+    ground station) were written for Kolkata, where the validation study is also under way. They are an
     engineering expectation (docs/evidence/known-limitations.md, "The ladder on the card"), not a
-    measurement, and nothing in the repository establishes either one for another city. Any other
-    city prints the fix with no number. */
+    measurement, and nothing in the repository establishes either one, or a study, for another city.
+    Any other city prints the fix with no number and says nothing of a study. */
 const BAND_CITIES: ReadonlySet<CityKey> = new Set<CityKey>(['kolkata']);
 
 export type LadderRung = 'roof' | 'irradiance';
@@ -49,6 +64,14 @@ export function ladderFix(rung: LadderRung, cityId: CityKey, written: string): s
     : 'A ground station inside that cell would narrow it. No band is measured for this city yet.';
 }
 
+/** The fifth rung while nothing has been compared with real rooftops. The markup's sentence ("The validation study is under way", with its
+    "Join the study" button) is Kolkata's; for any other city it is replaced by a sentence that claims nothing about a study. HTML, like the markup it replaces. */
+export function unvalidatedRung(cityId: CityKey, written: string): string {
+  if (BAND_CITIES.has(cityId)) return written;
+  return 'Never compared with real rooftops in this city. '
+    + '<button type="button" class="bc-ask" data-limit="validation" aria-label="Ask about comparing with real rooftops">Ask about this</button>';
+}
+
 /** A SHARE OF A WHOLE, FLOORED AT "under 1%". `Math.round` turns anything under
     half a percent into `0%`, which reads as "none" when it means "a rounding away
     from none" — and the card and the brief print the same tree share side by side,
@@ -60,11 +83,11 @@ export function sharePct(f: number): string {
 /** `#bcSolNote`'s tier-aware line. The static default names the tier in its own
     prose ("Screening estimate · …"), so once a roof is checked that prefix is
     stripped rather than left standing beside a note that now says otherwise. */
-export function noteFor(pv: Pick<PvFile, 'tiers'>, defaultNote: string): string {
+export function noteFor(pv: Pick<PvFile, 'tiers' | 'flat_ground_note_pp'>, defaultNote: string): string {
   const v = pv.tiers.validated;
-  if (v === null) return defaultNote;
+  if (v === null) return withFlat(defaultNote, pv);
   const rest = defaultNote.replace(/^Screening estimate(?: · )?/, '');
-  return `Checked against ${plural(v.n, 'real rooftop')} · still a screening estimate${rest && ` · ${rest}`}`;
+  return withFlat(`Checked against ${plural(v.n, 'real rooftop')} · still a screening estimate${rest && ` · ${rest}`}`, pv);
 }
 
 /* ── the payback sheet's sentences (spec 2026-09-30-solar-roi §4) ──
