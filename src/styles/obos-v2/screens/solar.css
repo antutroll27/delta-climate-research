@@ -40,6 +40,8 @@ html[data-ui="v2"] .obos-v2 table.roofs td:nth-child(3) { grid-column: 3; grid-r
 html[data-ui="v2"] .obos-v2 table.roofs td:nth-child(4) { grid-column: 3; grid-row: 2; text-align: right; }
 html[data-ui="v2"] .obos-v2 table.roofs td:nth-child(5) { grid-column: 1; grid-row: 2; }
 html[data-ui="v2"] .obos-v2 table.roofs td:nth-child(6) { grid-column: 2; grid-row: 2; }
+/* Hyderabad only: the strict-mask floor rides with the shade figure, on a line of its own so the yield and capacity above never collide with it */
+html[data-ui="v2"] .obos-v2 table.roofs td.sh.fl { grid-column: 1 / -1; grid-row: 3; }
 html[data-ui="v2"] .obos-v2 table.roofs tr[data-idx] td:nth-child(n + 4) { font-size: 11px; font-weight: 400; color: var(--ink-3); }
 html[data-ui="v2"] .obos-v2 table.roofs td:nth-child(2)::after { content: " kWp"; font-size: 11px; font-weight: 400; color: var(--ink-3); }
 html[data-ui="v2"] .obos-v2 table.roofs td:nth-child(3)::after { content: " kWh/yr"; font-size: 11px; font-weight: 400; color: var(--ink-3); }

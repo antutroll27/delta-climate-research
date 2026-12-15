@@ -16,8 +16,9 @@ import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { NO_SOLAR_REASON } from '../../src/scripts/climate-engine/v2/sections.ts';
 import { costBasisFor } from '../../src/scripts/climate-engine/solar-cost.ts';
 
-const HYD = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit', 'moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar',
-  'kokapet-neopolis', 'financial-district'].map((a) => `in/hyderabad/${a}`);
+/** THE AREAS THAT SHIP: one explicit list a person edits for a partial release (tests/fixtures/hyderabad-shipping-areas.json). Never derived from the files on disk. */
+const SHIPPING = JSON.parse(readFileSync('tests/fixtures/hyderabad-shipping-areas.json', 'utf8')).areas;
+const HYD = SHIPPING.map((a) => `in/hyderabad/${a}`);
 const FROZEN = ['in/kolkata/ballygunge', 'in/kolkata/baruipur', 'in/kolkata/barrackpore', 'in/bengaluru/indiranagar',
   'in/bengaluru/mg-road', 'in/bengaluru/whitefield', 'nl/amsterdam/canal-ring'];
 
@@ -40,6 +41,14 @@ test('the declaration: five optional artefacts; Hyderabad declares labels, prove
     for (const a of OPTIONAL_ARTEFACTS) assert.equal(declaresOptional(k, a), HYD_DECLARED.includes(a), `${k} ${a}`);
     for (const a of ['canopy', 'layers']) assert.equal(declaresOptional(k, a), false, `${k} ${a}: not shipped`);
   }
+});
+
+test('the shipping list and the declaration agree: exactly the listed areas declare pv, and every one is a registered area', () => {
+  assert.ok(SHIPPING.length > 0 && new Set(SHIPPING).size === SHIPPING.length, 'a non-empty list without repeats');
+  for (const a of SHIPPING) assert.ok(a in REGISTRY.in.cities.hyderabad.areas, `${a}: not a registered Hyderabad area`);
+  const declaresPv = Object.entries(HYDERABAD_OPTIONAL_ARTEFACTS).filter(([, list]) => list.includes('pv')).map(([a]) => a);
+  assert.deepEqual([...declaresPv].sort(), [...SHIPPING].sort(),
+    'paths.ts (HYDERABAD_OPTIONAL_ARTEFACTS) and tests/fixtures/hyderabad-shipping-areas.json name different areas: edit both together');
 });
 
 test('every file Hyderabad declares exists on disk, for every area (NEEDS THE MERGED DATA: pv-<area>.json)', () => {
@@ -120,7 +129,7 @@ test('every Hyderabad area that declares pv ships a Kolkata-shaped, screened, ne
   let checked = 0;
   for (const k of HYD) {
     const area = k.split('/')[2];
-    if (!declaresOptional(k, 'pv')) continue;
+    assert.ok(declaresOptional(k, 'pv'), `${k}: listed as shipping but does not declare pv`);
     const pv = JSON.parse(readFileSync(`public/heat-map/data/pv-${area}.json`, 'utf8'));
     const n = JSON.parse(readFileSync(`public/heat-map/data/${area}.json`, 'utf8')).b.length;
     assert.equal(pv.ward, area, `${k}: the file names its own area`);

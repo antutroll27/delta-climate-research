@@ -16,9 +16,11 @@ export function flatGroundSentence(pv: Pick<PvFile, 'flat_ground_note_pp'>): str
   const pp = pv.flat_ground_note_pp;
   if (pp === undefined) return null;
   const a = Math.abs(pp);
-  /* One decimal, except that a value past 1.0 never prints as "1.0": the note exists only because the change EXCEEDS 1.0 pp, so 1.04 reads "1.04". */
-  const shown = a > 1 && Number(a.toFixed(1)) <= 1 ? Math.max(1.01, Number(a.toFixed(2))).toFixed(2) : a.toFixed(1);
-  return `Assumes flat ground; using real ground height changes the average shading loss here by about ${shown} points.`;
+  /* The sign is real ground minus flat ground (scripts/build-pv-yield.py): positive, real ground height RAISES the shading loss. */
+  const verb = pp < 0 ? 'lowers' : 'raises';
+  /* One decimal, except that a value past 1.0 never prints as "1.0" (or 0.x): the note exists only because the change EXCEEDS 1.0 pp, so it reads "just over 1 point". */
+  const by = a > 1 && Number(a.toFixed(1)) <= 1 ? 'just over 1 point' : `about ${a.toFixed(1)} points`;
+  return `Assumes flat ground; using real ground height ${verb} the average shading loss here by ${by}.`;
 }
 
 /** `text` with the flat-ground sentence after it, where there is one. */
@@ -55,6 +57,9 @@ export function validatedSentence(v: Validated): string {
     measurement, and nothing in the repository establishes either one, or a study, for another city.
     Any other city prints the fix with no number and says nothing of a study. */
 const BAND_CITIES: ReadonlySet<CityKey> = new Set<CityKey>(['kolkata']);
+
+/** Whether this city has ever been compared with measured rooftops (today, only the cities with a validation study: BAND_CITIES). */
+export const hasMeasuredRooftops = (cityId: CityKey): boolean => BAND_CITIES.has(cityId);
 
 export type LadderRung = 'roof' | 'irradiance';
 

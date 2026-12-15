@@ -238,18 +238,20 @@ test('ladderFix: Kolkata keeps the written band, any other city prints the fix w
 
 /* ── Hyderabad: the flat-ground sentence, and a fifth rung that claims no study ── */
 
-test('flatGroundSentence: absent field, no sentence; present, one plain sentence with the magnitude to one decimal', () => {
+test('flatGroundSentence: absent field, no sentence; present, one plain sentence, signed, with the magnitude to one decimal', () => {
   assert.equal(flatGroundSentence({}), null);
   assert.equal(flatGroundSentence({ flat_ground_note_pp: 1.26 }),
-    'Assumes flat ground; using real ground height changes the average shading loss here by about 1.3 points.');
+    'Assumes flat ground; using real ground height raises the average shading loss here by about 1.3 points.');
   assert.equal(flatGroundSentence({ flat_ground_note_pp: -2 }),
-    'Assumes flat ground; using real ground height changes the average shading loss here by about 2.0 points.', 'the sign is not printed');
+    'Assumes flat ground; using real ground height lowers the average shading loss here by about 2.0 points.', 'a negative value lowers the loss');
+  assert.equal(flatGroundSentence({ flat_ground_note_pp: 1.04 }),
+    'Assumes flat ground; using real ground height raises the average shading loss here by just over 1 point.');
   assert.equal(flatGroundSentence({ flat_ground_note_pp: 1.26 }).split(/(?<=\.) /).length, 1, 'one sentence');
 });
 
 test('the flat-ground sentence rides on the card note, the ward summary and the brief footer, and only when the field is there', () => {
   const DEFAULT = 'Screening estimate · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance';
-  const FLAT = 'Assumes flat ground; using real ground height changes the average shading loss here by about 1.3 points.';
+  const FLAT = 'Assumes flat ground; using real ground height raises the average shading loss here by about 1.3 points.';
   const withNote = { tiers: { validated: null }, flat_ground_note_pp: 1.3 };
   assert.equal(noteFor(withNote, DEFAULT), `${DEFAULT}. ${FLAT}`);
   assert.equal(noteFor(withNote, 'Screening estimate'), `Screening estimate. ${FLAT}`);

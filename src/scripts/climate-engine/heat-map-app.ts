@@ -1533,6 +1533,8 @@ export function mountHeatMap(): () => void {
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The ward's ten best, never a neighbour's: the list is "this ward's roofs". */
     const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]).slice(0, 10);
+    /* Hyderabad's prereg (2026-12-15, "What the screen may say"): the strict-mask floor appears wherever the headline loss appears. Kolkata's rows are as they were. */
+    const strictFloor = splitKey(state.ward).city === 'hyderabad';
     list.innerHTML = order.map((i) => {
       const meta = byIdx.get(i);
       const area = meta ? Math.round(meta.areaM2) : 0;
@@ -1541,7 +1543,7 @@ export function mountHeatMap(): () => void {
       return `<tr tabindex="0" data-idx="${i}"${area > 10_000 ? ' class="big"' : ''}>`
         + `<td class="id">#${i}</td><td>${pv.kwp[i].toFixed(0)}</td><td>${Math.round(pv.kwh[i]).toLocaleString()}</td>`
         + `<td class="range">${r.kwhLow.toLocaleString()}–${r.kwhHigh.toLocaleString()}</td>`
-        + `<td class="sh${L < 0.005 ? ' z' : ''}">${L < 0.005 ? '—' : `−${Math.round(L * 100)}%`}</td>`
+        + `<td class="sh${L < 0.005 ? ' z' : strictFloor ? ' fl' : ''}">${L < 0.005 ? '—' : `−${Math.round(L * 100)}%${strictFloor ? ` · at least ${pv.loss_strict[i] < 0.005 ? '0%' : `−${Math.round(pv.loss_strict[i] * 100)}%`} under a strict roof mask` : ''}`}</td>`
         + `<td class="a">${area.toLocaleString()}</td></tr>`;
     }).join('');
     link.removeAttribute('hidden');
@@ -2687,7 +2689,7 @@ export function mountHeatMap(): () => void {
         if (maskUrl !== null && mask === null) throw new Error(`${areaOf(name)}: the ward boundary does not match this ward's data.`);
         maskCache[name] = mask;
       }
-      if (pvCache[name] === undefined) pvCache[name] = asPvFile(pvRaw, d.b.length, areaOf(name), maskCache[name] ?? null);
+      if (pvCache[name] === undefined) pvCache[name] = asPvFile(pvRaw, d.b.length, areaOf(name), maskCache[name] ?? null, splitKey(name).city);
       const { means, surface } = wardSurface;
       /* THE NEW WARD'S GRID, never `simN()`: that still names the ward on screen. */
       const n = requireGrid(d.sizeM).n;

@@ -1,5 +1,6 @@
 // tests/e2e/obos-v2-solar.spec.ts — OBOS v2 spec §4.6, §3.10 [H] (Track B, plan S6.1 and S6.2)
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -190,18 +191,25 @@ test.describe('@v2 solar', () => {
 
   /* ── HYDERABAD (prereg 2026-12-15 "What the screen may say"; the audit of 9021d247) ──
      Expected flat-ground notes are read from the pv files themselves, so the cases hold for whatever the data agent ships. */
-  const HYD_AREAS = ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit', 'moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'];
+  /** THE AREAS THAT SHIP: the one explicit list a person edits for a partial release (tests/fixtures/hyderabad-shipping-areas.json), never the files on disk. */
+  const HYD_AREAS: string[] = (JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/hyderabad-shipping-areas.json', import.meta.url)), 'utf8')) as { areas: string[] }).areas;
+  /** A word of the area's own name, for matching the pane's title whatever the area is ("jubilee-hills" -> /jubilee/i). */
+  const nameOf = (a: string): RegExp => new RegExp(a.split('-')[0], 'i');
+  /** The area's flat-ground note, SIGNED (real ground minus flat ground): null when the file carries none. */
   const flatOf = async (a: string): Promise<number | null> => {
     const f = JSON.parse(await readFile(fileURLToPath(new URL(`../../public/heat-map/data/pv-${a}.json`, import.meta.url)), 'utf8')) as { flat_ground_note_pp?: number };
-    return f.flat_ground_note_pp === undefined ? null : Math.abs(f.flat_ground_note_pp);
+    return f.flat_ground_note_pp ?? null;
   };
   /** The card note must carry this area's flat-ground figure, or none when the file has none. */
   async function expectNote(page: Page, area: string): Promise<void> {
     const want = await flatOf(area), note = (await page.locator('#bcSolNote').textContent()) ?? '';
     if (want === null) expect(note, `${area}: no flat-ground sentence`).not.toContain('flat ground');
     else {
-      expect(note, `${area}: its own flat-ground sentence`).toMatch(/Assumes flat ground; using real ground height changes the average shading loss here by about [\d.]+ points\./);
-      expect(Math.abs(Number(/about ([\d.]+) points/.exec(note)![1]) - want), `${area}: its own figure (${want})`).toBeLessThan(0.051);
+      expect(note, `${area}: its own flat-ground sentence`).toMatch(/Assumes flat ground; using real ground height (raises|lowers) the average shading loss here by (about [\d.]+ points|just over 1 point)\./);
+      expect(note, `${area}: the sign says ${want > 0 ? 'raises' : 'lowers'}`).toContain(`ground height ${want < 0 ? 'lowers' : 'raises'} the average`);
+      const shown = /about ([\d.]+) points/.exec(note);
+      if (shown === null) expect(Math.abs(want), `${area}: "just over 1 point" only for a value just past 1.0`).toBeLessThan(1.05);
+      else expect(Math.abs(Math.abs(want) - Number(shown[1])), `${area}: its own figure (${want})`).toBeLessThan(0.051);
     }
   }
   /** A pair of areas whose notes differ, so a stale note cannot hide behind equal ones. */
@@ -305,30 +313,35 @@ test.describe('@v2 solar', () => {
   });
 
   test('@v2 [H] Hyderabad: a solar file that is missing or malformed costs the area its screen, never the map, and says so truthfully (items 3 and 5)', async ({ page }) => {
-    const good = JSON.parse(await readFile(fileURLToPath(new URL('../../public/heat-map/data/pv-hitec-madhapur.json', import.meta.url)), 'utf8')) as { kwh: unknown[] };
+    /* the first shipping area has its file missing, the second a hole, the third (when there is one) is good and recovers in place */
+    const [missing, holedArea, goodArea] = HYD_AREAS;
+    const good = JSON.parse(await readFile(fileURLToPath(new URL(`../../public/heat-map/data/pv-${holedArea}.json`, import.meta.url)), 'utf8')) as { kwh: unknown[] };
     const holed = { ...good, kwh: good.kwh.map((v, i) => (i === 5 ? null : v)) };
-    await page.route('**/heat-map/data/pv-jubilee-hills.json', (r) => r.fulfill({ status: 404, body: 'no' }));
-    await page.route('**/heat-map/data/pv-hitec-madhapur.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(holed) }));
-    await openV2(page, '/heat-map/in/hyderabad/jubilee-hills/');          // the map still loads (openV2 waits for the surface reading)
+    await page.route(`**/heat-map/data/pv-${missing}.json`, (r) => r.fulfill({ status: 404, body: 'no' }));
+    await page.route(`**/heat-map/data/pv-${holedArea}.json`, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(holed) }));
+    await openV2(page, `/heat-map/in/hyderabad/${missing}/`);          // the map still loads (openV2 waits for the surface reading)
     await expect(page.locator('.nav-item[data-section="solar"]')).toBeEnabled();
     await openSolar(page);
-    await expect(page.locator('#solPaneSum')).toHaveText('The rooftop-solar screen for Jubilee Hills could not be loaded.');
-    await switchTo(page, 'hitec-madhapur');
-    await expect(page.locator('#solPaneArea')).toContainText('HITEC', { timeout: 60_000 });
-    await expect(page.locator('#solPaneSum')).toHaveText(/^The rooftop-solar screen for HITEC .* could not be loaded\.$/);
+    await expect(page.locator('#solPaneSum')).toHaveText(/^The rooftop-solar screen for .+ could not be loaded\.$/);
+    await expect(page.locator('#solPaneSum')).toHaveText(new RegExp(`^The rooftop-solar screen for [^.]*${nameOf(missing).source}.* could not be loaded\\.$`, 'i'));
+    await switchTo(page, holedArea);
+    await expect(page.locator('#solPaneArea')).toContainText(nameOf(holedArea), { timeout: 60_000 });
+    await expect(page.locator('#solPaneSum')).toHaveText(new RegExp(`^The rooftop-solar screen for [^.]*${nameOf(holedArea).source}.* could not be loaded\\.$`, 'i'));
     expect(await page.locator('[data-side-pane="solar"]').innerText()).not.toMatch(/footprints|heights and canopy|ships none/);
     await expect(page.locator('#solList tr')).toHaveCount(0);
     /* and the next area, with a good file, recovers in place */
-    await switchTo(page, 'gachibowli-iiit');
-    await expect(page.locator('#solPaneArea')).toContainText('Gachibowli', { timeout: 60_000 });
-    await expect(page.locator('#solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+    if (goodArea !== undefined) {
+      await switchTo(page, goodArea);
+      await expect(page.locator('#solPaneArea')).toContainText(nameOf(goodArea), { timeout: 60_000 });
+      await expect(page.locator('#solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+    }
   });
 
   test.describe('phone 390x844', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     test('@v2 [H] Hyderabad on a phone: the same words, a card peek with its own note, no payback bar', async ({ page }) => {
       await page.addInitScript(() => { try { sessionStorage.setItem('obos:entry-note-seen', '1'); sessionStorage.setItem('obos:rotate-nudge-dismissed', '1'); } catch { /* none */ } });
-      await openV2(page, '/heat-map/in/hyderabad/jubilee-hills/');
+      await openV2(page, `/heat-map/in/hyderabad/${HYD_AREAS[0]}/`);
       await page.locator('[data-v2-menu]').click();
       await page.locator('#v2Drawer .nav-item[data-section="solar"]').click();
       await expect(page.locator('main.obos-v2')).toHaveAttribute('data-section', 'solar');
@@ -341,7 +354,7 @@ test.describe('@v2 solar', () => {
       await expect(page.locator('#v2Drawer #solTariff')).toHaveValue('');
       await page.locator('#v2Drawer #solList tr[data-idx]').first().click();
       await expect(page.locator('#bcard')).toBeVisible({ timeout: 30_000 });
-      await expectNote(page, 'jubilee-hills');
+      await expectNote(page, HYD_AREAS[0]);
       await expect(page.locator('#bcExpand')).toHaveText('All details');
       expectNoWords([await page.locator('#bcSol').evaluate((e) => (e as HTMLElement).textContent ?? ''),
         await page.locator('#v2Drawer [data-side-pane="solar"]').evaluate((e) => (e as HTMLElement).textContent ?? '')]);

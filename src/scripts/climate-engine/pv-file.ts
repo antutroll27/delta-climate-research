@@ -1,4 +1,6 @@
 import type { PvFile } from './types';
+import type { CityKey } from './scope/registry.ts';
+import { hasMeasuredRooftops } from './solar-copy.ts';
 
 /**
  * THE GATE A ROOFTOP-SOLAR FILE PASSES BEFORE ANYTHING PAINTS FROM IT. `null` means "no screen for this area" and every solar surface
@@ -27,7 +29,7 @@ function validatedOk(v: unknown): boolean {
 /** The ward polygon, as far as this gate needs it: the count of roofs inside it. */
 export interface PvMask { readonly inWardCount: number }
 
-export function asPvFile(raw: unknown, buildings: number, area: string, mask: PvMask | null): PvFile | null {
+export function asPvFile(raw: unknown, buildings: number, area: string, mask: PvMask | null, cityId: CityKey): PvFile | null {
   if (!obj(raw)) return null;
   let ok = false;
   try {
@@ -37,6 +39,8 @@ export function asPvFile(raw: unknown, buildings: number, area: string, mask: Pv
       && num(raw.packing_factor) && typeof raw.basis === 'string'
       && totalsOk(raw.totals) && stratumOk(raw.stratum)
       && obj(tiers) && pair(tiers.packing_range) && pair(tiers.yield_bracket_kwh_per_kwp) && validatedOk(tiers.validated)
+      /* "Checked against N real rooftops" is printed from this: a city with no measured rooftops can never carry one */
+      && (tiers.validated === null || hasMeasuredRooftops(cityId))
       /* the flat-ground sentence prints this number: absent is the normal case, present must be finite */
       && (raw.flat_ground_note_pp === undefined || num(raw.flat_ground_note_pp))
       /* A WARD WITH A POLYGON MUST SHIP THE WARD'S OWN FIGURES, for the roof count the boundary itself states: without them the panel

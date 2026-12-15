@@ -1892,7 +1892,7 @@ test('the solar screen is wired end to end and never prints a headline without i
   assert.match(paths, /pv:\s*`\$\{DATA\}pv-\$\{area\}\.json`/, 'paths.ts names no solar file');
   /* The ward boundary joined the call on 2026-10-03 (KMC Ward 68): a polygon area's file
      must also carry the ward's own totals, sized to the boundary's roof count. */
-  assert.match(app, /pvCache\[name\] = asPvFile\(pvRaw, d\.b\.length, areaOf\(name\), maskCache\[name\] \?\? null\)/,
+  assert.match(app, /pvCache\[name\] = asPvFile\(pvRaw, d\.b\.length, areaOf\(name\), maskCache\[name\] \?\? null, splitKey\(name\)\.city\)/,
     'the ward loader does not validate the solar file against the ward -- '
     + "a wrong-ward file would hand every roof a stranger's figures");
   assert.match(app, /pv\.loss_strict\[i\]/,

@@ -18,7 +18,7 @@ const silent = (fn) => { const w = console.warn; console.warn = () => {}; try { 
 test('asPvFile accepts every shipped Kolkata file as it is', () => {
   for (const a of KOLKATA) {
     const pv = pvOf(a);
-    assert.ok(asPvFile(structuredClone(pv), nOf(pv), a, maskOf(pv)) !== null, a);
+    assert.ok(asPvFile(structuredClone(pv), nOf(pv), a, maskOf(pv), 'kolkata') !== null, a);
   }
 });
 
@@ -47,25 +47,48 @@ test('asPvFile refuses, without throwing, a file whose any painted field is bad 
   for (const [what, damage] of Object.entries(bad)) {
     const f = structuredClone(base);
     damage(f);
-    assert.equal(silent(() => asPvFile(f, n, 'baruipur', null)), null, what);
+    assert.equal(silent(() => asPvFile(f, n, 'baruipur', null, 'kolkata')), null, what);
   }
   for (const raw of [null, undefined, 3, 'x', [], { tiers: null }, { ward: 'baruipur', tiers: 4 }]) {
-    assert.equal(silent(() => asPvFile(raw, n, 'baruipur', null)), null, JSON.stringify(raw));
+    assert.equal(silent(() => asPvFile(raw, n, 'baruipur', null, 'kolkata')), null, JSON.stringify(raw));
   }
   const g = pvOf('ballygunge');
-  assert.ok(asPvFile(structuredClone(g), nOf(g), 'ballygunge', null) !== null, 'no mask: the square\'s figures are the area\'s');
+  assert.ok(asPvFile(structuredClone(g), nOf(g), 'ballygunge', null, 'kolkata') !== null, 'no mask: the square\'s figures are the area\'s');
   const noWard = structuredClone(g); delete noWard.totals_in_ward;
-  assert.equal(silent(() => asPvFile(noWard, nOf(g), 'ballygunge', maskOf(g))), null, 'a polygon area without its own ward figures');
+  assert.equal(silent(() => asPvFile(noWard, nOf(g), 'ballygunge', maskOf(g), 'kolkata')), null, 'a polygon area without its own ward figures');
+});
+const VALIDATED = { n: 3, months: 2, median_ratio: 0.97, within_15pct_share: 0.67, date: '2026-11-01' };
+test('asPvFile refuses a "checked against real rooftops" result for a city with no measured rooftops, and keeps it for Kolkata', () => {
+  const base = pvOf('baruipur');
+  const n = nOf(base);
+  const withResult = () => { const f = structuredClone(base); f.tiers.validated = { ...VALIDATED }; return f; };
+  assert.ok(asPvFile(withResult(), n, 'baruipur', null, 'kolkata') !== null, 'Kolkata has a study, so its result stands');
+  for (const city of ['hyderabad', 'bengaluru', 'amsterdam', 'dubai']) {
+    assert.equal(silent(() => asPvFile(withResult(), n, 'baruipur', null, city)), null, `${city}: no measured rooftops, so no result is accepted`);
+    assert.ok(asPvFile(structuredClone(base), n, 'baruipur', null, city) !== null, `${city}: a file that claims no result is still fine`);
+  }
 });
 
-test('flatGroundSentence never prints "about 1.0 points" for a value past 1.0 (item 7)', () => {
+test('asPvFile accepts the real file of every shipping Hyderabad area (NEEDS THE MERGED DATA)', () => {
+  const shipping = JSON.parse(read('tests/fixtures/hyderabad-shipping-areas.json')).areas;
+  assert.ok(shipping.length > 0);
+  for (const a of shipping) {
+    const pv = pvOf(a);
+    assert.ok(asPvFile(structuredClone(pv), nOf(pv), a, maskOf(pv), 'hyderabad') !== null, `${a}: the gate refuses the file the screen would ship`);
+  }
+});
+
+test('flatGroundSentence never prints "1.0" for a value past 1.0, and says raises or lowers by the sign (item 7)', () => {
   for (const v of [1.001, 1.04, 1.049, -1.04]) {
     const s = flatGroundSentence({ flat_ground_note_pp: v });
-    assert.doesNotMatch(s, /about 1\.0 points/, String(v));
-    assert.match(s, /about 1\.\d\d points/, String(v));
+    assert.match(s, /by just over 1 point\.$/, String(v));
+    assert.doesNotMatch(s, /1\.0|about/, String(v));
   }
-  assert.match(flatGroundSentence({ flat_ground_note_pp: 1.26 }), /about 1\.3 points/);
-  assert.match(flatGroundSentence({ flat_ground_note_pp: 12.04 }), /about 12\.0 points/);
+  assert.match(flatGroundSentence({ flat_ground_note_pp: 1.05 }), /by about 1\.1 points\.$/, 'from 1.05 the one decimal is honestly past 1.0');
+  assert.match(flatGroundSentence({ flat_ground_note_pp: 1.26 }), /raises the average shading loss here by about 1\.3 points/);
+  assert.match(flatGroundSentence({ flat_ground_note_pp: -12.04 }), /lowers the average shading loss here by about 12\.0 points/);
+  assert.match(flatGroundSentence({ flat_ground_note_pp: 1.04 }), /raises .* just over 1 point/);
+  assert.match(flatGroundSentence({ flat_ground_note_pp: -1.04 }), /lowers .* just over 1 point/);
 });
 
 test('"ward" is Kolkata\'s word; every other city\'s areas are areas (item 2)', () => {
