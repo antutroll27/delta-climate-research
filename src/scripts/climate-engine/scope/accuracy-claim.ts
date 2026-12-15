@@ -218,9 +218,23 @@ const NONE: HeatAccuracyClaim = Object.freeze({
 function noneWithCaveat(caveat: string): HeatAccuracyClaim {
   return Object.freeze({ ...NONE, detail: `${NONE_DETAIL} ${caveat}`, caveat }) as HeatAccuracyClaim;
 }
-const NONE_BY_CITY: Readonly<Partial<Record<CityKey, HeatAccuracyClaim>>> = Object.freeze(
-  Object.fromEntries(Object.entries(CITY_CAVEATS).map(([k, c]) => [k, noneWithCaveat(c)])),
-);
+/**
+ * HYDERABAD HAS BEEN TESTED AND HAS NOT PASSED (founder-approved wording, 2026-12-16; /Volumes/OBOSLab/research/new-cities/hyderabad/p5-lst/RESULT.md,
+ * run 2026-12-06 under the pre-registration: Jubilee Hills, HITEC-Madhapur and Gachibowli-IIIT, ECOSTRESS by night and Landsat by day,
+ * October–May 2023–2026; the night and the day stratum both FAIL). It replaces "not yet checked for this city", which said no test had been run.
+ * The claim stays `none`: no figure, no band, no "Checked" badge, no tier change. `line` is the short form for the confidence chip; `detail` is
+ * the full text (tooltips, "How this was checked"); `caveat` carries the full text where a reader sees it (under the chip, the methods card).
+ */
+export const HYDERABAD_TESTED_LINE = 'Heat accuracy: tested in Hyderabad, not yet passing';
+export const HYDERABAD_TESTED_TEXT = 'Tested against satellite readings in three Hyderabad areas, October–May 2023–2026. '
+  + 'It has not passed our accuracy check yet, so treat the colours as a model, not a measurement.';
+const HYDERABAD_TESTED: HeatAccuracyClaim = Object.freeze({
+  ...NONE, line: HYDERABAD_TESTED_LINE, detail: HYDERABAD_TESTED_TEXT, caveat: HYDERABAD_TESTED_TEXT,
+});
+const NONE_BY_CITY: Readonly<Partial<Record<CityKey, HeatAccuracyClaim>>> = Object.freeze({
+  ...Object.fromEntries(Object.entries(CITY_CAVEATS).map(([k, c]) => [k, noneWithCaveat(c)])),
+  hyderabad: HYDERABAD_TESTED,
+});
 const BAND: HeatAccuracyClaim = Object.freeze({
   kind: 'band',
   footLine: 'Satellite-checked surface temperature, not air temperature.',

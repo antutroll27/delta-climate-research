@@ -114,7 +114,7 @@ test('the ward card: the app\'s ids stay once, the count is the app\'s sentence,
 test('the breadcrumb is sentence case and the Less/More toggle keeps its accessible name', () => {
   const css = strip(CSS('mapstack.css'));
   assert.match(css, /\.crumb \{[^}]*text-transform: none/);
-  assert.match(V2('MapStack.astro'), /aria-label="Show less about this ward"/);
+  assert.match(V2('MapStack.astro'), /aria-label=\{`Show less about this \$\{scope\.area\.unit\}`\}/);
 });
 
 test('the loading chip shows only while loading or failed (the app toggles .on and .fail)', () => {
@@ -259,7 +259,7 @@ test('S5.1: the Explore panel hosts the real switcher and the real toolbox, once
   assert.match(ex, /<div class="sp-body ov-panel" data-side-pane="explore">/);
   assert.ok(ex.includes('<ScopeSwitcher current={scope.key} />'), 'the app\'s own Location switcher');
   assert.ok(ex.includes('<InterventionPane scope={scope} />'), 'the app\'s own toolbox');
-  assert.ok(ex.includes('Explore the ward') && ex.includes('Every result is the live map’s own.'));
+  assert.ok(ex.includes('Explore the {scope.area.unit}') && ex.includes('Every result is the live map’s own.'));
   assert.ok(ex.includes('data-side-close'), 'the panel closes through the shell\'s own handler');
 });
 
@@ -396,4 +396,17 @@ test('the scope badge says Checked, never Validated: the methods ledger says "ni
   assert.match(sw, /validated: 'Checked',/);
   assert.doesNotMatch(sw, /:\s*'Validated'/);
   assert.ok(!V2('ScenarioCards.astro').includes('Open a validated area'));
+});
+
+test('the title card sets a long area name so it never runs under the zone chip: Hyderabad\'s long names are fitted, no Kolkata, Bengaluru or Canal Ring name is touched', async () => {
+  const { titleFit } = await import('../../src/scripts/climate-engine/v2/area-facts.ts');
+  const { CITIES } = await import('../../src/data/cities.ts');
+  const text = (n) => n.replace(/<[^>]+>/g, '');
+  assert.equal(titleFit('Hussain Sagar–Necklace Road'), 'wrap');
+  assert.equal(titleFit('Financial District–Nanakramguda'), 'wrap');
+  assert.equal(titleFit('Moosapet–Erragadda'), 'shrink');
+  assert.equal(titleFit('Jubilee Hills'), undefined);
+  for (const c of ['kolkata', 'bengaluru']) for (const w of CITIES[c].wards) assert.equal(titleFit(text(w.name)), undefined, `${c}/${w.id}`);
+  assert.equal(titleFit(text(CITIES.amsterdam.wards.find((w) => w.id === 'canal-ring').name)), undefined, 'the one drawable Amsterdam page');
+  assert.match(strip(readFileSync('src/styles/obos-v2/shell.css', 'utf8')), /\.tc \.tc-brand\[data-fit\] \{[^}]*max-width: 51cqw/);
 });

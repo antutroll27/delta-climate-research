@@ -33,12 +33,12 @@ test('H23: every accuracy figure the card prints is read from accuracy.ts, none 
 
 test('the ward record sentence and the empty sentence are v1\'s, word for word', () => {
   assert.ok(/What is measured, the out-of-sample error and sample size, every source dataset with its licence, and the analysis CRS and bounding box\./.test(CODE.replace(/\s+/g, ' ')));
-  assert.ok(/No record ships for \{s\.name\}\. The ward record states what was measured, with what error, from which datasets — and there is no measurement here to state\./.test(CODE.replace(/\s+/g, ' ')));
+  assert.ok(/No record ships for \{s\.name\}\. The \{unit\} record states what was measured, with what error, from which datasets — and there is no measurement here to state\./.test(CODE.replace(/\s+/g, ' ')));
 });
 
 test('#report-link: exactly one, outside the per-sibling blocks, with v1\'s download attribute and href pattern', () => {
   assert.equal((CODE.match(/id="report-link"/g) ?? []).length, 1);
-  assert.match(CODE, /<a class="[^"]*" id="report-link" href=\{`\/api\/wards\/\$\{scope\.area\.id\}\/metadata\.json`\} download>Download ward record ↓<\/a>/);
+  assert.match(CODE, /<a class="[^"]*" id="report-link" href=\{`\/api\/wards\/\$\{scope\.area\.id\}\/metadata\.json`\} download>Download \{unit\} record ↓<\/a>/);
   const rec = CODE.indexOf('data-v2-record'), link = CODE.indexOf('id="report-link"');
   assert.ok(CODE.indexOf('</div>', rec) < link, 'the link sits inside a per-sibling block, so a switch would leave it behind');
 });
@@ -47,10 +47,11 @@ test('receipts: v1\'s button words and ids, data areas only; no panel text is ty
   assert.match(CODE, /id="srcBtn" type="button" aria-expanded="false" aria-controls="srcPanel">Data receipts ↗</);
   assert.match(CODE, /id="srcPanel" role="dialog" aria-label="Per-layer data provenance" hidden><\/div>/);
   assert.match(CODE, /scope\.area\.hasData &&/);
+  assert.match(CODE, /scope\.area\.hasData && declaresOptional\(scope\.key, 'layers'\) && <article class="card" data-v2-card="receipts"/, 'an area that declares no layers file shows no receipts button (Hyderabad: it opened "Provenance manifest unavailable.")');
 });
 
 test('the ward brief link, and every licence a real https link', () => {
-  assert.match(CODE, /<a class="cta" data-v2-brief href="\/heat-map\/brief\/">Open the ward brief →</, 'the brief link is marked so the binder can point it at THIS ward');
+  assert.match(CODE, /<a class="cta" data-v2-brief href="\/heat-map\/brief\/">Open the \{unit\} brief →</, 'the brief link is marked so the binder can point it at THIS ward');
   for (const [name, l] of Object.entries(LICENCES)) assert.match(l.url, /^https:\/\//, `${name} has no https url`);
   assert.match(CODE, /Object\.entries\(LICENCES\)/);
   assert.match(CODE, /target="_blank" rel="noopener noreferrer"/);

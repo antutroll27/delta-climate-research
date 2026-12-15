@@ -2,6 +2,8 @@
 import { $, $$, observe, on } from './dom.ts';
 import type { ShellCtx } from './shell-ctx.ts';
 import { symSvg } from './symbols.ts';
+import { resolve as resolveScope } from '../scope/resolve.ts';
+import { isAreaKey } from '../scope/registry.ts';
 import { weatherSource } from './weather-panel.ts';
 
 export interface AirKind { readonly text: string; readonly cls: 'measured' | 'modelled'; readonly mark: 'measured' | 'modelled'; readonly showMark: boolean }
@@ -97,7 +99,9 @@ export function bindWardCard(ctx: ShellCtx): void {
   const set = (open: boolean): void => {
     if (card) card.dataset.more = String(open);
     more?.setAttribute('aria-expanded', String(open));
-    more?.setAttribute('aria-label', open ? 'Show less about this ward' : 'Show more about this ward');
+    const key = root.dataset.area ?? '';   // read per call: an in-place switch changes the area, and the unit with it
+    const unit = isAreaKey(key) ? resolveScope(key).area.unit : 'ward';
+    more?.setAttribute('aria-label', `${open ? 'Show less' : 'Show more'} about this ${unit}`);
     if (more) more.textContent = open ? 'Less' : 'More';
   };
   /* A-S4 audit F1: the stack grows up from the dock, so it opens only where there is HEIGHT as well as width (at 1366 x 768 a toast sat on the Sun card).

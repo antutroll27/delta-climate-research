@@ -37,7 +37,7 @@ import math
 import os
 import re
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Final, Literal, NamedTuple, TypedDict, cast, get_args
 from urllib.parse import parse_qs, urlparse
@@ -1152,8 +1152,16 @@ def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, OvMeta]:
 #: lake, Tank Bund and Necklace Road, so its buildings carry no card name; and no card anywhere names the Secretariat, a seat or office of
 #: government, the police, or a security, military or custodial site (Fable final audit M4, main session's call 7 Dec 2026).
 CARD_NAMES_OFF: Final = frozenset({"hussain-sagar"})
+#: Fable final round S-1 widened it (main session's call 15 Dec 2026): legislators (MLA), the bench (judges, a named kind of court: "Food court"
+#: stays), the paramilitary and defence bodies (DRDO, CISF, CRPF, BSF, ITBP, naval / navy, air force, defence, ordnance), a collector, any minister or
+#: ministry (word-bounded: "administer" stays), an official's quarters / colony / residence, and a state, government or VIP guest-house or circuit
+#: house, hyphenated or not. A company's own guest house ("Tech Mahindra Guest House") is not one of them.
 CARD_NAME_BANNED: Final = re.compile(r"secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|"
-                                     r"security|intelligence|army|military|cantonment|jail|prison|\bsainik\b|state\s+guest\s*house", re.IGNORECASE)
+                                     r"security|intelligence|army|military|cantonment|jail|prison|\bsainik\b|"
+                                     r"\bmlas?\b|\bjudges?\b|\bjudicial\b|\btribunals?\b|\b(?:high|supreme|district|civil|sessions|family|magistrate|law)\s+courts?\b|"
+                                     r"\bdrdo\b|\bcisf\b|\bcrpf\b|\bbsf\b|\bitbp\b|\bnaval\b|\bnavy\b|\bair[\s\-]*force\b|\bdefen[cs]e\b|\bordnance\b|"
+                                     r"\bcollector(?:ate)?s?\b|\bministers?\b|\bministry\b|\bofficers?['’]?s?\s+(?:quarters|colony|residen\w*)|"
+                                     r"(?:state|government|govt\.?|vip)[\s\-]+guest[\s\-]*house|circuit\s+house", re.IGNORECASE)
 #: Private names (Fable final audit M4; main session's call 7 Dec 2026: privacy wins over name coverage). Off an anchored landmark (a
 #: published / floors row, which carries its own quote), a card is named ONLY when Overture calls the building public-facing: its class is
 #: in PUBLIC_CLASSES, or its subtype is in PUBLIC_SUBTYPES. No class and no subtype means no name ("madhavis residence"); a home class or a
@@ -1178,7 +1186,7 @@ BUSINESS_WORDS: Final = re.compile(
     r"\b(?:pvt|ltd|limited|llp|inc|technologies|technology|tech|solutions|systems|services|software|consultancy|consulting|infotech|advertising|"
     r"labs|hotel|inn|resort|lodge|restaurant|caf[eé]|bakery|dhaba|kitchen|bar|pub|mall|mart|supermarket|stores?|showroom|bank|hospitals?|"
     r"clinic|diagnostics|pharmacy|school|college|academy|institute|university|temple|masjid|mosque|church|gurudwara|mandir|theatre|theater|"
-    r"cinemas?|multiplex|stadium|office|convention|petrol|metro|station)\b", re.IGNORECASE)
+    r"cinemas?|multiplex|stadium|convention|petrol|metro)\b", re.IGNORECASE)
 NameDrop = Literal["off", "banned", "generic", "withheld", "home_class", "home_word", "unlisted"]
 
 
@@ -1235,6 +1243,53 @@ def read_withheld(path: str) -> frozenset[str]:
     return frozenset(r["overtureId"] for r in rows)
 
 
+class NameFix(NamedTuple):
+    """One display correction: the exact text a source carries, and the text shown instead."""
+    old: str
+    new: str
+
+
+class DisplayFixes(NamedTuple):
+    """`name-display-fixes.json`: building fixes by Overture building id, road-label fixes by Overture segment id (each with its area)."""
+    buildings: dict[str, NameFix]
+    roads: dict[str, NameFix]
+    road_area: dict[str, str]
+
+
+def read_display_fixes(path: str) -> DisplayFixes:
+    """The explicit list of spelling and capitalisation corrections to what is DISPLAYED (never to the raw data). Every entry needs its source
+    id(s), an exact old text, a different new text, normalised whitespace, no markup, and a `why`; an id listed twice is refused."""
+    with open(path, encoding="utf-8") as fh:
+        doc = cast(dict[str, list[dict[str, Any]]], json.load(fh))
+    bld: dict[str, NameFix] = {}
+    roads: dict[str, NameFix] = {}
+    road_area: dict[str, str] = {}
+    for kind, rows in (("buildings", doc["buildings"]), ("roads", doc["roads"])):
+        for r in rows:
+            old, new = str(r.get("old", "")), str(r.get("new", ""))
+            ids = [str(r["overtureId"])] if kind == "buildings" else [str(i) for i in r.get("overtureIds", [])]
+            if not ids or not str(r.get("why", "")).strip() or not str(r.get("area", "")).strip() or not old or not new or old == new \
+                    or new != " ".join(new.split()) or "<" in new or ">" in new:
+                raise SystemExit(f"{path}: a {kind} fix needs an area, source id(s), a why, an exact old text and a different, normalised new text: {r}")
+            for i in ids:
+                if i in (bld if kind == "buildings" else roads):
+                    raise SystemExit(f"{path}: {kind} id {i} is listed twice")
+                (bld if kind == "buildings" else roads)[i] = NameFix(old, new)
+                if kind == "roads":
+                    road_area[i] = str(r["area"])
+    return DisplayFixes(bld, roads, road_area)
+
+
+def apply_fix(fixes: Mapping[str, NameFix], oid: str, text: str) -> str:
+    """`text` as displayed: the fix's new text when `oid` has one. A fix whose old text is not `text` is stale and stops the build."""
+    fix = fixes.get(oid)
+    if fix is None:
+        return text
+    if fix.old != text:
+        raise SystemExit(f"display fix for {oid}: expected {fix.old!r}, the source now says {text!r}")
+    return fix.new
+
+
 _NUM_WORDS: Final = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
                      "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty")
 FT_M: Final = 0.3048
@@ -1275,7 +1330,8 @@ def quote_supports(a: Anchor) -> bool:
 
 
 def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, Anchor],
-               dropped: dict[NameDrop, list[str]] | None = None, withheld: frozenset[str] = frozenset()) -> CardsFile:
+               dropped: dict[NameDrop, list[str]] | None = None, withheld: frozenset[str] = frozenset(),
+               fixes: Mapping[str, NameFix] | None = None) -> CardsFile:
     """The card fields of each row: a name (Overture `names.primary`, else the landmark table's name without its parentheticals, on an
     anchored row; off an anchored landmark only on a public-facing building, `name_drop`), the integer floor count of a `floors` row (the count its height was
     computed from) and whether it is approximate, the quote that states an anchored row's number (refused when it does not), and the
@@ -1288,6 +1344,7 @@ def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, 
     approx: list[str] = []
     src: list[str] = []
     conf: list[float] = []
+    fixed: set[str] = set()
     for r in doc["b"]:
         oid = r["src_id"].split("#")[0]
         m = meta[oid]
@@ -1296,7 +1353,12 @@ def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, 
             if cand is None:
                 continue
             if (why := name_drop(area.id, cand, m.cls, a is not None, m.subtype, oid, withheld)) is None:
-                names[r["src_id"]] = cand
+                shown = apply_fix(fixes or {}, oid, cand)
+                if shown != cand:
+                    fixed.add(oid)
+                    if name_drop(area.id, shown, m.cls, a is not None, m.subtype, oid, withheld) is not None:
+                        raise SystemExit(f"{oid}: the display fix {cand!r} -> {shown!r} turns a shown name into one that is withheld")
+                names[r["src_id"]] = shown
                 break
             if dropped is not None:
                 dropped.setdefault(why, []).append(cand)
@@ -1317,7 +1379,9 @@ def area_cards(area: Area, raw: str, doc: CityBuildingsFile, anchors: dict[str, 
     return CardsFile(city=area.city, area=area.id, release="Overture Maps 2026-11-18.0",
                      note=("names: Overture names.primary (OpenStreetMap contributors, ODbL 1.0), else the landmark table's name (parentheticals "
                            "dropped) on a published/floors row; off such a row, only on a building Overture calls public-facing (class/subtype "
-                           "allow-list), never on a home or a withheld id; "
+                           "allow-list), never on a home or a withheld id"
+                           + (f"; {len(fixed)} name(s) spelled or capitalised for display by data/cities/{area.city}/name-display-fixes.json, "
+                              "the source data untouched" if fixed else "") + "; "
                            "floors: the floor count a floors-rung height is computed from; floorsApprox: floors rows whose count is project-wide "
                            "or a range midpoint; quotes: the source's words that state each published/floors row's number; src/confidence: each "
                            "row's footprint dataset and its published confidence (-1: none published), parallel to the buildings file's b"),
@@ -1391,6 +1455,39 @@ def self_test() -> None:
     # Fable re-check M-1, NIT 3 and (b)
     for banned in ("Sainik Welfare housing", "Telangana State Guesthouse", "State Guest House"):
         assert name_drop("ameerpet-punjagutta", banned, "civic", True, "civic") == "banned", banned
+    # Fable final round S-1 (15 Dec 2026): each widened pattern on its own, with a name that must stay beside it
+    for banned in ("MLA Quarters", "MLAs Colony", "Judges Quarters", "Judges' Colony", "High Court of Telangana", "District Court Complex", "Sessions Court",
+                   "DRDO Guest House", "DRDO Township", "CISF Unit", "CRPF Camp", "BSF Camp", "ITBP Quarters", "Naval Dockyard", "Navy Hospital",
+                   "Indian Air Force Station", "Airforce Mess", "Air-Force Club", "Defence Colony", "Ordnance Factory", "Collector's Office", "Collectorate",
+                   "District Collector Residence", "Minister's Quarters", "Ministers Colony", "Ministry of Home", "Officers Quarters", "Officers' Colony",
+                   "IAS Officer's Residence", "State Guest-House", "State Guest - House", "Government Guest House", "Govt. Guesthouse", "VIP Guest House", "Circuit House"):
+        for anchored in (True, False):
+            assert name_drop("x", banned, "commercial", anchored, "commercial") == "banned", (banned, anchored)
+    for stays in ("Food court", "Administer Solutions", "Navya Hospital", "Collectiv Labs", "Tech Mahindra Guest House", "Government General and Chest Hospital",
+                  "Mindspace Courtyard", "Lawn Tennis Academy", "Airport Cafe Pvt Ltd", "Judgement Labs"):
+        assert name_drop("x", stays, "commercial", False, "commercial") is None, stays
+    # S-1: "office" and "station" no longer vouch for a name; the class does. A commercial office or a metro interchange is still named
+    for gone in ("Shell Filling Station", "Academic Office", "Holy Mary Corporate office"):
+        assert name_drop("x", gone, None, False, None) == "unlisted", gone
+    assert name_drop("x", "TV5 Office", "commercial", False, "commercial") is None and name_drop("x", "Microsoft Horticulture Office", "commercial", False, "commercial") is None
+    assert name_drop("x", "Ameerpet Metro Interchange", "train_station", True, "transportation") is None
+    # S-2: the three withheld Hyderabad ids hold, anchored or not, whatever the class (a PG, an owner's initials, a family mansion)
+    pg_ids = frozenset({"ff17dca0", "b7bd9e70", "aac03eb3"})
+    for gvr, oid in (("karthikeya mens PG", "ff17dca0"), ("Gvr building", "b7bd9e70"), ("Singhania Mansion", "aac03eb3")):
+        for anchored in (True, False):
+            assert name_drop("hitec-madhapur", gvr, "commercial", anchored, "commercial", oid, pg_ids) == "withheld", (gvr, anchored)
+    # display fixes (Fable live-page walkthrough, 15 Dec 2026): exact old text, one new text, stale entries refused, the committed list loads
+    fx = {"id1": NameFix("mohammedia masjid", "Mohammedia Masjid")}
+    assert apply_fix(fx, "id1", "mohammedia masjid") == "Mohammedia Masjid" and apply_fix(fx, "other", "Anything") == "Anything"
+    try:
+        apply_fix(fx, "id1", "Mohammedia Masjid")
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("a fix whose old text is gone must stop the build")
+    committed = read_display_fixes(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "cities", "hyderabad", "name-display-fixes.json"))
+    assert len(committed.buildings) >= 15 and len(committed.roads) >= 30 and all(f.old != f.new for f in (*committed.buildings.values(), *committed.roads.values()))
+    assert {f.new for f in committed.roads.values()} == {"Road No. 5", "Vittal Rao Nagar", "Golden Mile Extension Road"}
     for empty in ("B", "H", "T1", "T3", "SB 1", "Sar2", "7-1-222", "Satyanarayana Nilayam 14-20-130", "hospital", "studio", "gurudwara", "Temple",
                   "building", "Villa No. 27", "villa 3"):
         assert name_drop("x", empty, "hospital", True, "medical") == "generic", empty

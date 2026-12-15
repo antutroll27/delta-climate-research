@@ -124,7 +124,7 @@ test('M1/M7: the Compare intro is Kolkata\'s for Kolkata, and for a Hyderabad pa
       const h = compareIntro(para, k);
       assert.ok(!/Ballygunge|KMC/.test(h), k);
       assert.ok(h.includes(`one pinned forcing record. ${FORCING_SENTENCE}`), k);
-      assert.ok(h.includes('They are not a ward ranking.'), `${k}: the rest is kept`);
+      assert.ok(h.includes('They are not an area ranking.') && h.includes('each area’s response'), `${k}: the rest is kept, in area words`);
     }
   }
   assert.ok(!/\d\s*°C/.test(FORCING_SENTENCE), 'no number that could drift from the reference record');

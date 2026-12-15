@@ -195,7 +195,27 @@ export function mountPairedBench(): () => void {
     all<HTMLElement>('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== next; });
   }
 
+  /* "Ward" or "area" in the bench's words, by the pair's city (one city per pair; data/cities.ts `calledWard`). An element that names the unit
+     carries its area wording in `data-area-text` (or `-aria`, `-title`); the server-rendered ward wording is remembered on first sight and
+     restored for Kolkata and Bengaluru, so their text stays as it was. A heading already showing a real area name is left alone: it only
+     holds the placeholder until the first result. */
+  function applyUnit(): void {
+    const area = resolve(state.a).area.unit === 'area';
+    const swap = (attr: 'text' | 'aria' | 'title', read: (e: HTMLElement) => string, write: (e: HTMLElement, v: string) => void): void => {
+      all<HTMLElement>(`[data-area-${attr}]`).forEach((e) => {
+        const wardWords = e.dataset[`ward${attr}`] ?? read(e);
+        const areaWords = e.getAttribute(`data-area-${attr}`) ?? wardWords;
+        e.dataset[`ward${attr}`] = wardWords;
+        if (read(e) === wardWords || read(e) === areaWords) write(e, area ? areaWords : wardWords);
+      });
+    };
+    swap('text', (e) => e.textContent ?? '', (e, v) => { e.textContent = v; });
+    swap('aria', (e) => e.getAttribute('aria-label') ?? '', (e, v) => e.setAttribute('aria-label', v));
+    swap('title', (e) => e.getAttribute('title') ?? '', (e, v) => e.setAttribute('title', v));
+  }
+
   function updateInputs(): void {
+    applyUnit();
     for (const key of coverageKeys) {
       const input = one<HTMLInputElement>(`[data-input="${key}"]`);
       if (input) input.value = String(state.coverage[key]);
@@ -242,7 +262,7 @@ export function mountPairedBench(): () => void {
 
   function replaceUrl(): void {
     const query = serializePairedScenario(state);
-    history.replaceState(null, '', `${window.location.pathname}?${query}`);
+    history.replaceState(history.state, '', `${window.location.pathname}?${query}`);   // keep the router's state on the entry (see heat-map-app.ts updateAddressBar)
   }
 
   function applyResult(result: PairedResult): void {
@@ -273,7 +293,7 @@ export function mountPairedBench(): () => void {
       const threeCanvas = one<HTMLCanvasElement>(`[data-map-three="${slot}"]`);
       threeCanvas?.setAttribute(
         'aria-label',
-        `Interactive 3D thermal model for ${meta.name}. The camera is linked to the other ward.`,
+        `Interactive 3D thermal model for ${meta.name}. The camera is linked to the other ${scope.area.unit}.`,
       );
       requestAnimationFrame(() => renderCanvasField(slot, ward));
     };
@@ -485,7 +505,11 @@ export function mountPairedBench(): () => void {
   };
   window.addEventListener('resize', onResize);
   cleanup.push(() => window.removeEventListener('resize', onResize));
+  const benchPath = window.location.pathname;
   const onPopState = () => {
+    /* Back to another page (the area the visitor came from) is Astro's to navigate: re-reading THAT address's empty query would re-run the
+       default Kolkata pair on this bench for as long as the swap takes (seen: Ballygunge v Baruipur "settled" for 1.3 s on a Hyderabad Back). */
+    if (window.location.pathname !== benchPath) return;
     state = parsePairedScenario(window.location.search);
     checkpoint = null;
     updateInputs();

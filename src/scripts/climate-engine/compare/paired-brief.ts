@@ -11,6 +11,8 @@ export function mountPairedBrief(): () => void {
   const all = <T extends Element>(selector: string) => [...root.querySelectorAll<T>(selector)];
   const set = (selector: string, value: string) => all<HTMLElement>(selector).forEach((node) => { node.textContent = value; });
   const status = (value: string) => set('[data-role="status"]', value);
+  /* a pair in a city whose squares are no wards says "an area ranking", as Compare does (data/cities.ts calledWard) */
+  if (resolve(state.a).area.unit === 'area') all<HTMLElement>('[data-brief-unit]').forEach((node) => { node.textContent = node.dataset.briefUnit ?? node.textContent; });
   const link = root.querySelector<HTMLAnchorElement>('[data-role="compare-link"]');
   if (link) link.href = `/heat-map/compare/?${serializePairedScenario(state)}`;
   set('[data-value="trees"]', `${state.coverage.trees}% modelled corridor cells`);

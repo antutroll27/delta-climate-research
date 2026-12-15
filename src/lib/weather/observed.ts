@@ -41,8 +41,9 @@ const MS_PER_KT = 0.514444;
  */
 const WARD_CITIES: ReadonlySet<string> = new Set(['kolkata', 'bengaluru']);
 export function placeWords(cityId: string, areaName: string): { readonly centre: string; readonly over: string } {
-  return WARD_CITIES.has(cityId) ? { centre: 'the ward', over: 'the ward' }
-    : { centre: `the ${areaName} centre`, over: `the ${areaName}` };
+  if (WARD_CITIES.has(cityId)) return { centre: 'the ward', over: 'the ward' };
+  /* Hyderabad's names are places, not features: "over Jubilee Hills", never "over the Jubilee Hills" (Amsterdam's "the Canal Ring" keeps its article) */
+  return { centre: `the ${areaName} centre`, over: cityId === 'hyderabad' ? areaName : `the ${areaName}` };
 }
 
 /** `x.toFixed(dp)` with a zero read as zero: `(-0.4).toFixed(0)` is "-0", which a reading must never print. */

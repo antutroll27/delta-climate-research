@@ -104,6 +104,11 @@ export interface CityRecord {
    * city is recognisable.
    */
   readonly showcase?: string;
+  /**
+   * TRUE for a city whose own pages promote no other city: no "NEW CITY" toast is drawn there (scripts/climate-engine/shell/new-city.ts).
+   * Set for Hyderabad, the newest arrival, whose pages are the ones demonstrated to a municipal body. Absent = the toast behaves as before.
+   */
+  readonly promotesNothing?: boolean;
 }
 
 /**
@@ -183,8 +188,8 @@ const AMSTERDAM_WARDS: readonly WardRecord[] = [
  * (OSM relations fetched 2026-12-06, agreeing with DataMeet's 2018 export to 0.1 %): Jubilee Hills is 68.4 % ward 95
  * Jubilee Hills; HITEC-Madhapur is 79.8 % ward 104 Kondapur; Gachibowli-IIIT is 73.3 % ward 105 Gachibowli plus 26.6 %
  * ward 106 Serilingampally. The 2026 reorganisation into three corporations and 300 wards has no published boundary
- * file, so no body line names a 2026 corporation or a 2026 ward; the methods card says so in one sentence
- * (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east), so the square is
+ * file, so no body line names a 2026 corporation or a 2026 ward; the methods card states the reorganisation and that
+ * we assign no area to a corporation, in one sentence (src/data/hyderabad-copy.ts). Ward 93 Banjara Hills is 0 % of the first square (its edge is 274 m east), so the square is
  * named and keyed Jubilee Hills (founder decision D5).
  *
  * `swatch` is a neutral stand-in for the founder's visual review.
@@ -263,8 +268,17 @@ export const CITIES: Record<string, CityRecord> = {
     since: '2026-11-07', showcase: 'canal-ring' },
   hyderabad: { id: 'hyderabad', name: 'Hyderabad', country: 'India',
     cellMeters: declaredCellMeters(HYDERABAD_WARDS), wards: HYDERABAD_WARDS,
-    since: '2026-12-07', showcase: 'hitec-madhapur' },
+    since: '2026-12-07', showcase: 'hitec-madhapur', promotesNothing: true },
 };
+
+/**
+ * Whether a city's areas are called "wards" on the page. Kolkata's and Bengaluru's are (the words those pages have always printed);
+ * a Hyderabad area or an Amsterdam area is a 2.8 km study square that no official ward outlines, so those pages say "area".
+ * Kolkata's text is frozen (tests/unit/fixtures/obos-v1-frozen.json): it never reaches the "area" branch.
+ */
+export function calledWard(cityId: string): boolean {
+  return cityId === 'kolkata' || cityId === 'bengaluru';
+}
 
 export const CITY_OF: Record<string, string> = Object.fromEntries(
   Object.values(CITIES).flatMap((c) => c.wards.map((w) => [w.id, c.id])),

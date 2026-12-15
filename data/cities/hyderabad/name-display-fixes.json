@@ -1,0 +1,187 @@
+{
+ "note": "Display corrections to names that reach a building card or a road label: an obvious misspelling, an address mistaken for a name, or an all-lower-case name. Applied at build time by scripts/_src_obheights.read_display_fixes (cards) and scripts/fetch-road-labels.py (road labels); the raw Overture/OpenStreetMap data is never altered. Each entry names the source id(s), the exact old text (a stale entry fails the build) and the new text. Fable live-page walkthrough, 15 Dec 2026.",
+ "buildings": [
+  {
+   "overtureId": "1d8b7ae3-f282-4ebc-8919-9adaf4f4d499",
+   "area": "jubilee-hills",
+   "old": "Hotel Halycon Jubilee",
+   "new": "Hotel Halcyon Jubilee",
+   "why": "spelling: Halcyon",
+   "confirmedBy": "OYO listing 'Capital O Halcyon Jubilee', Road No. 24 Jubilee Hills"
+  },
+  {
+   "overtureId": "2686e25c-49ba-4033-8ede-2323c24f6b37",
+   "area": "hitec-madhapur",
+   "old": "Reliance Commnications",
+   "new": "Reliance Communications",
+   "why": "spelling: Communications",
+   "confirmedBy": "the company's name"
+  },
+  {
+   "overtureId": "566daa7b-33f3-4569-bbb5-5b259d29f31a",
+   "area": "jubilee-hills",
+   "old": "Theory Cafe & Desert Bar",
+   "new": "Theory Cafe & Dessert Bar",
+   "why": "spelling: Dessert",
+   "confirmedBy": "LBB listing 'Theory Cafe & Dessert Bar', Road 13 Jubilee Hills"
+  },
+  {
+   "overtureId": "6deec686-d9c1-4f3e-bb08-210a8596a59a",
+   "area": "moosapet-erragadda",
+   "old": "Sri Vasavi Kankaya Parameshwari temple",
+   "new": "Sri Vasavi Kanyaka Parameshwari Temple",
+   "why": "spelling: Kanyaka (the deity Vasavi Kanyaka Parameswari); capital T. The building itself is not confirmed by a second source, only the deity's name",
+   "confirmedBy": "Wikipedia 'Vasavi Kanyaka Parameswari'; Astroved 'Sree Vasavi Kanyaka Parameshwari Devi Temple'"
+  },
+  {
+   "overtureId": "6a8194af-5443-4fb9-bb03-b0570c331661",
+   "area": "ameerpet-punjagutta",
+   "old": "Himalaya Book World, SR Nagar, Ameerpet, Hyderabad",
+   "new": "Himalaya Book World",
+   "why": "an address, not a name: shortened to the business name",
+   "confirmedBy": "LBB and Three Best Rated list the shop as 'Himalaya Book World'"
+  },
+  {
+   "overtureId": "383b6ed5-193d-48e8-a40b-65b7ba5475a2",
+   "area": "ameerpet-punjagutta",
+   "old": "al-saba restaurant",
+   "new": "Al-Saba Restaurant",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "853798c8-ed09-4260-a093-bc2ff9b07326",
+   "area": "ameerpet-punjagutta",
+   "old": "medical stores",
+   "new": "Medical Stores",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "cedb9e6c-606e-4b13-8dc8-988ef603f7f8",
+   "area": "ameerpet-punjagutta",
+   "old": "venkateswara temple",
+   "new": "Venkateswara Temple",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "e64283a6-160b-469d-8d5c-c6055d345332",
+   "area": "ameerpet-punjagutta",
+   "old": "poornima hospital",
+   "new": "Poornima Hospital",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "5c1f4305-8052-4aee-a454-4c2b93430c70",
+   "area": "hitec-madhapur",
+   "old": "ginger spice restaurant",
+   "new": "Ginger Spice Restaurant",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "eb0ab9db-fa4a-408e-9173-6df343af9637",
+   "area": "hitec-madhapur",
+   "old": "white board cafe",
+   "new": "White Board Cafe",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "23bddc7f-f573-4ead-89fc-2dd0abf0dea8",
+   "area": "jubilee-hills",
+   "old": "syala drive in",
+   "new": "Syala Drive In",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "39434275-5684-421a-a91a-0c2adbbfcac8",
+   "area": "jubilee-hills",
+   "old": "used car showroom",
+   "new": "Used Car Showroom",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "4a50448a-e2ea-497b-9809-7a987f27fbf1",
+   "area": "jubilee-hills",
+   "old": "tapasya high school",
+   "new": "Tapasya High School",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  },
+  {
+   "overtureId": "a5f9cc8f-1614-41de-abb3-c005eca6b7e0",
+   "area": "moosapet-erragadda",
+   "old": "mohammedia masjid",
+   "new": "Mohammedia Masjid",
+   "why": "capitalisation only: the name was all lower case; no letter changed",
+   "confirmedBy": "none needed"
+  }
+ ],
+ "roads": [
+  {
+   "area": "jubilee-hills",
+   "old": "Roasd No. 5",
+   "new": "Road No. 5",
+   "why": "a typo for the neighbouring \"Road No. 5\" (Jubilee Hills' numbered roads; the same road's other segments are already spelled \"Road No. 5\")",
+   "confirmedBy": "OSM/Overture spells the sibling segments of Road No. 5 correctly; Jubilee Hills numbers its roads Road No. N",
+   "overtureIds": [
+    "0ba16a71-2dac-47a5-bbae-cf596306f5d6",
+    "2a909f51-eb76-41eb-a789-ae029b313f62",
+    "34b02949-29cf-4b4a-92c9-69cf3cbe9d14",
+    "374ab17a-cc5b-4e05-9829-b3772df25b94",
+    "439c1126-efc1-417f-91ea-43f98a76bd90",
+    "7b1f098d-7836-4bd0-94b8-16c6ed22e39c",
+    "959c6d79-27b3-438e-be91-eb8322e5c55e",
+    "96e68ae8-6382-42f1-bd7a-cdcb76c06eba",
+    "bc0ec606-d65b-4b7c-aeb2-6546c20950e5"
+   ]
+  },
+  {
+   "area": "hitec-madhapur",
+   "old": "Vittal Roa Nagar",
+   "new": "Vittal Rao Nagar",
+   "why": "a typo: the locality is Vittal Rao Nagar, Madhapur",
+   "confirmedBy": "Housing.com, Wikipedia Madhapur, Telangana CEO RWA list (Vittal Rao Nagar); the same area's other segments already read Vittal Rao Nagar",
+   "overtureIds": [
+    "52f4c025-3c3c-4d3b-9f27-1025e7e7220f",
+    "571520c3-3b3d-4211-83cf-a83707b68258",
+    "695e8ce9-0240-4331-93f1-b2434ffdb751",
+    "9727a831-a6de-4869-b524-ca4509bf43f6"
+   ]
+  },
+  {
+   "area": "kokapet-neopolis",
+   "old": "Golden Mile Extention Road",
+   "new": "Golden Mile Extension Road",
+   "why": "a typo: Extension",
+   "confirmedBy": "standard English spelling; HMDA / Telangana Today write Golden Mile Road and its extension",
+   "overtureIds": [
+    "03516f74-cbef-49e4-b6dd-8f68fcf68ac8",
+    "03c38136-d387-4ae9-983f-0a84cc7f4385",
+    "090d83cc-641b-4be2-b9c2-7e661f085b14",
+    "23fb05f6-55da-4e36-9aea-7e5dc294b8ca",
+    "2637d068-d030-42b4-8e0e-932a6b173037",
+    "41e65f6f-b9ea-4553-8506-bc8e339d2aca",
+    "56f8da52-4e6f-47f0-8339-4bc25bb738de",
+    "789f637e-cc50-48e8-9d95-cece2f1bdfcd",
+    "792e0d50-300e-483a-b8c9-ed636c386d61",
+    "7f9d67de-6f71-4e0f-be0c-ebe5bbe3de0f",
+    "95da413a-6b4f-4ecf-9de1-87dab805ef67",
+    "9b4635cd-6a59-455b-9a17-b11388f2923e",
+    "a38fbc05-9497-4cbc-aed6-1188aac3805d",
+    "ab68f7c6-ae88-4daa-837c-578442a22894",
+    "aca399a5-44a7-4433-9630-4b66079290ee",
+    "cc63615e-097c-43c1-bff2-7b32c9773134",
+    "cdf216a5-b592-4f52-b979-00d55c52ac4e",
+    "d07ad2f3-b507-4591-ae00-e6dfea59ab90",
+    "e243faf4-d0e9-4efc-9bed-be977319bf5f",
+    "e9bfd8dc-0e43-4390-89eb-99a48eab2a3b"
+   ]
+  }
+ ]
+}

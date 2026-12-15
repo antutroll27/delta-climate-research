@@ -8,7 +8,7 @@ import test from 'node:test';
 
 import {
   BADGE_SCOPE, HEIGHT_BADGE, HEIGHTS_BAND, HEIGHTS_LANDMARKS, HEIGHTS_PRIMARY, HEIGHTS_SCOPE, HEIGHTS_TOWERS, TERRAIN_NOTE, WARD_NUMBERS_NOTE,
-  WARD_NUMBERS_NOTE_WAVE2, WAVE2_AREAS, GROUND_ABOVE_LASER_M, terrainNote, BADGED_SOURCE, HEIGHTS_AS_MEASURED, asMeasuredRow, bandRow,
+  WAVE2_AREAS, GROUND_ABOVE_LASER_M, terrainNote, BADGED_SOURCE, HEIGHTS_AS_MEASURED, asMeasuredRow, bandRow,
   heightBadge, heightBadgeLabel, hyderabadHeightsNote, isHyderabadAreaId, terrainRow, wardsRow,
 } from '../../src/data/hyderabad-copy.ts';
 import {
@@ -129,8 +129,11 @@ test('D8: the ground sentence, verbatim', () => {
   assert.equal(TERRAIN_NOTE, 'Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about 1–3 m above laser-measured ground.');
 });
 
-test('the methods card carries the 2016-wards sentence, for Hyderabad areas only', () => {
-  assert.equal(WARD_NUMBERS_NOTE, 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards has no published boundary file yet.');
+test('the methods card carries one wards sentence, for Hyderabad areas only', () => {
+  assert.equal(WARD_NUMBERS_NOTE, 'Our areas are 2.8 km study squares, not official wards. The 300 wards gazetted on 25 December 2025 were divided among three corporations by G.O.Ms.No.55 of 11 February 2026: GHMC (150), Cyberabad (76) and Malkajgiri (74). We have found no published boundary file for the new wards, so we do not say which corporation an area belongs to.');
+  /* it states the city-wide split and assigns no area to a corporation: no area name and no "belongs"/"falls in"/"inside" claim beside a corporation */
+  assert.ok(!/Jubilee|Madhapur|Gachibowli|Moosapet|Ameerpet|Hussain|Kokapet|Financial|Banjara/.test(WARD_NUMBERS_NOTE), 'names no area');
+  assert.ok(!/belongs to (GHMC|Cyberabad|Malkajgiri)|falls (in|within) (GHMC|Cyberabad|Malkajgiri)|inside (GHMC|Cyberabad|Malkajgiri)/i.test(WARD_NUMBERS_NOTE), 'assigns no area to a corporation');
   for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.deepEqual(wardsRow(id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, id);
   for (const id of ['ballygunge', 'mg-road', 'canal-ring', '']) assert.equal(wardsRow(id), null, id);
   for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) {
@@ -200,12 +203,9 @@ test('wave 2: Not yet checked badges, the wave-2 scope sentences verbatim, own g
     assert.equal(terrainNote(id), `Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about ${GROUND_ABOVE_LASER_M[id]} m above laser-measured ground.`);
     assert.deepEqual(terrainRow(id), { k: 'Ground', v: terrainNote(id).replace(` ${GROUND_ABOVE_LASER_M[id]} m`, ` ${GROUND_ABOVE_LASER_M[id]}\u00a0m`) }, `${id}: figure and unit never wrap apart`);
     assert.deepEqual(bandRow(id), { k: 'Height range', v: HEIGHTS_BAND }, id);
-    assert.deepEqual(wardsRow(id), { k: 'Wards', v: WARD_NUMBERS_NOTE_WAVE2 }, id);
+    assert.deepEqual(wardsRow(id), { k: 'Wards', v: WARD_NUMBERS_NOTE }, id);
   }
   for (const id of ['jubilee-hills', 'hitec-madhapur', 'gachibowli-iiit']) assert.equal(terrainNote(id), TERRAIN_NOTE, `${id}: wave 1 keeps D8 as shipped`);
-  assert.match(WARD_NUMBERS_NOTE_WAVE2, /^Ward numbers are from GHMC's 2016 150-ward map; areas outside it are named by revenue mandal\. /);
-  assert.match(WARD_NUMBERS_NOTE_WAVE2, /2025 merger .* 2026 reorganisation .* no published boundary file yet\.$/);
-  assert.ok(!/Cyberabad|Malkajgiri|300 wards|177/.test(WARD_NUMBERS_NOTE_WAVE2), 'names no 2026 corporation and no unpublished ward count');
 });
 
 /* ── provenance arrays and the card ───────────────────────────────────────────────────────────────────────────────────── */

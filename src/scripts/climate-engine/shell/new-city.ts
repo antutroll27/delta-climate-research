@@ -132,6 +132,9 @@ export function newCityToAnnounce(
   now: Date = new Date(),
   store: LayoutStore | null = defaultStore(),
 ): NewCity | null {
+  // A Hyderabad page promotes no other city (data/cities.ts `promotesNothing`): "NEW CITY · Amsterdam" was drawn on the page a colleague
+  // demonstrates. Dismissing Hyderabad's own badge elsewhere cannot hand this card to the runner-up either.
+  if (CITIES[openCityId]?.promotesNothing === true) return null;
   const cutoff = now.getTime() - NEW_CITY_DAYS * 86_400_000;
   const candidates = Object.values(CITIES)
     .filter((city) => city.id !== openCityId)

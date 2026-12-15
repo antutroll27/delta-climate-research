@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { CITIES } from '../../src/data/cities.ts';
 import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { stationFor, stationPayload } from '../../src/lib/aqi/stations.ts';
-import { HEIGHT_BADGE } from '../../src/data/hyderabad-copy.ts';
+import { HEIGHT_BADGE, WARD_NUMBERS_NOTE } from '../../src/data/hyderabad-copy.ts';
 
 /**
  * HYDERABAD OPENS IN A BROWSER, AREA BY AREA, AND SAYS ONLY WHAT ITS HEIGHTS AND WARDS SUPPORT (AUDIT-final M6, a release gate).
@@ -23,7 +23,7 @@ import { HEIGHT_BADGE } from '../../src/data/hyderabad-copy.ts';
  *     `ob25d`, worded "likely X–Y m", or "up to Y m" where its lower end is at the fill height (rule L2); a cited source link on
  *     `published` / `floors`; the fill wording; and the Floors row shown ONLY on the `floors` rung, printing the sourced count
  *     (`hFloors`, e.g. TCS Deccan Park 9), hidden on every other rung (height-provenance.ts `showFloorsRow`);
- *   · the methods card's 2016-wards sentence and the ground (terrain) note in the credits;
+ *   · the methods card's wards sentence and the ground (terrain) note in the credits;
  *   · the Air card naming the nearest station and its distance, from a stubbed /api/air-quality built from stations.ts;
  *   · the phone credit chip naming Natural Earth.
  *
@@ -58,7 +58,9 @@ function badgeFor(id: string): string {
   else expect(word, `${id}: only Jubilee Hills is Checked`).toBe(OTHER_BADGE);
   return word;
 }
-/** The 2026 corporations no line may name (P0-AUDIT section e: no official text or shape puts a square inside one). */
+/** The 2026 corporations no line may use to place an area (P0-AUDIT section e: no official text or shape puts a square inside one).
+    The methods card's one wards sentence (WARD_NUMBERS_NOTE) names them as facts about the whole city, once, and says it assigns no area to
+    one; that sentence is removed before the page text is searched, so any OTHER line that names a corporation still fails. */
 const CORPORATIONS_2026 = /Cyberabad|Malkajgiri/i;
 
 interface AreaFile {
@@ -274,15 +276,27 @@ test.describe('Hyderabad, every drawable area', () => {
       else expect(ward.body, `${id}: body`).toMatch(/2016 GHMC wards? \d+/);
       expect(ward.body, `${id}: body`).not.toMatch(CORPORATIONS_2026);
       expect(ward.body, `${id}: body`).not.toMatch(/corporation|\b2026\b/i);
-      expect(await pageText(page), `${id}: a 2026 corporation reached the page`).not.toMatch(CORPORATIONS_2026);
+      const text = await pageText(page);
+      expect(text, `${id}: the wards sentence is on the page`).toContain(WARD_NUMBERS_NOTE);
+      expect(text.split(WARD_NUMBERS_NOTE).join(''), `${id}: a 2026 corporation named outside the wards sentence`).not.toMatch(CORPORATIONS_2026);
 
-      /* THE METHODS CARD's Hyderabad rows (HeatCards.astro, `li[data-note]`): the 2016-wards sentence (wave 2's adds the revenue-mandal
-         clause, which Kokapet needs) and the ground (terrain) note (founder D8; a wave-2 area states its own figure). The credits'
+      /* THE METHODS CARD's Hyderabad rows (HeatCards.astro, `li[data-note]`): the wards sentence and the ground (terrain) note (founder D8; a wave-2 area states its own figure). The credits'
          GLO-30 line says it is a surface model, and the relief label says this area's terrain file was read. */
       const method = page.locator('[data-v2-card="method"]');
       await expect(method.locator('li[data-note="Wards"]')).toHaveCount(1);
-      await expect(method.locator('li[data-note="Wards"]')).toContainText("Ward numbers are from GHMC's 2016 150-ward map");
-      if (id.startsWith('kokapet')) await expect(method.locator('li[data-note="Wards"]')).toContainText('named by revenue mandal');
+      await expect(method.locator('li[data-note="Wards"]')).toContainText('Our areas are 2.8 km study squares, not official wards.');
+      /* TESTED, NOT PASSING (founder wording 2026-12-16; p5-lst/RESULT.md): the chip's short form and the full sentence, never the old "not yet checked". */
+      await expect(page.locator('#conf')).toHaveText('Heat accuracy: tested in Hyderabad, not yet passing', { timeout: 60_000 });
+      await expect(page.locator('#seasonNote')).toHaveText('Tested against satellite readings in three Hyderabad areas, October–May 2023–2026. It has not passed our accuracy check yet, so treat the colours as a model, not a measurement.');
+      expect(await pageText(page), `${id}: the old claim`).not.toContain('not yet checked for this city');
+      /* A 2.8 km square is no ward: the general interface says "area" (data/cities.ts `calledWard`; Kolkata's and Bengaluru's text is unchanged). */
+      await expect(page.locator('[data-side-pane="explore"] h2')).toHaveText('Explore the area');
+      await expect(page.locator('[data-v2-card="record"] > .row .micro')).toHaveText('Area record');
+      await expect(page.locator('[data-v2-card="brief"] .micro')).toHaveText('Area brief');
+      await expect(page.locator('[data-v2-card="brief"] a.cta')).toHaveText('Open the area brief →');
+      await expect(page.locator('#v2ReadingsPill')).toContainText('Area readings');
+      await expect(page.locator('[data-v2-more]')).toHaveAttribute('aria-label', /about this area$/);
+      await expect(page.locator('[data-v2-crumb]')).toHaveAttribute('title', 'Switch city or area');
       await expect(method.locator('li[data-note="Ground"]')).toHaveCount(1);
       await expect(method.locator('li[data-note="Ground"]'))
         .toContainText(/Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about [\d.–]+\sm above laser-measured ground\./); /* \s: a no-break space joins the figure to its unit */

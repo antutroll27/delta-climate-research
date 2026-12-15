@@ -16,6 +16,7 @@
  * neutral colour. Missing is a dash, never 0.
  */
 import { category } from '../../../lib/aqi/cpcb.ts';
+import { calledWard } from '../../../data/cities.ts';
 import { LIVE_H } from '../../../lib/aqi/build.ts';
 import { AIR_STATES, isAirPayload, isCity, isUsNowcast } from '../../../lib/aqi/valid.ts';
 import { US_WORD, naqiToConcentration, usAqiOf } from '../../../lib/aqi/us-aqi.ts';
@@ -180,7 +181,7 @@ const shortStation = (n: string): string => n.replace(/, [^,]+ - [A-Za-z]+$/, ''
 function cityLine(city: CityAqi | undefined, fallback = false): string {
   if (!city) return '';
   const n = num(city.stations);
-  const note = `Average of all ${n} CPCB stations reporting in ${city.name} right now (CPCB's city method). The big number above is this ward's nearest ${fallback ? 'reporting ' : ''}station.`;
+  const note = `Average of all ${n} CPCB stations reporting in ${city.name} right now (CPCB's city method). The big number above is this ${calledWard(city.name.toLowerCase()) ? 'ward' : 'area'}'s nearest ${fallback ? 'reporting ' : ''}station.`;
   const list = city.members.map((m) => `<li><span>${esc(shortStation(m.name))}</span><span>${num(m.aqi)}</span></li>`).join('');
   return `<details class="aq-city"><summary title="${esc(note)}">${esc(city.name)} (entire city) · ${num(city.aqi)} ${word(city.category)} · <span style="white-space:nowrap">${n} stations<span class="aq-us-i" aria-hidden="true">i</span></span></summary><p>${esc(note)}</p><ul>${list}</ul></details>`;
 }

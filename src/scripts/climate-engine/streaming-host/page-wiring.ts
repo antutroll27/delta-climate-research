@@ -131,7 +131,7 @@ export function wirePage(stageEl: HTMLElement, stream: ChoosableStream): PageWir
       for (const select of areaSelects) if (optionFor(select, key) !== null) select.value = key;
       doc.dispatchEvent(new Event(SELECT_SYNC_EVENT));
     },
-    address: (url) => window.history.replaceState(null, '', url),
+    address: (url) => window.history.replaceState(window.history.state, '', url),   // keep the router's state on the entry (see heat-map-app.ts updateAddressBar)
   };
   const furniture = createPageFurniture({ loader, picker, writer, names: AREA_NAMES, location: () => window.location });
 

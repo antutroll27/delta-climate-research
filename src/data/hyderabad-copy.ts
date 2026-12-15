@@ -122,14 +122,16 @@ export function terrainNote(area: HyderabadAreaId): string {
   return x === undefined ? TERRAIN_NOTE : TERRAIN_NOTE.replace('about 1–3 m', `about ${x} m`);
 }
 
-/** The sentence the methods card carries about ward numbers (P0-AUDIT change 11). The `body` lines name 2016 wards only. */
-export const WARD_NUMBERS_NOTE = 'Ward numbers are from GHMC\'s 2016 150-ward map. The 2026 reorganisation into three corporations and 300 wards '
-  + 'has no published boundary file yet.';
-
-/** The wave-2 areas' methods sentence (WAVE2-PLAN section 2): 2016 wards against the 2025 merger and 2026 corporations, whose boundaries are
- *  unpublished, and why Kokapet-Neopolis is named by its revenue mandal. Names no 2026 corporation. */
-export const WARD_NUMBERS_NOTE_WAVE2 = 'Ward numbers are from GHMC\'s 2016 150-ward map; areas outside it are named by revenue mandal. The 2025 '
-  + 'merger of the outer municipalities and the 2026 reorganisation into new corporations and wards have no published boundary file yet.';
+/**
+ * The one sentence the methods card carries about wards. Sources (checked 2026-12-15): the 300 wards were notified in the
+ * Telangana gazette on 25 December 2025 (Telangana Today 26 Dec 2025; Deccan Chronicle 26 Dec 2025); G.O.Ms.No.55 of 11 February
+ * 2026 divided them into GHMC 150, Cyberabad 76 and Malkajgiri 74 (The Hans India 12 Feb 2026; Siasat 11 Feb 2026; the order
+ * number and date: GKToday, Hyderabad Mail, Siasat). It names the corporations as facts about the whole city and NEVER says which
+ * one holds an area: no official text or shape puts a square inside one (tests/e2e/heat-map-hyderabad.spec.ts).
+ */
+export const WARD_NUMBERS_NOTE = 'Our areas are 2.8 km study squares, not official wards. The 300 wards gazetted on 25 December 2025 were divided '
+  + 'among three corporations by G.O.Ms.No.55 of 11 February 2026: GHMC (150), Cyberabad (76) and Malkajgiri (74). We have found no '
+  + 'published boundary file for the new wards, so we do not say which corporation an area belongs to.';
 
 /**
  * The methods card's ward-numbers row (HeatCards.astro), for a bare area id: the sentence above for Hyderabad's areas, null for
@@ -138,7 +140,7 @@ export const WARD_NUMBERS_NOTE_WAVE2 = 'Ward numbers are from GHMC\'s 2016 150-w
  */
 export function wardsRow(area: string): { readonly k: 'Wards'; readonly v: string } | null {
   if (!isHyderabadAreaId(area)) return null;
-  return { k: 'Wards', v: WAVE2_AREAS.includes(area) ? WARD_NUMBERS_NOTE_WAVE2 : WARD_NUMBERS_NOTE };
+  return { k: 'Wards', v: WARD_NUMBERS_NOTE };
 }
 
 /** The methods card's band row (HeatCards.astro), as `wardsRow`: Amendment 3's sentence for Hyderabad's areas, null elsewhere. */

@@ -88,7 +88,8 @@ def fetch_buildings_hyderabad(area: Area) -> None:
     assert not problems, problems
     write_json(out_path(area, "buildings"), doc)
     dropped: dict[obh.NameDrop, list[str]] = {}
-    cards = obh.area_cards(area, raw, doc, anchors, dropped, obh.read_withheld(os.path.join(_city.data_dir(area.city), "name-withheld-ids.json")))
+    cards = obh.area_cards(area, raw, doc, anchors, dropped, obh.read_withheld(os.path.join(_city.data_dir(area.city), "name-withheld-ids.json")),
+                           obh.read_display_fixes(os.path.join(_city.data_dir(area.city), "name-display-fixes.json")).buildings)
     write_json(out_path(area, "cards"), cards)
     print(f"  card names withheld by reason { {k: len(v) for k, v in sorted(dropped.items())} }")
     print(f"  cards: {len(cards['names'])} named rows, {len(cards['floors'])} floors rows, sources "
