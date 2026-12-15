@@ -9,8 +9,10 @@ import ScenarioCards from './ScenarioCards.astro';
 import SolarCards from './SolarCards.astro';
 import WeatherCards from './WeatherCards.astro';
 import MethodsCards from './MethodsCards.astro';
+import { areaNoun } from '../../../scripts/climate-engine/solar-copy.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
+const noun = areaNoun(scope.city.id);   // "ward" for Kolkata, "area" elsewhere (solar-copy.ts)
 const data = scope.area.hasData;
 ---
 <section class="heat-panel" id="legend" data-hud aria-label="Readings">
@@ -28,8 +30,8 @@ const data = scope.area.hasData;
         block above the key and unfolds it. It sits above the attribution and the
         receipts button so the receipts panel's anchor never moves. Hidden until a
         solar screen ships. */}
-    <div class="solblock legend-solar" id="solBlock" role="region" aria-label="Rooftop solar, whole ward" hidden>
-      <div class="k legend-head"><span id="solHead">Rooftop solar · whole ward</span><button class="solbtn" id="solToggle" type="button" aria-expanded="false" aria-controls="solBody">Show ▾</button></div>
+    <div class="solblock legend-solar" id="solBlock" role="region" aria-label={`Rooftop solar, whole ${noun}`} hidden>
+      <div class="k legend-head"><span id="solHead">Rooftop solar · whole {noun}</span><button class="solbtn" id="solToggle" type="button" aria-expanded="false" aria-controls="solBody">Show ▾</button></div>
       <div class="solbody" id="solBody" hidden>
         <div class="big" id="solKwp">—<span class="u">MWp</span></div>
         <div class="conf screening" id="solConf"></div>

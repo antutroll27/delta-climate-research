@@ -1,9 +1,14 @@
 ---
 // src/components/ClimateEngine/v2/SolarSheets.astro — OBOS v2 spec §3.10, §4.6. Owner: Track B. A1 S2.9 (cut verbatim from HeatMapStageV2; zero DOM change).
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
+import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
+const { scope } = Astro.props;
+/* No sourced cost basis, no payback: the sheet, the brief's Payback row and its assumptions line are not in the page at all (not merely hidden). */
+const hasBasis = costBasisFor(scope.city.id) !== null;
 ---
 {/* S6: direct children of .stage (app:1077). UNCONDITIONAL, as in v1 (stage :847–962 sit outside the data gate). */}
+{hasBasis && (
 <section class="solpay sheet" id="solPay" hidden role="dialog" aria-modal="true" aria-labelledby="spHead">
   <header class="sp-head">
     <h2 id="spHead">Payback for this roof</h2>
@@ -49,6 +54,7 @@ interface Props { scope: ResolvedScope }
     <button class="sb-x" id="spClose" type="button">Close ✕</button>
   </div>
 </section>
+)}
 <section class="solbrief" id="solBrief" hidden role="dialog" aria-modal="true" aria-label="Installer brief">
   <header class="sb-head">
     <p class="sb-org">Delta Climate Research · Rooftop solar brief</p>
@@ -73,10 +79,10 @@ interface Props { scope: ResolvedScope }
       <dt>At least</dt><dd id="brFloor">—</dd>
       <dt>Raised 2 m</dt><dd id="brRaised">—</dd>
       <dt>Worth at tariff</dt><dd id="brRs">—</dd>
-      <dt>Payback</dt><dd id="brPay">—</dd>
+      {hasBasis && <Fragment><dt>Payback</dt><dd id="brPay">—</dd></Fragment>}
     </dl>
   </div>
-  <p class="sb-basis" id="brPayAssume" hidden>—</p>
+  {hasBasis && <p class="sb-basis" id="brPayAssume" hidden>—</p>}
   <h2 class="sb-h2">How sure, and what would make it surer</h2>
   {/* Filled from the card's own ladder at render time, never retyped: two copies
       of five sentences would disagree the first time one of them was edited. */}

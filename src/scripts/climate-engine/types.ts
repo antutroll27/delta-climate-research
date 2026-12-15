@@ -431,6 +431,12 @@ export interface PvFile {
    */
   readonly totals_in_ward?: PvTotals & { readonly buildings: number };
   readonly stratum_in_ward?: PvStratum;
+  /**
+   * Percentage points by which the area's mean total shading loss moves when real ground height replaces the flat-ground assumption
+   * (spec 2026-12-15-hyderabad-solar-prereg, "Flat ground"). PRESENT ONLY WHEN THE CHANGE EXCEEDS 1.0 pp; absent otherwise, and for
+   * Kolkata. Signed: real ground minus flat ground, in percentage points; positive means real ground height raises the loss, and the screen says "raises" or "lowers" with the magnitude.
+   */
+  readonly flat_ground_note_pp?: number;
   readonly tiers: {
     readonly screened: boolean;
     readonly yield_bracket_kwh_per_kwp: readonly [number, number];
