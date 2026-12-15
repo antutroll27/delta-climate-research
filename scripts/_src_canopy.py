@@ -106,6 +106,64 @@ def chm_mosaic_vrt(area: Area, rule: KolkataRule, vrt_dir: str) -> tuple[str, li
     return vrt, keys
 
 
+def chm_tile_keys_padded(area: Area, rule: KolkataRule, pad_m: float) -> list[str]:
+    """The zoom-10 QuadKeys of every tile the box GROWN by `pad_m` touches, sorted and distinct.
+
+    Four corners are enough only while the box is smaller than a tile in both directions (a tile that the box
+    touches then holds at least one corner of it); that is asserted, not assumed. A zoom-10 tile is 0.3516 deg
+    of longitude (38 km at the equator); the PV chain's padded box is 3.2 km."""
+    w, s, e, n = _city.bounds(area, pad_m)
+    tile_deg = 360.0 / 2 ** rule.zoom
+    assert e - w < tile_deg and n - s < tile_deg, "the box is not smaller than a tile: corners no longer find every tile"
+    return sorted({rule.quadkey(la, lo, rule.zoom) for la in (s, n) for lo in (w, e)})
+
+
+def read_chm_grid_tiles(area: Area, rule: KolkataRule, pad_m: float, n: int, vrt_dir: str,
+                        tile_path: Callable[[str], str] | None = None) -> tuple[F32, list[str]]:
+    """The area's square grown by `pad_m` on every side, regridded to n x n by area averaging, metres, north-up
+    (row 0 = north), plus the tile keys read. For the rooftop-PV canopy pass (Hyderabad).
+
+    Reads EVERY tile the padded box touches, through one VRT when there are several, and REFUSES (SystemExit) when a tile cannot
+    be opened or the window leaves the raster. Never `boundless`: a boundless read fills what lies outside the raster, and a
+    missing tile would then read as bare ground, which for shading is the optimistic answer. Bare ground reads 0 here, not
+    the 1.0 floor `fetch-canopy.read_chm_grid` produces through its boundless warp (see `read_chm_metre`); nothing below
+    the 2 m canopy minimum enters the PV chain's mask or march, so the floor does not move a shadow.
+
+    `tile_path` maps a tile key to its raster path (default: the /vsis3/ COG); the self-test passes local files."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.errors import RasterioIOError
+    from rasterio.warp import transform_bounds
+    from rasterio.windows import from_bounds
+
+    os.environ.setdefault("AWS_NO_SIGN_REQUEST", "YES")
+    keys = chm_tile_keys_padded(area, rule, pad_m)
+    paths = [tile_path(k) if tile_path is not None else _vsis3(rule, k) for k in keys]
+    try:
+        if len(paths) == 1:
+            path = paths[0]
+        else:
+            path = os.path.join(vrt_dir, f"chm-{'-'.join(keys)}.vrt")
+            _vrt.write_mosaic_vrt(path, paths)
+        west, south, east, north = _city.bounds(area, pad_m)
+        with rasterio.open(path) as src:
+            l, b, r, t = transform_bounds("EPSG:4326", src.crs, west, south, east, north)
+            win = from_bounds(l, b, r, t, src.transform)
+            tol = 1e-6
+            if (win.col_off < -tol or win.row_off < -tol or win.col_off + win.width > src.width + tol
+                    or win.row_off + win.height > src.height + tol):
+                raise SystemExit(f"{area.id}: the padded window {win} leaves the CHM raster ({src.width} x {src.height}); "
+                                 f"tiles read: {keys}. Refusing: a fill would turn the missing ground into bare ground.")
+            arr = src.read(1, window=win, out_dtype="float32", out_shape=(n, n), boundless=False, resampling=Resampling.average)
+    except (RasterioIOError, ValueError) as err:
+        raise SystemExit(f"{area.id}: a CHM tile of {keys} could not be read ({err}); refusing to treat it as bare ground "
+                         f"(is AWS_NO_SIGN_REQUEST=YES set and the network up?)") from err
+    out = np.asarray(arr, dtype=np.float32)
+    out[~np.isfinite(out)] = 0.0
+    np.clip(out, 0.0, None, out=out)
+    return out, keys
+
+
 def read_chm_metre(area: Area, path: str, boundless: bool = False) -> F32:
     """The square at 1 m (size x size), north-up, metres. One windowed read of the COG.
 
@@ -383,3 +441,64 @@ def _mosaic_self_test(rule: KolkataRule) -> None:
         cut_col = (x0 + cut * res - l) / (r - l) * 2800.0
         assert 0 < cut_col < 2800 and seam[:, : int(cut_col) - 2].max() > 0 and seam[:, int(cut_col) + 2:].max() > 0, "the box must span the seam"
     print("  mosaic seam: VRT over two tiles == the whole raster, bit for bit")
+    _padded_read_self_test(rule)
+
+
+def _padded_read_self_test(rule: KolkataRule) -> None:
+    """`read_chm_grid_tiles`: every tile the PADDED box touches is read, a missing tile or a window off the raster refuses, and the
+    mosaic read equals the whole raster's, bit for bit. Offline: tiles are local files."""
+    import tempfile
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform_bounds
+    from rasterio.windows import from_bounds
+    from rasterio.enums import Resampling
+
+    jubilee, gachi = _city.AREAS["jubilee-hills"], _city.AREAS["gachibowli-iiit"]
+    assert chm_tile_keys_padded(jubilee, rule, 200.0) == ["1233013312", "1233013313"] and chm_tile_keys_padded(gachi, rule, 200.0) == ["1233013312"]
+    w, s, e, n = _city.bounds(jubilee, 200.0)
+    l, b, r, t = transform_bounds("EPSG:4326", "EPSG:3857", w, s, e, n)
+    res = 1.1943
+    x0, y1 = l - 40.0, t + 40.0
+    cols, rows = int((r - l + 80.0) / res) + 1, int((t - b + 80.0) / res) + 1
+    rng = np.random.default_rng(23)
+    chm = np.zeros((rows, cols), dtype=np.uint8)
+    for _ in range(300):
+        r0, c0 = int(rng.integers(0, rows - 60)), int(rng.integers(0, cols - 60))
+        chm[r0:r0 + int(rng.integers(5, 60)), c0:c0 + int(rng.integers(5, 60))] = int(rng.integers(3, 30))
+    cut = int(cols * 0.4)
+
+    def write(path: str, a: npt.NDArray[np.uint8], left: float) -> None:
+        with rasterio.open(path, "w", driver="GTiff", height=a.shape[0], width=a.shape[1], count=1, dtype="uint8", crs="EPSG:3857",
+                           transform=from_origin(left, y1, res, res), tiled=True, blockxsize=256, blockysize=256, compress="deflate") as dst:
+            dst.write(a, 1)
+
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+        west_t, east_t, whole = (os.path.join(td, f) for f in ("west.tif", "east.tif", "whole.tif"))
+        write(west_t, chm[:, :cut], x0)
+        write(east_t, chm[:, cut:], x0 + cut * res)
+        write(whole, chm, x0)
+        local = {"1233013312": west_t, "1233013313": east_t}
+        npx = 256
+        got, keys = read_chm_grid_tiles(jubilee, rule, 200.0, npx, td, tile_path=lambda k: local[k])
+        assert keys == ["1233013312", "1233013313"] and got.shape == (npx, npx) and float(got.max()) > 0.0
+        with rasterio.open(whole) as src:
+            want = src.read(1, window=from_bounds(l, b, r, t, src.transform), out_dtype="float32", out_shape=(npx, npx),
+                            boundless=False, resampling=Resampling.average)
+        assert np.array_equal(got, np.asarray(want, dtype=np.float32)), "the padded two-tile read must equal the whole raster's"
+        # a MISSING tile refuses; it must never read as ground
+        absent = {"1233013312": west_t, "1233013313": os.path.join(td, "absent.tif")}
+        try:
+            read_chm_grid_tiles(jubilee, rule, 200.0, npx, td, tile_path=lambda k: absent[k])
+        except SystemExit as err:
+            assert "could not be read" in str(err), err
+        else:
+            raise AssertionError("a missing CHM tile must refuse the run")
+        # a window that leaves the raster refuses (here: one tile's raster stands in for both, so the east of the box is off it)
+        try:
+            read_chm_grid_tiles(jubilee, rule, 200.0, npx, td, tile_path=lambda k: west_t)
+        except SystemExit as err:
+            assert "leaves the CHM raster" in str(err), err
+        else:
+            raise AssertionError("a window off the raster must refuse the run")
+    print("  padded read: every tile the padded box touches, bit-equal to the whole raster; a missing tile or an off-raster window refuses")
