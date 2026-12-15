@@ -242,20 +242,21 @@ export type OptionalArtefact = (typeof OPTIONAL_ARTEFACTS)[number];
  * HYDERABAD'S OPTIONAL ARTEFACTS, per area: each list names the optional files that area ships, and an area is listed with a file only
  * once that file is on disk (tests/unit/hyderabad-optional-artefacts.test.mjs fails for a declared file that is missing). Every area
  * ships its street names ({area}-road-labels.geojson) and footprint provenance ({area}-provenance.json). 'pv' (pv-{area}.json) turns
- * the Solar screen on for that area: the rail's Solar item, the card's solar block and the best-roofs list; the card's payback wording
- * needs a cost basis as well (solar-cost.ts), which Hyderabad has none of. An area whose pv file failed a gate (prereg 2026-12-15)
+ * the Solar screen on for that area (the rail's Solar item, the card's solar block and the best-roofs list), and only the areas whose
+ * file is on disk and passed its gate list it, which is not every area yet; the card's payback wording needs a cost basis as well (solar-cost.ts), which Hyderabad has none of. An area whose pv file failed a gate (prereg 2026-12-15)
  * must be left WITHOUT 'pv': it then keeps the disabled Solar item. No canopy raster or layer manifest ships yet.
  */
 export const HYDERABAD_OPTIONAL_ARTEFACTS: Readonly<Record<HyderabadAreaId, readonly OptionalArtefact[]>> = {
+  /* TRIAL (feat/hyderabad-solar-release): 'pv' only for the areas whose pv file is committed on the data branch. Add 'pv' to an area here AND in tests/fixtures/hyderabad-shipping-areas.json when its file lands. */
   'jubilee-hills': ['labels', 'provenance', 'pv'],
-  'hitec-madhapur': ['labels', 'provenance', 'pv'],
+  'hitec-madhapur': ['labels', 'provenance'],
   'gachibowli-iiit': ['labels', 'provenance', 'pv'],
-  /* wave 2: the same three files */
+  /* wave 2: labels and provenance only until the area's pv file lands */
   'moosapet-erragadda': ['labels', 'provenance', 'pv'],
-  'ameerpet-punjagutta': ['labels', 'provenance', 'pv'],
-  'hussain-sagar': ['labels', 'provenance', 'pv'],
-  'kokapet-neopolis': ['labels', 'provenance', 'pv'],
-  'financial-district': ['labels', 'provenance', 'pv'],
+  'ameerpet-punjagutta': ['labels', 'provenance'],
+  'hussain-sagar': ['labels', 'provenance'],
+  'kokapet-neopolis': ['labels', 'provenance'],
+  'financial-district': ['labels', 'provenance'],
 };
 
 const DECLARED_OPTIONAL: ReadonlyMap<string, readonly OptionalArtefact[]> = new Map(
