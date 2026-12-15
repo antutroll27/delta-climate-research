@@ -43,18 +43,24 @@ export const clash = (page: Page): Promise<string[]> => page.evaluate(`(() => {
 
 /** the picked roof is carried by the map: pan the camera so the SAME roof stands at screen (x, y). It stashes the roof's lng/lat on first use, so a roof panned off screen can be panned back. */
 export async function panRoofTo(page: Page, x: number, y: number): Promise<void> {
-  await page.evaluate(`(() => {
+  const end = await page.evaluate(`new Promise((resolve) => {
     const map = window.__obosMap;
     map.setMaxBounds(null);   // the ward's bounds would stop a roof from being panned off the top or bottom
     if (!window.__roofLL) { const s = document.getElementById('bsel').getBoundingClientRect(); window.__roofLL = map.unproject([s.left + s.width / 2, s.top + s.height / 2]); }
-    /* the camera is pitched, so one translation undershoots: walk the centre until the roof is within 1.5 px */
-    for (let i = 0; i < 25; i++) {
-      const now = map.project(window.__roofLL), at = map.project(map.getCenter());
-      if (Math.hypot(now.x - ${x}, now.y - ${y}) < 1.5) break;
-      map.jumpTo({ center: map.unproject([at.x + (now.x - ${x}), at.y + (now.y - ${y})]) });
-    }
-  })()`);
-  await page.waitForTimeout(700);   // a map render, the app's 250 ms chrome read, the card's own write
+    /* ONE EXACT MOVE, NOT A WALK. Pitch, bearing and zoom do not change, so the ground under the screen moves rigidly in Mercator: shift the centre by the roof minus
+       the ground now at (x, y). The old walk by screen pixels over- or undershot on a pitched camera, and from near the top it aimed above the horizon, where unproject
+       has no ground, and never recovered (F3 failed on main and on PR #108 alike). */
+    const merc = (ll) => [ll.lng, Math.log(Math.tan(Math.PI / 4 + ll.lat * Math.PI / 360))];
+    const c = merc(map.getCenter()), r = merc(window.__roofLL), g = merc(map.unproject([${x}, ${y}]));
+    map.jumpTo({ center: [c[0] + r[0] - g[0], (Math.atan(Math.exp(c[1] + r[1] - g[1])) - Math.PI / 4) * 360 / Math.PI] });
+    const p = map.project(window.__roofLL), done = { x: p.x, y: p.y };
+    /* the app places the card on the map's render: wait for that frame, not for a guess at how long a software renderer takes */
+    const t = setTimeout(() => resolve(done), 15000);
+    map.once('render', () => { clearTimeout(t); requestAnimationFrame(() => resolve(done)); });
+    map.triggerRepaint();
+  })`) as { x: number; y: number };
+  expect(Math.hypot(end.x - x, end.y - y), `the camera really put the roof at ${x}, ${y}: ${JSON.stringify(end)}`).toBeLessThan(3);
+  await page.waitForTimeout(700);   // the app's 250 ms chrome read, the card's own write
 }
 /** the card's state after a pan: hidden, or its size and side (the lead is hidden with data-side="dock") */
 export const cardState = (page: Page): Promise<{ visible: boolean; side: string | undefined; h: number; apex: { x: number; y: number } }> => page.evaluate(() => {
