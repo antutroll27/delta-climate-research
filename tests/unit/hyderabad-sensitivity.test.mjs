@@ -165,6 +165,33 @@ test('names: the private and home names the audit found are not shown, and every
   }
 });
 
+/* Fable live-page walkthrough, 15 Dec 2026: the display corrections (data/cities/hyderabad/name-display-fixes.json) reach every card and road label,
+   and no old text is left in any shipped file. Source data (Overture) is never altered: the fixes are applied at build time. */
+test('names: every display fix is applied on its card or road label, and no corrected text is left', () => {
+  const fixes = JSON.parse(readFileSync(`${DATA}/name-display-fixes.json`, 'utf8'));
+  assert.ok(fixes.buildings.length >= 15 && fixes.roads.length === 3);
+  for (const f of fixes.buildings) {
+    assert.ok(f.overtureId && f.why && f.old && f.new && f.old !== f.new, JSON.stringify(f));
+    const cards = JSON.parse(readFileSync(`${DATA}/${f.area}-cards.json`, 'utf8')).names;
+    const pub = Object.values(JSON.parse(readFileSync(`${PUB}/${f.area}.json`, 'utf8')).bNames);
+    assert.equal(cards[f.overtureId], f.new, `${f.area}: ${f.old} is not shown as ${f.new}`);
+    assert.ok(pub.includes(f.new), `${f.area}: the export lacks ${f.new}`);
+    assert.ok(!Object.values(cards).includes(f.old) || f.old === f.new, `${f.area}: "${f.old}" still ships`);
+  }
+  for (const r of fixes.roads) {
+    assert.ok(r.overtureIds.length > 0 && r.why && r.confirmedBy && r.old !== r.new);
+    const names = JSON.parse(readFileSync(`${PUB}/${r.area}-road-labels.geojson`, 'utf8')).names;
+    assert.ok(names.includes(r.new) && !names.includes(r.old), `${r.area}: road label ${r.old} -> ${r.new}`);
+  }
+  /* the three typos and the two address-like or lower-case names are gone everywhere */
+  for (const id of ALL) {
+    const shown = [...Object.values(JSON.parse(readFileSync(`${PUB}/${id}.json`, 'utf8')).bNames ?? {}),
+      ...JSON.parse(readFileSync(`${PUB}/${id}-road-labels.geojson`, 'utf8')).names];
+    for (const bad of ['Roasd No. 5', 'Vittal Roa Nagar', 'Golden Mile Extention Road', 'Hotel Halycon Jubilee', 'Reliance Commnications', 'Theory Cafe & Desert Bar',
+      'Himalaya Book World, SR Nagar, Ameerpet, Hyderabad', 'mohammedia masjid', 'poornima hospital']) assert.ok(!shown.includes(bad), `${id}: ${bad}`);
+  }
+});
+
 /* Fable re-check NIT 3: a name that names nothing is no card title: two characters or fewer, a block / tower code ("T1", "SB 1"), a door
    number or a name ending in one, "Villa No. N", or one generic word. Mirrors CARD_NAME_EMPTY in scripts/_src_obheights.py. */
 test('names: no card is titled with a name that names nothing', () => {
