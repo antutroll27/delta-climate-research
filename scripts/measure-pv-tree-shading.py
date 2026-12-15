@@ -156,8 +156,17 @@ def block_max(dsm: F32) -> F32:
     return np.asarray(dsm.reshape(g, BLOCK_PX, g, BLOCK_PX).max(axis=(1, 3)), dtype=np.float32)
 
 
+def tile_floors(n: int, roof_idx: npt.NDArray[np.intp], roof_h: F32) -> F32:
+    """Per TILE_PX tile (row-major, flattened), the lowest receiver height in it; +inf where the tile holds no roof pixel."""
+    g = -(-n // TILE_PX)
+    out = np.full(g * g, np.inf, dtype=np.float32)
+    r, c = np.divmod(roof_idx, n)
+    np.minimum.at(out, (r // TILE_PX) * g + (c // TILE_PX), roof_h)
+    return out
+
+
 def shadow_height_above(dsm: F32, alt_deg: float, az_deg: float, step_m: float, floor_m: float,
-                        bmax: F32 | None = None) -> F32:
+                        bmax: F32 | None = None, floors: F32 | None = None) -> F32:
     """`shadow_height`, answering only what a receiver at or above `floor_m` can ask. EXACT for that question, and
     faster because most of the work in `shadow_height` cannot matter.
 
@@ -172,7 +181,11 @@ def shadow_height_above(dsm: F32, alt_deg: float, az_deg: float, step_m: float, 
     the block maxima, which only ever OVER-estimates it. The arithmetic of a pass that does run is `shadow_height`'s, element for
     element (float32 subtract, then max), only done tile by tile so the working set stays in cache.
 
-    The passes needed stop at k_max = ceil((max - floor) / (step tan alt)): beyond it every value is below the floor."""
+    The passes needed stop at k_max = ceil((max - floor) / (step tan alt)): beyond it every value is below the floor.
+
+    `floors` (from `tile_floors`) narrows the question to the receivers that exist: a tile with no roof pixel is not marched at all,
+    and in any other tile the floor is that tile's lowest roof. The contract then holds AT RECEIVER PIXELS only (the caller reads
+    the result at roof pixels and nowhere else); elsewhere it is unspecified. `floor_m` must be <= every entry of `floors`."""
     t = math.tan(math.radians(alt_deg))
     if t <= 0.0:
         raise ValueError(f"sun at or below the horizon: altitude {alt_deg} deg")
@@ -182,6 +195,8 @@ def shadow_height_above(dsm: F32, alt_deg: float, az_deg: float, step_m: float, 
         raise ValueError(f"square grid required, got {dsm.shape}")
     bm = block_max(dsm) if bmax is None else bmax
     floor32 = np.float32(floor_m)
+    if floors is not None and not bool((floors[np.isfinite(floors)] >= floor_m).all()):
+        raise ValueError("floor_m is above a tile floor")
     k_max = int(math.ceil((float(dsm.max()) - floor_m) / (step_m * t)))
     passes: list[tuple[int, int, np.float32]] = []
     for k in range(1, k_max + 1):
@@ -192,17 +207,23 @@ def shadow_height_above(dsm: F32, alt_deg: float, az_deg: float, step_m: float, 
         passes.append((dc, dr, np.float32(k * step_m * t)))
     sh = np.full(dsm.shape, -np.inf, dtype=np.float32)
     buf = np.empty((TILE_PX, TILE_PX), dtype=np.float32)
+    gt = -(-n // TILE_PX)
     for r0 in range(0, n, TILE_PX):
         r1 = min(r0 + TILE_PX, n)
         for c0 in range(0, n, TILE_PX):
             c1 = min(c0 + TILE_PX, n)
+            tile_fl = floor32
+            if floors is not None:
+                tile_fl = floors[(r0 // TILE_PX) * gt + c0 // TILE_PX]
+                if not bool(np.isfinite(tile_fl)):
+                    continue                              # no roof in this tile: nobody to ask
             for dc, dr, drop in passes:
                 a0, a1 = max(r0, -dr), min(r1, n - dr)
                 b0, b1 = max(c0, -dc), min(c1, n - dc)
                 if a0 >= a1 or b0 >= b1:
                     continue
                 window = bm[(a0 + dr) // BLOCK_PX:(a1 + dr - 1) // BLOCK_PX + 1, (b0 + dc) // BLOCK_PX:(b1 + dc - 1) // BLOCK_PX + 1]
-                if window.max() - drop <= floor32:
+                if window.max() - drop <= tile_fl:
                     continue
                 v = buf[:a1 - a0, :b1 - b0]
                 np.subtract(dsm[a0 + dr:a1 + dr, b0 + dc:b1 + dc], drop, out=v)
@@ -376,9 +397,10 @@ def ground_sensitivity(site: PvSite, ids: I32, heights: F64, chm_a1: F32, suns: 
     acc_t: F64 = np.zeros(nb, dtype=np.float64)
     floor_m = float(roof_top.min())
     bm_b, bm_t = block_max(dsm_b), block_max(dsm_t)
+    fl = tile_floors(n, roof_idx, roof_top)
     for si, (alt, az, ghi) in enumerate(suns, 1):
-        sh_b = shadow_height_above(dsm_b, alt, az, GRID_M, floor_m, bm_b).ravel()[roof_idx]
-        sh_t = shadow_height_above(dsm_t, alt, az, GRID_M, floor_m, bm_t).ravel()[roof_idx]
+        sh_b = shadow_height_above(dsm_b, alt, az, GRID_M, floor_m, bm_b, fl).ravel()[roof_idx]
+        sh_t = shadow_height_above(dsm_t, alt, az, GRID_M, floor_m, bm_t, fl).ravel()[roof_idx]
         b, t = classify(sh_b, sh_t, roof_top, 0.0)
         acc_b += ghi * np.bincount(roof_bid[b], minlength=nb)
         acc_t += ghi * np.bincount(roof_bid[t], minlength=nb)
@@ -488,11 +510,12 @@ def run_ward(ward_id: str, out_override: str | None = None) -> None:
     # The lowest roof is the lowest receiver (the raised scenario only lifts it), so nothing below it can shade anything.
     floor_m = float(roof_h.min())
     bm_b, bm_t, bm_m, bm_s = block_max(dsm_b), block_max(dsm_t), block_max(dsm_m), block_max(dsm_s)
+    fl = tile_floors(n, roof_idx, roof_h)
     for si, (alt, az, ghi) in enumerate(suns, 1):
-        sh_b = shadow_height_above(dsm_b, alt, az, GRID_M, floor_m, bm_b).ravel()[roof_idx]
-        sh_t = shadow_height_above(dsm_t, alt, az, GRID_M, floor_m, bm_t).ravel()[roof_idx]
-        sh_m = shadow_height_above(dsm_m, alt, az, GRID_M, floor_m, bm_m).ravel()[roof_idx]
-        sh_s = shadow_height_above(dsm_s, alt, az, GRID_M, floor_m, bm_s).ravel()[roof_idx]
+        sh_b = shadow_height_above(dsm_b, alt, az, GRID_M, floor_m, bm_b, fl).ravel()[roof_idx]
+        sh_t = shadow_height_above(dsm_t, alt, az, GRID_M, floor_m, bm_t, fl).ravel()[roof_idx]
+        sh_m = shadow_height_above(dsm_m, alt, az, GRID_M, floor_m, bm_m, fl).ravel()[roof_idx]
+        sh_s = shadow_height_above(dsm_s, alt, az, GRID_M, floor_m, bm_s, fl).ravel()[roof_idx]
         b, t = classify(sh_b, sh_t, roof_h, 0.0)
         b_r, t_r = classify(sh_b, sh_t, roof_h, RAISE_M)
         _, m = classify(sh_b, sh_m, roof_h, 0.0)
@@ -858,6 +881,16 @@ def _self_check_pruned() -> None:
                 assert bool(np.array_equal(ref > floor, got > floor)) and bool(np.array_equal(ref[ref > floor], got[ref > floor])), (n, alt, az)
                 for thr in (floor + EPS_M, 5.05, 10.05, 24.05):
                     assert bool(np.array_equal(ref > thr, got > thr)), (n, alt, az, thr)
+        # with per-tile floors: exact at the receiver pixels (a sparse, uneven set of roofs), whatever the floors are
+        roof_mask = (dsm > 0) & (rng.random((n, n)) < 0.5)
+        ridx = np.flatnonzero(roof_mask)
+        rh = dsm.ravel()[ridx]
+        fl = tile_floors(n, ridx, rh)
+        for alt, az in ((8.0, 200.0), (25.0, 80.0), (55.0, 310.0)):
+            ref = shadow_height(dsm, alt, az, 0.5).ravel()[ridx]
+            got = shadow_height_above(dsm, alt, az, 0.5, float(rh.min()), None, fl).ravel()[ridx]
+            for off in (0.05, 0.05 + RAISE_M):
+                assert bool(np.array_equal(ref > rh + off, got > rh + off)), (n, alt, az, off)
         # a surface whose tallest pixel is below the floor casts nothing
         assert not bool(np.isfinite(shadow_height_above(np.full((40, 40), 1.0, dtype=np.float32), 30.0, 100.0, 0.5, 2.0)).any())
 
