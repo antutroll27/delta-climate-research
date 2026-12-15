@@ -183,7 +183,7 @@ const jsonLd = {
         if (isReload) {
           history.scrollRestoration = 'manual';
           if (location.hash) {
-            history.replaceState(null, '', location.pathname + location.search);
+            history.replaceState(history.state, '', location.pathname + location.search);
           }
         }
       } catch (e) {}

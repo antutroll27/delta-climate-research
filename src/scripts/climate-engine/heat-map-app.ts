@@ -3958,7 +3958,7 @@ export function mountHeatMap(): () => void {
    */
   function updateAddressBar() {
     if (STREAM_ON) return;     // a streamed area has no page of its own (TILED_CITY_READY is false): the stream wiring writes `?area=F4` on Canal Ring's page (streaming-host/page-wiring.ts)
-    history.replaceState(null, '', `${areaPath(state.ward)}${window.location.search}${window.location.hash}`);
+    history.replaceState(history.state, '', `${areaPath(state.ward)}${window.location.search}${window.location.hash}`);   // history.state, never null: Astro's ClientRouter keeps { index, scroll } there and ignores a Back to an entry without it
   }
 
   /**

@@ -242,7 +242,7 @@ export function mountPairedBench(): () => void {
 
   function replaceUrl(): void {
     const query = serializePairedScenario(state);
-    history.replaceState(null, '', `${window.location.pathname}?${query}`);
+    history.replaceState(history.state, '', `${window.location.pathname}?${query}`);   // keep the router's state on the entry (see heat-map-app.ts updateAddressBar)
   }
 
   function applyResult(result: PairedResult): void {

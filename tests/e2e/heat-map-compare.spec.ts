@@ -122,6 +122,71 @@ test.describe('paired heat-map comparison', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   });
 
+  /*
+   * BACK FROM COMPARE RETURNS TO THE AREA PAGE THE VISITOR CAME FROM, IN EVERY CITY.
+   *
+   * Astro's ClientRouter navigates on Back only when the history entry carries its own state ({ index, scrollX, scrollY });
+   * it returns early on `event.state === null`. An area page rewrites its address with `history.replaceState`, and that
+   * call used to pass `null`, wiping the state of the entry the visitor would come back to. Back then changed the
+   * address and nothing else: the page stayed on Compare, and the bench's own popstate handler re-read an empty query
+   * and re-ran the default Kolkata pair. Each area below is NOT the default pair's, so a stale re-run shows.
+   */
+  for (const [city, path, name] of [
+    ['Hyderabad', '/heat-map/in/hyderabad/jubilee-hills/', 'Jubilee Hills'],
+    ['Bengaluru', '/heat-map/in/bengaluru/whitefield/', 'Whitefield'],
+    ['Kolkata', '/heat-map/in/kolkata/barrackpore/', 'Barrackpore'],
+  ] as const) {
+    test(`Back from Compare returns to the ${city} area page, and Forward returns to the same pair`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      const link = page.locator('a[data-rail="analysis"]');
+      await expect(link).toHaveAttribute('href', /\?a=[^&]+/, { timeout: 60_000 });
+      await expect(page.locator('.stage')).toHaveAttribute('data-area', /.+/, { timeout: 60_000 });
+      await expect(page.locator('#pname')).toHaveText(name, { timeout: 60_000 });
+      await link.click({ position: { x: 30, y: 22 } });   // the icon: the item's centre is clipped or covered (obos-v2-compare.spec.ts)
+      await expect(page).toHaveURL(/\/heat-map\/compare\/\?.*a=/);
+      const status = page.locator('[data-role="status"]');
+      await expect(status).toContainText('Comparison settled', { timeout: 90_000 });
+      await expect(page.locator('[data-value="a-name"]').first()).toHaveText(name);
+
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.locator('main[data-compare-root]'), 'Back left the page on Compare').toHaveCount(0, { timeout: 30_000 });
+      await expect(page.locator('#pname')).toHaveText(name, { timeout: 60_000 });
+
+      await page.goForward();
+      await expect(page).toHaveURL(/\/heat-map\/compare\/\?.*a=/);
+      await expect(status).toContainText('Comparison settled', { timeout: 90_000 });
+      await expect(page.locator('[data-value="a-name"]').first(), 'Forward re-ran the default pair').toHaveText(name);
+    });
+  }
+
+  /* Back/Forward between two Compare states still walks the pair in the address (two entries, two different queries). */
+  test('Back and Forward between two Compare states restore each pair', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.goto('/heat-map/compare/?a=in%2Fkolkata%2Fbarrackpore&b=in%2Fkolkata%2Fballygunge', { waitUntil: 'domcontentloaded' });
+    const status = page.locator('[data-role="status"]');
+    await expect(status).toContainText('Comparison settled', { timeout: 90_000 });
+    await expect(page.locator('[data-value="a-name"]').first()).toHaveText('Barrackpore');
+    await page.evaluate(() => {
+      const a = document.createElement('a');
+      a.href = '/heat-map/compare/?a=in%2Fkolkata%2Fbaruipur&b=in%2Fkolkata%2Fballygunge';
+      a.id = 'second-pair'; a.textContent = 'second pair';
+      a.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;padding:8px;background:#fff';
+      document.body.append(a);
+    });
+    await page.locator('#second-pair').click();
+    await expect(page).toHaveURL(/a=in%2Fkolkata%2Fbaruipur/);
+    await expect(status).toContainText('Comparison settled', { timeout: 90_000 });
+    await expect(page.locator('[data-value="a-name"]').first()).toHaveText('Baruipur');
+    await page.goBack();
+    await expect(page).toHaveURL(/a=in%2Fkolkata%2Fbarrackpore/);
+    await expect(page.locator('[data-value="a-name"]').first()).toHaveText('Barrackpore', { timeout: 90_000 });
+    await page.goForward();
+    await expect(page).toHaveURL(/a=in%2Fkolkata%2Fbaruipur/);
+    await expect(page.locator('[data-value="a-name"]').first()).toHaveText('Baruipur', { timeout: 90_000 });
+  });
+
   test('lets the active adaptive field orbit and return to its reset view', async ({ page }) => {
     test.setTimeout(45_000);
     await page.goto('/heat-map/compare/');
