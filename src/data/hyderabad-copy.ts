@@ -130,7 +130,7 @@ export function terrainNote(area: HyderabadAreaId): string {
  * one holds an area: no official text or shape puts a square inside one (tests/e2e/heat-map-hyderabad.spec.ts).
  */
 export const WARD_NUMBERS_NOTE = 'Our areas are 2.8 km study squares, not official wards. The 300 wards gazetted on 25 December 2025 were divided '
-  + 'between three corporations by G.O.Ms.No.55 of 11 February 2026: GHMC (150), Cyberabad (76) and Malkajgiri (74). We have found no '
+  + 'among three corporations by G.O.Ms.No.55 of 11 February 2026: GHMC (150), Cyberabad (76) and Malkajgiri (74). We have found no '
   + 'published boundary file for the new wards, so we do not say which corporation an area belongs to.';
 
 /**

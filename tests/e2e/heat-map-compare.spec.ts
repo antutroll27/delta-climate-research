@@ -149,9 +149,15 @@ test.describe('paired heat-map comparison', () => {
       await expect(status).toContainText('Comparison settled', { timeout: 90_000 });
       await expect(page.locator('[data-value="a-name"]').first()).toHaveText(name);
 
+      /* the bench must not re-run the default pair while the area page is swapping in: its status text may not change after Back */
+      await page.evaluate(() => {
+        (window as unknown as { __seen: string[] }).__seen = [];
+        new MutationObserver(() => (window as unknown as { __seen: string[] }).__seen.push(document.querySelector('[data-role="status"]')?.textContent ?? '')).observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(page.locator('main[data-compare-root]'), 'Back left the page on Compare').toHaveCount(0, { timeout: 30_000 });
+      expect(await page.evaluate(() => (window as unknown as { __seen?: string[] }).__seen ?? []).catch(() => []), 'Back re-ran the default Kolkata pair on the bench').not.toContain('Updating comparison…');
       await expect(page.locator('#pname')).toHaveText(name, { timeout: 60_000 });
 
       await page.goForward();
@@ -175,6 +181,13 @@ test.describe('paired heat-map comparison', () => {
     await page.goto('/heat-map/compare/?a=in%2Fkolkata%2Fbarrackpore&b=in%2Fkolkata%2Fballygunge', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-role="status"]')).toContainText('Comparison settled', { timeout: 90_000 });
     expect(await words()).toEqual(['Ward A|Ward B', 'Ward A', 'Swap wards ↔']);
+  });
+
+  test('a Hyderabad brief says "an area ranking"; a Kolkata brief keeps "a ward ranking"', async ({ page }) => {
+    await page.goto('/heat-map/brief/?a=in%2Fhyderabad%2Fjubilee-hills&b=in%2Fhyderabad%2Fhitec-madhapur', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.brf-intro')).toContainText('This is not an area ranking or an investment-priority recommendation.', { timeout: 30_000 });
+    await page.goto('/heat-map/brief/?a=ballygunge&b=baruipur', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.brf-intro')).toContainText('This is not a ward ranking or an investment-priority recommendation.', { timeout: 30_000 });
   });
 
   /* Back/Forward between two Compare states still walks the pair in the address (two entries, two different queries). */

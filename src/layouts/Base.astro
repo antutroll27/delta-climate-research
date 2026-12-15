@@ -183,7 +183,7 @@ const jsonLd = {
         if (isReload) {
           history.scrollRestoration = 'manual';
           if (location.hash) {
-            history.replaceState(history.state, '', location.pathname + location.search);
+            history.replaceState(history.state && Object.assign({}, history.state, { scrollX: 0, scrollY: 0 }), '', location.pathname + location.search);   // keep the router's state, reset its saved scroll: a reload with a hash lands at the top
           }
         }
       } catch (e) {}

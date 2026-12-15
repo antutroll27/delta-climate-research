@@ -505,7 +505,11 @@ export function mountPairedBench(): () => void {
   };
   window.addEventListener('resize', onResize);
   cleanup.push(() => window.removeEventListener('resize', onResize));
+  const benchPath = window.location.pathname;
   const onPopState = () => {
+    /* Back to another page (the area the visitor came from) is Astro's to navigate: re-reading THAT address's empty query would re-run the
+       default Kolkata pair on this bench for as long as the swap takes (seen: Ballygunge v Baruipur "settled" for 1.3 s on a Hyderabad Back). */
+    if (window.location.pathname !== benchPath) return;
     state = parsePairedScenario(window.location.search);
     checkpoint = null;
     updateInputs();
