@@ -180,7 +180,7 @@ const newCity = scope.area.hasData
   {/* THE BUILDING CARD STANDS ON THE MAP (brainstorm 04, founder option C), not in the column: v2/card-v2.ts places it beside the selected roof. While a building is
       selected the column folds away; this pill brings it back. */}
   {scope.area.hasData && <BuildingCardV2 scope={scope} />}
-  {scope.area.hasData && <button class="readings-pill card" id="v2ReadingsPill" type="button" data-hud hidden aria-expanded="false" aria-controls="legend">Ward readings <span aria-hidden="true">‹</span></button>}
+  {scope.area.hasData && <button class="readings-pill card" id="v2ReadingsPill" type="button" data-hud hidden aria-expanded="false" aria-controls="legend">{scope.area.unit === 'ward' ? 'Ward' : 'Area'} readings <span aria-hidden="true">‹</span></button>}
   <LayersPopover current={scope.key} mapillary={mapillary} hasData={scope.area.hasData} />
   <Overlays scope={scope} />
   <StreetViewModal scope={scope} />

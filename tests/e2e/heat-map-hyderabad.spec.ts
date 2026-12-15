@@ -285,6 +285,14 @@ test.describe('Hyderabad, every drawable area', () => {
       const method = page.locator('[data-v2-card="method"]');
       await expect(method.locator('li[data-note="Wards"]')).toHaveCount(1);
       await expect(method.locator('li[data-note="Wards"]')).toContainText('Our areas are 2.8 km study squares, not official wards.');
+      /* A 2.8 km square is no ward: the general interface says "area" (data/cities.ts `calledWard`; Kolkata's and Bengaluru's text is unchanged). */
+      await expect(page.locator('[data-side-pane="explore"] h2')).toHaveText('Explore the area');
+      await expect(page.locator('[data-v2-card="record"] > .row .micro')).toHaveText('Area record');
+      await expect(page.locator('[data-v2-card="brief"] .micro')).toHaveText('Area brief');
+      await expect(page.locator('[data-v2-card="brief"] a.cta')).toHaveText('Open the area brief →');
+      await expect(page.locator('#v2ReadingsPill')).toContainText('Area readings');
+      await expect(page.locator('[data-v2-more]')).toHaveAttribute('aria-label', /about this area$/);
+      await expect(page.locator('[data-v2-crumb]')).toHaveAttribute('title', 'Switch city or area');
       await expect(method.locator('li[data-note="Ground"]')).toHaveCount(1);
       await expect(method.locator('li[data-note="Ground"]'))
         .toContainText(/Ground height comes from a 30 m satellite surface model that includes roofs and trees; here it sits about [\d.–]+\sm above laser-measured ground\./); /* \s: a no-break space joins the figure to its unit */

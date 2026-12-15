@@ -37,6 +37,7 @@ import { REGISTRY, splitKey, AREA_KEYS, type AreaKey, type CityKey } from './reg
    publish. Both lists live in src/data/wards.ts, so check 7's "described there,
    not here" still holds. */
 import { renderableWardById as wardById } from '../../../data/wards.ts';
+import { calledWard } from '../../../data/cities.ts';
 import type { ClimateConstants, Costs } from '../types.ts';
 
 /* Re-exported so a consumer needs ONE import to take a scope apart. They are
@@ -209,6 +210,8 @@ export interface ResolvedScope {
      * opening without being worth advertising.
      */
     readonly publishes: boolean;
+    /** What the page calls this unit: "ward" where the city's areas are wards (Kolkata, Bengaluru), else "area" (data/cities.ts `calledWard`). */
+    readonly unit: 'ward' | 'area';
   };
   readonly tier: CityTier;
   readonly climate: ClimateConstants;
@@ -367,7 +370,8 @@ function build(key: AreaKey): ResolvedScope {
        ships-nothing placeholder, so it follows `drawable`. */
     area: Object.freeze({ id: areaId, name, descriptor,
       hasData: areaEntry.drawable,
-      publishes: areaEntry.shipsData }),
+      publishes: areaEntry.shipsData,
+      unit: calledWard(cityId) ? 'ward' : 'area' }),
     /* Assigning the registry's literal tier into `CityTier` is the drift guard:
        widen the registry's own tier union past this one and it stops compiling. */
     tier: cityEntry.tier,

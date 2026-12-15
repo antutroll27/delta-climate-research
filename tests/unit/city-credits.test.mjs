@@ -175,13 +175,14 @@ async function renderedKeyAndChip(source, filename, vars) {
   const body = code.slice(a, b);
   const render = (strings, ...v) => new HTMLString(strings.reduce((out, str, i) => out + str + (i < v.length ? (v[i] instanceof HTMLString ? v[i] : escapeHTML(v[i] === false || v[i] == null ? '' : String(v[i]))) : ''), ''));
   const sym = (_r, _n, _c, props, slots) => (slots?.default ? slots.default() : `<Sym ${JSON.stringify(props)}>`);
-  const fn = new Function('$$render', '$$renderComponent', '$$result', '$$addAttribute', 'Sym', 'Fragment', 'chipLead', 'chipRequired', 'showAqiBands', `return $$render\`${body}\`;`);
-  return String(fn(render, sym, {}, addAttribute, null, null, vars.chipLead, vars.chipRequired, vars.showAqiBands));
+  const fn = new Function('$$render', '$$renderComponent', '$$result', '$$addAttribute', 'Sym', 'Fragment', 'chipLead', 'chipRequired', 'showAqiBands', 'scope', `return $$render\`${body}\`;`);
+  return String(fn(render, sym, {}, addAttribute, null, null, vars.chipLead, vars.chipRequired, vars.showAqiBands, vars.scope));
 }
 const freshVars = (scope) => ({
   chipLead: scope.area.hasData ? CITY_CHIP_LEAD[scope.city.id] : '',
   chipRequired: scope.area.hasData ? CITY_CHIP_REQUIRED[scope.city.id] : null,
   showAqiBands: isCpcbAirCity(scope.key),
+  scope,
 });
 
 test('Kolkata and Bengaluru: the key popover and the credits chip are character-identical to the pre-change template\'s', async () => {
@@ -189,7 +190,7 @@ test('Kolkata and Bengaluru: the key popover and the credits chip are character-
   const before = preChangeOverlays();
   for (const key of ['in/kolkata/ballygunge', 'in/bengaluru/mg-road']) {
     const scope = resolve(key);
-    const old = await renderedKeyAndChip(before, 'old/Overlays.astro', { chipLead: OLD_CHIP_LEAD, chipRequired: null, showAqiBands: true });
+    const old = await renderedKeyAndChip(before, 'old/Overlays.astro', { chipLead: OLD_CHIP_LEAD, chipRequired: null, showAqiBands: true, scope });
     const neu = await renderedKeyAndChip(now, 'new/Overlays.astro', freshVars(scope));
     assert.ok(old.includes('India AQI bands') && old.includes(`<span class="at-lead">${OLD_CHIP_LEAD}</span>Credits`), `${key}: the old render is the real key and chip`);
     /* the one deliberate addition since the template was cut: the phone chip's short credit, "Natural Earth" (data-req + .at-req) */

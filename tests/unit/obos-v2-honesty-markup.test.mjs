@@ -114,7 +114,7 @@ test('the ward card: the app\'s ids stay once, the count is the app\'s sentence,
 test('the breadcrumb is sentence case and the Less/More toggle keeps its accessible name', () => {
   const css = strip(CSS('mapstack.css'));
   assert.match(css, /\.crumb \{[^}]*text-transform: none/);
-  assert.match(V2('MapStack.astro'), /aria-label="Show less about this ward"/);
+  assert.match(V2('MapStack.astro'), /aria-label=\{`Show less about this \$\{scope\.area\.unit\}`\}/);
 });
 
 test('the loading chip shows only while loading or failed (the app toggles .on and .fail)', () => {
@@ -259,7 +259,7 @@ test('S5.1: the Explore panel hosts the real switcher and the real toolbox, once
   assert.match(ex, /<div class="sp-body ov-panel" data-side-pane="explore">/);
   assert.ok(ex.includes('<ScopeSwitcher current={scope.key} />'), 'the app\'s own Location switcher');
   assert.ok(ex.includes('<InterventionPane scope={scope} />'), 'the app\'s own toolbox');
-  assert.ok(ex.includes('Explore the ward') && ex.includes('Every result is the live map’s own.'));
+  assert.ok(ex.includes('Explore the {scope.area.unit}') && ex.includes('Every result is the live map’s own.'));
   assert.ok(ex.includes('data-side-close'), 'the panel closes through the shell\'s own handler');
 });
 

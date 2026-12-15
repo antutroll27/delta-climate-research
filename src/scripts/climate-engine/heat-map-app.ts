@@ -210,14 +210,14 @@ const { RESET_BURST } = M;
  *  same refusal is also written onto the map surface where the map would have been. */
 const MAP_UNAVAILABLE =
   'The map is unavailable on this device — it needs WebGL 2, which this browser or GPU does not provide';
-function showMapUnavailable(container: HTMLElement): void {
+function showMapUnavailable(container: HTMLElement, unit: 'ward' | 'area'): void {
   const note = document.createElement('div');
   note.className = 'map-unavailable';
   note.setAttribute('role', 'status');
   const title = document.createElement('strong');
   title.textContent = 'Map unavailable';
   const body = document.createElement('span');
-  body.textContent = 'This browser or GPU did not provide WebGL 2, which the map needs. Nothing is drawn here, and the ward readings stay unavailable.';
+  body.textContent = 'This browser or GPU did not provide WebGL 2, which the map needs. Nothing is drawn here, and the ' + unit + ' readings stay unavailable.';
   note.append(title, body);
   container.replaceChildren(note);
 }
@@ -464,7 +464,7 @@ export function mountHeatMap(): () => void {
        context. Nothing below can run without a map; say why, once, and mount nothing. */
     console.warn('MapLibre could not start', error);
     loadChip.fail(MAP_UNAVAILABLE);
-    showMapUnavailable(mapContainer);
+    showMapUnavailable(mapContainer, SCOPE.area.unit);
     return () => {};
   }
   /* The attribution control is REBUILT when the open area's boundary credit changes
@@ -750,7 +750,7 @@ export function mountHeatMap(): () => void {
     sunLineEl.dataset.rises = hhmm(day.sunrise);
     sunNoteEl?.setAttribute('title',
       'Solar geometry only, in local solar time. The surface-temperature model uses a '
-      + 'single ward-wide sun term, not per-building shadow: adding shade was tested over '
+      + `single ${unitWord()}-wide sun term, not per-building shadow: adding shade was tested over `
       + '87 ward-scenes and failed its pre-registered night placebo (p = 5.4e-07), so it is '
       + 'not in the solve.');
   }
@@ -959,8 +959,8 @@ export function mountHeatMap(): () => void {
     if (Number.isFinite(localC) && Number.isFinite(wardMean)) {
       const d = localC - wardMean;
       parts.push(Math.abs(d) < 0.25
-        ? 'At the ward mean'
-        : `<b class="${d > 0 ? 'hot' : 'cool'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} K</b> vs ward mean`);
+        ? `At the ${unitWord()} mean`
+        : `<b class="${d > 0 ? 'hot' : 'cool'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} K</b> vs ${unitWord()} mean`);
     }
     /* Say what the rings are FOR, in plain words — a circle on a map is not
        self-explanatory — and state the answer as a BAND against the rings.
@@ -988,9 +988,9 @@ export function mountHeatMap(): () => void {
       }
     } else {
       setHTML('bcRings', intro);
-      if (cooling) parts.push('No vegetated cooling surface of 0.77 ha or more in this ward');
+      if (cooling) parts.push(`No vegetated cooling surface of 0.77 ha or more in this ${unitWord()}`);
     }
-    parts.push('Block detail illustrative — within-ward pattern is not checked');
+    parts.push(`Block detail illustrative — within-${unitWord()} pattern is not checked`);
     /* A context building is drawn, solved and selectable, and counted in nothing:
        say so on the card rather than let its roof read as one of the ward's. */
     if (wardMask && !buildingInWard(wardMask, b.idx)) parts.unshift(`Outside ${wardMask.name} · drawn as context, not in the ward figures`);
@@ -3274,8 +3274,8 @@ export function mountHeatMap(): () => void {
        screen-reader user is told what activating it will do, not what it is. */
     face?.setAttribute('aria-pressed', String(!hour12));
     face?.setAttribute('aria-label', hour12
-      ? `Ward clock, ${dayLabel} ${wardFace(at)} ${pm ? 'PM' : 'AM'}. Switch to 24-hour.`
-      : `Ward clock, ${dayLabel} ${wardClock.format(at)}, 24-hour. Switch to 12-hour.`);
+      ? `${Unit()} clock, ${dayLabel} ${wardFace(at)} ${pm ? 'PM' : 'AM'}. Switch to 24-hour.`
+      : `${Unit()} clock, ${dayLabel} ${wardClock.format(at)}, 24-hour. Switch to 12-hour.`);
 
     if (mins === null) {
       /* Unknown age must not render as fresh: empty bar, nothing claimed. */
@@ -3284,7 +3284,7 @@ export function mountHeatMap(): () => void {
       el('clockAge')?.setAttribute('aria-label',
         'Live reading age unknown. Activate to fetch current conditions.');
       bar?.setAttribute('style', 'transform:scaleX(0)');
-      btn.title = `Ward clock (${WARD_TZ}) — ${dayLabel} ${wardClock.format(at)}. Live reading age unknown. Activate to re-read.`;
+      btn.title = `${Unit()} clock (${WARD_TZ}) — ${dayLabel} ${wardClock.format(at)}. Live reading age unknown. Activate to re-read.`;
       return;
     }
 
@@ -3303,7 +3303,7 @@ export function mountHeatMap(): () => void {
     /* The DAY is in the name because the digits are the ward's, not the
        reader's: at 18:30 in London this face says 12:00 AM, and only the
        weekday reveals that Kolkata is already on the next day. */
-    btn.title = `Ward clock (${WARD_TZ}) — ${dayLabel} ${wardClock.format(at)}. `
+    btn.title = `${Unit()} clock (${WARD_TZ}) — ${dayLabel} ${wardClock.format(at)}. `
       + `The live reading driving this simulation `
       + `is valid for ${validLocal} and is ${label} old. `
       + 'The map itself shows a modelled phase, not a time of day. Activate to re-read.';
@@ -3573,10 +3573,10 @@ export function mountHeatMap(): () => void {
         tag.innerHTML = `Outside checked range · ${outside === 'wet' ? 'wet surfaces' : 'station cloud'}${seasonChip}`;
         tag.className = 'conf indicative';
         (tag as HTMLElement).title = outside === 'wet'
-          ? 'Rain at the airport is being applied to this ward: surfaces relax towards the '
+          ? `Rain at the airport is being applied to this ${unitWord()}: surfaces relax towards the `
             + `air temperature while it rains (e-folding ${M.TAU_WET_MIN} min) and re-warm after it stops `
             + `(${M.TAU_DRY_MIN} min). Every published accuracy figure was measured on clear-sky satellite passes, `
-            + 'so none of them covers a wet ward.'
+            + `so none of them covers a wet ${unitWord()}.`
           : 'The airport\'s observed cloud cuts the sun here through Kasten & Czeplak (1980). Every published '
             + 'accuracy figure was measured with model cloud through the calibrated 1 − 0.6·C, so none of them '
             + 'covers this reading. The 13:00 and 22:00 views keep the calibrated physics and their bands.';
@@ -3892,6 +3892,9 @@ export function mountHeatMap(): () => void {
   }
 
   /* ── DOM helpers ── */
+  /* What this page calls the open unit: "ward" in Kolkata and Bengaluru, "area" elsewhere (data/cities.ts `calledWard`); read per call so an in-place switch follows. */
+  function unitWord(): 'ward' | 'area' { return resolve(state.ward).area.unit; }
+  function Unit(): 'Ward' | 'Area' { return unitWord() === 'ward' ? 'Ward' : 'Area'; }
   function setText(id: string, v: string) { const e = el(id); if (e) e.textContent = v; }
   function setHTML(id: string, v: string) { const e = el(id); if (e) e.innerHTML = v; }
   /**

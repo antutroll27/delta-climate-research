@@ -161,6 +161,22 @@ test.describe('paired heat-map comparison', () => {
     });
   }
 
+  /* "Ward" is Kolkata's and Bengaluru's word; a Hyderabad pair compares two study squares, and says "area" in its labels, aria labels and swap button. */
+  test('a Hyderabad pair says "area" where a Kolkata pair says "ward"', async ({ page }) => {
+    test.setTimeout(240_000);
+    const words = async (): Promise<string[]> => [
+      (await page.locator('.cmp-pick-body .micro').allTextContents()).join('|'),
+      (await page.locator('select[data-input="ward-a"]').getAttribute('aria-label')) ?? '',
+      (await page.locator('[data-action="swap"]').textContent())?.trim() ?? '',
+    ];
+    await page.goto('/heat-map/compare/?a=in%2Fhyderabad%2Fjubilee-hills&b=in%2Fhyderabad%2Fhitec-madhapur', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-role="status"]')).toContainText('Comparison settled', { timeout: 90_000 });
+    expect(await words()).toEqual(['Area A|Area B', 'Area A', 'Swap areas ↔']);
+    await page.goto('/heat-map/compare/?a=in%2Fkolkata%2Fbarrackpore&b=in%2Fkolkata%2Fballygunge', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-role="status"]')).toContainText('Comparison settled', { timeout: 90_000 });
+    expect(await words()).toEqual(['Ward A|Ward B', 'Ward A', 'Swap wards ↔']);
+  });
+
   /* Back/Forward between two Compare states still walks the pair in the address (two entries, two different queries). */
   test('Back and Forward between two Compare states restore each pair', async ({ page }) => {
     test.setTimeout(240_000);

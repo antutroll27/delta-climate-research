@@ -39,7 +39,8 @@ const PINNED = 'one pinned forcing record.';
 /** The intro paragraph for a pair whose ward A is `areaKey` (pure): unchanged unless the pair is in a city listed above. */
 export function compareIntro(original: string, areaKey: string): string {
   if (!NO_KMC_CITIES.some((c) => areaKey.startsWith(c))) return original;
-  return original.replace(` ${KMC_SENTENCE}`, '').replace(PINNED, `${PINNED} ${FORCING_SENTENCE}`);
+  return original.replace(` ${KMC_SENTENCE}`, '').replace(PINNED, `${PINNED} ${FORCING_SENTENCE}`)
+    .replace('each ward’s response', 'each area’s response').replace('not a ward ranking', 'not an area ranking');   // a Hyderabad square is no ward
 }
 
 export function bindCompareIntro(ctx: ShellCtx): void {

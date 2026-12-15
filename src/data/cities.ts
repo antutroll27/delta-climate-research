@@ -266,6 +266,15 @@ export const CITIES: Record<string, CityRecord> = {
     since: '2026-12-07', showcase: 'hitec-madhapur' },
 };
 
+/**
+ * Whether a city's areas are called "wards" on the page. Kolkata's and Bengaluru's are (the words those pages have always printed);
+ * a Hyderabad area or an Amsterdam area is a 2.8 km study square that no official ward outlines, so those pages say "area".
+ * Kolkata's text is frozen (tests/unit/fixtures/obos-v1-frozen.json): it never reaches the "area" branch.
+ */
+export function calledWard(cityId: string): boolean {
+  return cityId === 'kolkata' || cityId === 'bengaluru';
+}
+
 export const CITY_OF: Record<string, string> = Object.fromEntries(
   Object.values(CITIES).flatMap((c) => c.wards.map((w) => [w.id, c.id])),
 );

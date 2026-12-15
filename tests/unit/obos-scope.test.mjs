@@ -1092,3 +1092,10 @@ test('every area offering the ward-record download has a route to download', asy
   assert.match(methods, /\{scope\.area\.publishes && <a [^>]*id="report-link"/,
     'the ward-record download is no longer gated on `publishes` — see the comment above it');
 });
+
+test('the unit a page calls an area: Kolkata and Bengaluru keep "ward"; Hyderabad and Amsterdam, whose squares no official ward outlines, say "area"', async () => {
+  for (const [key, unit] of [['in/kolkata/ballygunge', 'ward'], ['in/kolkata/baruipur', 'ward'], ['in/bengaluru/mg-road', 'ward'],
+    ['in/hyderabad/jubilee-hills', 'area'], ['in/hyderabad/financial-district', 'area'], ['nl/amsterdam/canal-ring', 'area']]) {
+    assert.equal(resolve(key).area.unit, unit, key);
+  }
+});

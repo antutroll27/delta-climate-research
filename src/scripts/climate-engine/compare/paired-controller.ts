@@ -195,7 +195,27 @@ export function mountPairedBench(): () => void {
     all<HTMLElement>('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== next; });
   }
 
+  /* "Ward" or "area" in the bench's words, by the pair's city (one city per pair; data/cities.ts `calledWard`). An element that names the unit
+     carries its area wording in `data-area-text` (or `-aria`, `-title`); the server-rendered ward wording is remembered on first sight and
+     restored for Kolkata and Bengaluru, so their text stays as it was. A heading already showing a real area name is left alone: it only
+     holds the placeholder until the first result. */
+  function applyUnit(): void {
+    const area = resolve(state.a).area.unit === 'area';
+    const swap = (attr: 'text' | 'aria' | 'title', read: (e: HTMLElement) => string, write: (e: HTMLElement, v: string) => void): void => {
+      all<HTMLElement>(`[data-area-${attr}]`).forEach((e) => {
+        const wardWords = e.dataset[`ward${attr}`] ?? read(e);
+        const areaWords = e.getAttribute(`data-area-${attr}`) ?? wardWords;
+        e.dataset[`ward${attr}`] = wardWords;
+        if (read(e) === wardWords || read(e) === areaWords) write(e, area ? areaWords : wardWords);
+      });
+    };
+    swap('text', (e) => e.textContent ?? '', (e, v) => { e.textContent = v; });
+    swap('aria', (e) => e.getAttribute('aria-label') ?? '', (e, v) => e.setAttribute('aria-label', v));
+    swap('title', (e) => e.getAttribute('title') ?? '', (e, v) => e.setAttribute('title', v));
+  }
+
   function updateInputs(): void {
+    applyUnit();
     for (const key of coverageKeys) {
       const input = one<HTMLInputElement>(`[data-input="${key}"]`);
       if (input) input.value = String(state.coverage[key]);
@@ -273,7 +293,7 @@ export function mountPairedBench(): () => void {
       const threeCanvas = one<HTMLCanvasElement>(`[data-map-three="${slot}"]`);
       threeCanvas?.setAttribute(
         'aria-label',
-        `Interactive 3D thermal model for ${meta.name}. The camera is linked to the other ward.`,
+        `Interactive 3D thermal model for ${meta.name}. The camera is linked to the other ${scope.area.unit}.`,
       );
       requestAnimationFrame(() => renderCanvasField(slot, ward));
     };

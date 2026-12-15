@@ -33,7 +33,7 @@ const notes = [bandRow(scope.area.id), asMeasuredRow(scope.area.id), terrainRow(
     <div class="body"><p class="foot">{claim.detail}</p></div></details>)}
   <details class="disc" open><summary>What is measured, what is modelled <span class="chev" aria-hidden="true">›</span></summary>
     <div class="body"><ul class="sym-list">
-      <li><span class="sym-tile sm"><Sym shape="ward" c="ink" size={20} /></span><div><div class="sym-hd"><b>Measured</b> · ward boundary, footprints, satellite scenes</div><div class="sym-sub">Solid marks</div></div></li>
+      <li><span class="sym-tile sm"><Sym shape="ward" c="ink" size={20} /></span><div><div class="sym-hd"><b>Measured</b> · {scope.area.unit} boundary, footprints, satellite scenes</div><div class="sym-sub">Solid marks</div></div></li>
       <li><span class="sym-tile sm"><Sym shape="ward" c="heat-3" kind="modelled" size={20} /></span><div><div class="sym-hd"><b>Modelled</b> · the heat field on the map</div><div class="sym-sub">Outlined marks</div></div></li>
     </ul>{notes.length > 0 && <ul class="method" data-hyderabad-notes>{notes.map((r) => <li data-note={r.k}><span class="micro">{r.k}</span><span class="foot">{r.v}</span></li>)}</ul>}</div></details>
 </article>

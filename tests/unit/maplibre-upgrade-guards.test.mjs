@@ -85,6 +85,6 @@ test('v4 tile behaviour is kept: slicing is switched off so basemap labels stay 
 test('a WebGL2-less device gets an honest refusal in the load chip, not a thrown mount', () => {
   const ctor = APP.slice(APP.indexOf('new maplibregl.Map({') - 200, APP.indexOf('const labWindow'));
   assert.match(ctor, /try\s*\{/, 'new Map throws GPUInitializationError without WebGL2; it must be caught');
-  assert.match(ctor, /loadChip\.fail\(MAP_UNAVAILABLE\);\s*showMapUnavailable\(mapContainer\)/, 'the refusal must be said through the v2 failure chip AND on the map surface (the chip sits in a card that can be folded away)');
+  assert.match(ctor, /loadChip\.fail\(MAP_UNAVAILABLE\);\s*showMapUnavailable\(mapContainer(, SCOPE\.area\.unit)?\)/, 'the refusal must be said through the v2 failure chip AND on the map surface (the chip sits in a card that can be folded away)');
   assert.match(APP, /const MAP_UNAVAILABLE =\s*\n?\s*'[^']*WebGL 2[^']*'/, 'the sentence must name the actual cause');
 });
