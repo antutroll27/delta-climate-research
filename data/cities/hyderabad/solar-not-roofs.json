@@ -69,6 +69,14 @@
       ],
       "kind": "under_construction",
       "note": "footprints of buildings under construction in the 2023 height source, shown at the fill height or an early height"
+    },
+    {
+      "area": "financial-district",
+      "idx": [
+        449
+      ],
+      "kind": "under_construction",
+      "note": "added 2026-12-16 (later than the entries above): OSM way 1349501285, building=construction, version 1 of 2025-01-08, 7,643 m2 against our 7,642 m2, same centre; holds 214 kWp (0.77 % of the area) and loses 61.9 % under the standard tree mask against 2.4 % under the strict one, because the canopy map predates the building work"
     }
   ],
   "overlap_limitation": "Overlapping polygons that double-count one roof are kept: at most about 0.4 % of an area's capacity."
