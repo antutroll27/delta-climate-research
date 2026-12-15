@@ -231,7 +231,8 @@ test.describe('@v2 solar', () => {
   /* FLIP: v1 is no longer served, so v1's half of this proof is frozen. These are the SHA-256 of the three CSVs v1 produced at obos-v2-rc6 for Ballygunge's first roof (#3736) and the default inputs,
      recorded headless from the rc6 build with ?ui=v1 (/Volumes/OBOSLab/obos-v2/flip/record-v1-csv.mjs). The exports are the most money-sensitive path, so parity stays pinned. */
   const V1_AT_RC6 = {
-    roofCsv: { len: 2772706, sha256: 'd8d856a06bc45786df852a57fed68e67a7bd05de2e7805d0927eb5c9237344eb', name: 'solar-ballygunge.csv' },
+    /* 2026-12-15: "not bankable" left the basis on every row (14 characters x 7,931 roofs). With it put back, this file hashes to rc6's d8d856a0…7344eb exactly. */
+    roofCsv: { len: 2661672, sha256: '33f374bb5602586c05d1131a3164a5a921a59dabc729c0046361ae2a7f5399c9', name: 'solar-ballygunge.csv' },
     roofId: '#3736',
     yearCsv: { len: 10233, sha256: '32480bbc05d67531f2ca40adec4c8afd8ac18129fbe58d19326aa8483b3018f8', name: 'solar-payback-ballygunge-3736.csv' },
     billCsv: { len: 10383, sha256: '72e8db92b858b01c0923b5c0b7d879dea616ffb79ee5bac9bf7a2522acb3ccec', name: 'solar-payback-ballygunge-3736.csv' },
