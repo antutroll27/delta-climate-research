@@ -138,6 +138,77 @@ def shadow_height(dsm: F32, alt_deg: float, az_deg: float, step_m: float) -> F32
     return sh
 
 
+#: Tile and block edges, in pixels, of the pruned march below. BLOCK divides TILE.
+TILE_PX = 256
+BLOCK_PX = 32
+
+
+def block_max(dsm: F32) -> F32:
+    """Maximum of every BLOCK_PX x BLOCK_PX block of a square surface (the last blocks padded with -inf)."""
+    n = dsm.shape[0]
+    g = -(-n // BLOCK_PX)
+    if g * BLOCK_PX != n:
+        padded = np.full((g * BLOCK_PX, g * BLOCK_PX), -np.inf, dtype=np.float32)
+        padded[:n, :n] = dsm
+        dsm = padded
+    return np.asarray(dsm.reshape(g, BLOCK_PX, g, BLOCK_PX).max(axis=(1, 3)), dtype=np.float32)
+
+
+def shadow_height_above(dsm: F32, alt_deg: float, az_deg: float, step_m: float, floor_m: float,
+                        bmax: F32 | None = None) -> F32:
+    """`shadow_height`, answering only what a receiver at or above `floor_m` can ask. EXACT for that question, and
+    faster because most of the work in `shadow_height` cannot matter.
+
+    Contract: for every threshold T >= floor_m and every pixel, (result > T) == (shadow_height(...) > T), and result ==
+    shadow_height wherever that exceeds floor_m. Below floor_m the value is a lower bound and is not to be read. A roof is
+    shaded when the value exceeds roof_h + EPS_M, and roof_h >= floor_m (the caller passes the lowest roof), so the answer
+    is identical.
+
+    Why it is exact. A pass contributes dsm - drop; the maximum over a window of dsm, minus the same float32 drop, bounds every
+    value that pass could write there (rounding is monotone). If that bound is <= floor_m the pass writes nothing that any
+    comparison against T >= floor_m could see, so it is skipped. The window is the pass's source window for one tile, read from
+    the block maxima, which only ever OVER-estimates it. The arithmetic of a pass that does run is `shadow_height`'s, element for
+    element (float32 subtract, then max), only done tile by tile so the working set stays in cache.
+
+    The passes needed stop at k_max = ceil((max - floor) / (step tan alt)): beyond it every value is below the floor."""
+    t = math.tan(math.radians(alt_deg))
+    if t <= 0.0:
+        raise ValueError(f"sun at or below the horizon: altitude {alt_deg} deg")
+    sx, sy = math.sin(math.radians(az_deg)), math.cos(math.radians(az_deg))
+    n = dsm.shape[0]
+    if dsm.shape[0] != dsm.shape[1]:
+        raise ValueError(f"square grid required, got {dsm.shape}")
+    bm = block_max(dsm) if bmax is None else bmax
+    floor32 = np.float32(floor_m)
+    k_max = int(math.ceil((float(dsm.max()) - floor_m) / (step_m * t)))
+    passes: list[tuple[int, int, np.float32]] = []
+    for k in range(1, k_max + 1):
+        dc = int(round(k * sx))
+        dr = -int(round(k * sy))
+        if abs(dc) >= n or abs(dr) >= n:
+            break
+        passes.append((dc, dr, np.float32(k * step_m * t)))
+    sh = np.full(dsm.shape, -np.inf, dtype=np.float32)
+    buf = np.empty((TILE_PX, TILE_PX), dtype=np.float32)
+    for r0 in range(0, n, TILE_PX):
+        r1 = min(r0 + TILE_PX, n)
+        for c0 in range(0, n, TILE_PX):
+            c1 = min(c0 + TILE_PX, n)
+            for dc, dr, drop in passes:
+                a0, a1 = max(r0, -dr), min(r1, n - dr)
+                b0, b1 = max(c0, -dc), min(c1, n - dc)
+                if a0 >= a1 or b0 >= b1:
+                    continue
+                window = bm[(a0 + dr) // BLOCK_PX:(a1 + dr - 1) // BLOCK_PX + 1, (b0 + dc) // BLOCK_PX:(b1 + dc - 1) // BLOCK_PX + 1]
+                if window.max() - drop <= floor32:
+                    continue
+                v = buf[:a1 - a0, :b1 - b0]
+                np.subtract(dsm[a0 + dr:a1 + dr, b0 + dc:b1 + dc], drop, out=v)
+                dst = sh[a0:a1, b0:b1]
+                np.maximum(dst, v, out=dst)
+    return sh
+
+
 def mask_canopy(chm: F32, foot: BoolA) -> tuple[F32, float, float, int]:
     """Amendment A1 connectedness rule. Returns (masked canopy, share of on-roof canopy kept
     as overhang, share dropped as enclosed).
@@ -301,9 +372,11 @@ def ground_sensitivity(site: PvSite, ids: I32, heights: F64, chm_a1: F32, suns: 
     roof_top: F32 = (gb[roof_bid] + heights[roof_bid]).astype(np.float32)
     acc_b: F64 = np.zeros(nb, dtype=np.float64)
     acc_t: F64 = np.zeros(nb, dtype=np.float64)
+    floor_m = float(roof_top.min())
+    bm_b, bm_t = block_max(dsm_b), block_max(dsm_t)
     for si, (alt, az, ghi) in enumerate(suns, 1):
-        sh_b = shadow_height(dsm_b, alt, az, GRID_M).ravel()[roof_idx]
-        sh_t = shadow_height(dsm_t, alt, az, GRID_M).ravel()[roof_idx]
+        sh_b = shadow_height_above(dsm_b, alt, az, GRID_M, floor_m, bm_b).ravel()[roof_idx]
+        sh_t = shadow_height_above(dsm_t, alt, az, GRID_M, floor_m, bm_t).ravel()[roof_idx]
         b, t = classify(sh_b, sh_t, roof_top, 0.0)
         acc_b += ghi * np.bincount(roof_bid[b], minlength=nb)
         acc_t += ghi * np.bincount(roof_bid[t], minlength=nb)
@@ -408,11 +481,14 @@ def run_ward(ward_id: str, out_override: str | None = None) -> None:
     keys = ("b", "b_r", "t", "t_r", "m", "s")
     acc: dict[str, F64] = {k: np.zeros(nb, dtype=np.float64) for k in keys}
     frac_by_sun: list[float] = []          # shaded roof fraction, central surface, per sun
+    # The lowest roof is the lowest receiver (the raised scenario only lifts it), so nothing below it can shade anything.
+    floor_m = float(roof_h.min())
+    bm_b, bm_t, bm_m, bm_s = block_max(dsm_b), block_max(dsm_t), block_max(dsm_m), block_max(dsm_s)
     for si, (alt, az, ghi) in enumerate(suns, 1):
-        sh_b = shadow_height(dsm_b, alt, az, GRID_M).ravel()[roof_idx]
-        sh_t = shadow_height(dsm_t, alt, az, GRID_M).ravel()[roof_idx]
-        sh_m = shadow_height(dsm_m, alt, az, GRID_M).ravel()[roof_idx]
-        sh_s = shadow_height(dsm_s, alt, az, GRID_M).ravel()[roof_idx]
+        sh_b = shadow_height_above(dsm_b, alt, az, GRID_M, floor_m, bm_b).ravel()[roof_idx]
+        sh_t = shadow_height_above(dsm_t, alt, az, GRID_M, floor_m, bm_t).ravel()[roof_idx]
+        sh_m = shadow_height_above(dsm_m, alt, az, GRID_M, floor_m, bm_m).ravel()[roof_idx]
+        sh_s = shadow_height_above(dsm_s, alt, az, GRID_M, floor_m, bm_s).ravel()[roof_idx]
         b, t = classify(sh_b, sh_t, roof_h, 0.0)
         b_r, t_r = classify(sh_b, sh_t, roof_h, RAISE_M)
         _, m = classify(sh_b, sh_m, roof_h, 0.0)
@@ -728,8 +804,33 @@ def _self_check() -> None:
     masked, kept, dropped, _ = mask_canopy(chm, roof)
     assert float(masked[50:53, 50:53].min()) == 9.0 and kept == 1.0 and dropped == 0.0, \
         f"diagonal chain not followed by the labelling: kept {kept} dropped {dropped}"
+    _self_check_pruned()
     _self_check_terrain()
     print("  self-check: ok")
+
+
+def _self_check_pruned() -> None:
+    """The pruned, tiled march answers every comparison the reference march answers, and equals it wherever it exceeds the floor.
+    Random city-like scenes with a few towers, grids that are not a multiple of the tile or block, all compass directions."""
+    rng = np.random.default_rng(17)
+    for n in (97, 300, 600):
+        dsm = np.zeros((n, n), dtype=np.float32)
+        for _ in range(n):
+            r, c, h, w = int(rng.integers(0, n - 20)), int(rng.integers(0, n - 20)), float(rng.integers(3, 25)), int(rng.integers(2, 20))
+            dsm[r:r + w, c:c + w] = np.maximum(dsm[r:r + w, c:c + w], h)
+        for _ in range(4):
+            r, c = int(rng.integers(0, n - 6)), int(rng.integers(0, n - 6))
+            dsm[r:r + 5, c:c + 5] = float(rng.integers(40, 90))               # towers
+        floor = 2.0
+        for alt in (6.0, 14.0, 30.0, 60.0):
+            for az in (0.0, 63.0, 90.0, 137.0, 180.0, 241.0, 270.0, 333.0):
+                ref = shadow_height(dsm, alt, az, 0.5)
+                got = shadow_height_above(dsm, alt, az, 0.5, floor)
+                assert bool(np.array_equal(ref > floor, got > floor)) and bool(np.array_equal(ref[ref > floor], got[ref > floor])), (n, alt, az)
+                for thr in (floor + EPS_M, 5.05, 10.05, 24.05):
+                    assert bool(np.array_equal(ref > thr, got > thr)), (n, alt, az, thr)
+        # a surface whose tallest pixel is below the floor casts nothing
+        assert not bool(np.isfinite(shadow_height_above(np.full((40, 40), 1.0, dtype=np.float32), 30.0, 100.0, 0.5, 2.0)).any())
 
 
 def _self_check_terrain() -> None:
