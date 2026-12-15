@@ -21,6 +21,9 @@ html[data-ui="v2"] .obos-v2 #bcard .bc-expand { display: none; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-part { position: relative; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-sol { border-top: 1px solid var(--line); padding-top: 10px; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-sol[hidden] { display: none; }
+/* a polygon the solar file lists as not a roof: the heading and one plain line, and no figure, tier chip, ladder or button */
+html[data-ui="v2"] .obos-v2 #bcard .bc-sol[data-notroof] > :not(.bc-h):not(.bc-sol-notroof), html[data-ui="v2"] .obos-v2 #bcard .bc-sol[data-notroof] .bc-tier { display: none; }
+html[data-ui="v2"] .obos-v2 #bcard .bc-sol-notroof { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
 /* the solar section's mark: an OUTLINED solar square (modelled), drawn inline before the title as in the approved preview */
 html[data-ui="v2"] .obos-v2 #bcard .bc-sol .bleed { position: static; flex: none; width: 14px; height: 14px; pointer-events: none; }
 html[data-ui="v2"] .obos-v2 #bcard .bleed svg { display: block; width: 100%; height: 100%; }

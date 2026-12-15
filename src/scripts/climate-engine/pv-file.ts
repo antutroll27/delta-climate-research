@@ -26,6 +26,26 @@ function validatedOk(v: unknown): boolean {
   return v === null || (obj(v) && ['n', 'months', 'median_ratio', 'within_15pct_share'].every((k) => num(v[k])) && typeof v.date === 'string');
 }
 
+/**
+ * `not_roof` is optional (absent is normal). Present, it is an array of UNIQUE integers, each a valid index into the file's arrays, and each
+ * such entry has kwp and kwh of exactly 0: a polygon listed as "not a roof" that still carried a yield would be printed nowhere and counted
+ * in the totals, which is the contradiction this refuses. An empty array is allowed.
+ */
+function notRoofOk(raw: Record<string, unknown>, buildings: number): boolean {
+  const nr = raw.not_roof;
+  if (nr === undefined) return true;
+  if (!Array.isArray(nr) || new Set(nr).size !== nr.length) return false;
+  const kwp = raw.kwp as readonly number[], kwh = raw.kwh as readonly number[];
+  return nr.every((i) => Number.isInteger(i) && i >= 0 && i < buildings && kwp[i] === 0 && kwh[i] === 0);
+}
+
+/** Whether polygon `i` is one the file lists as not a roof. Absent `not_roof` is false for every index. */
+export const isNotRoof = (pv: Pick<PvFile, 'not_roof'>, i: number): boolean => pv.not_roof?.includes(i) === true;
+
+/** The indices of the file's roofs among `rows` (every row when the file lists no not-roofs): the rows any list, count or total may use. */
+export const roofRows = (pv: Pick<PvFile, 'not_roof'>, rows: readonly number[]): readonly number[] =>
+  pv.not_roof === undefined || pv.not_roof.length === 0 ? rows : rows.filter((i) => !isNotRoof(pv, i));
+
 /** The ward polygon, as far as this gate needs it: the count of roofs inside it. */
 export interface PvMask { readonly inWardCount: number }
 
@@ -43,6 +63,8 @@ export function asPvFile(raw: unknown, buildings: number, area: string, mask: Pv
       && (tiers.validated === null || hasMeasuredRooftops(cityId))
       /* the flat-ground sentence prints this number: absent is the normal case, present must be finite */
       && (raw.flat_ground_note_pp === undefined || num(raw.flat_ground_note_pp))
+      /* not_roof: absent is normal; present it names unique in-range polygons whose kwp and kwh are 0 (checked after the arrays above) */
+      && notRoofOk(raw, buildings)
       /* A WARD WITH A POLYGON MUST SHIP THE WARD'S OWN FIGURES, for the roof count the boundary itself states: without them the panel
          would print the square's totals under the ward's name. */
       && (mask === null

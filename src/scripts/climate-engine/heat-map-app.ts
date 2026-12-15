@@ -87,7 +87,7 @@ import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from 
 import { pvRanges, tierOf } from './solar-ranges.ts';
 import { wardSummary, validatedSentence, unvalidatedRung, noScreenSentence, areaNoun, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf } from './solar-copy.ts';
 import { costBasisFor } from './solar-cost.ts';
-import { asPvFile } from './pv-file.ts';
+import { asPvFile, isNotRoof, roofRows } from './pv-file.ts';
 import { CITY_MAP_CREDIT, joinMapCredits } from '../../data/city-credits.ts';
 import { wardRoi, roofMaxKw, MIN_SYSTEM_KW, tariffOk } from './solar-roi.ts';
 import { mountPaybackSheet, type PaybackSheet } from './solar-payback-sheet.ts';
@@ -1086,6 +1086,12 @@ export function mountHeatMap(): () => void {
     const pv = pvCache[state.ward];
     if (!pv) { box.setAttribute('hidden', ''); return; }
     const i = b.idx;
+    /* A POLYGON THE FILE LISTS AS NOT A ROOF (open ground in the footprint layer): no figures, one plain line in their place. The CSS hides every
+       other part of the section while data-notroof is set; the next roof's paint clears it. */
+    const notRoof = isNotRoof(pv, i);
+    box.toggleAttribute('data-notroof', notRoof);
+    el('bcSolNotRoof')?.toggleAttribute('hidden', !notRoof);
+    if (notRoof) { box.removeAttribute('hidden'); return; }
     /* THE INTERVAL LEADS, THE POINT FOLLOWS (spec §2.1). Both bounds are products
        of numbers the artefact publishes — solar-ranges.ts re-derives nothing — so the
        card can print a range without inventing a confidence the laboratory never
@@ -1325,10 +1331,12 @@ export function mountHeatMap(): () => void {
    * polygon it is every roof and the file's own `totals`, as before.
    */
   function pvScope(pv: PvFile): { t: PvFile['totals']; s: PvFile['stratum']; n: number; rows: readonly number[]; label: string } {
-    if (wardMask && pv.totals_in_ward && pv.stratum_in_ward) {
-      return { t: pv.totals_in_ward, s: pv.stratum_in_ward, n: wardMask.inWardCount, rows: wardRows(wardMask, pv.kwp.length), label: wardMask.name };
-    }
-    return { t: pv.totals, s: pv.stratum, n: pv.kwp.length, rows: [...pv.kwp.keys()], label: `whole ${NOUN}` };
+    const sc = wardMask && pv.totals_in_ward && pv.stratum_in_ward
+      ? { t: pv.totals_in_ward, s: pv.stratum_in_ward, n: wardMask.inWardCount, rows: wardRows(wardMask, pv.kwp.length), label: wardMask.name }
+      : { t: pv.totals, s: pv.stratum, n: pv.kwp.length, rows: [...pv.kwp.keys()], label: `whole ${NOUN}` };
+    /* `rows` and `n` EXCLUDE the polygons the file lists as not a roof: every roof count printed from here, and every list, is over real roofs. */
+    const rows = roofRows(pv, sc.rows);
+    return { ...sc, rows, n: sc.n - (sc.rows.length - rows.length) };
   }
 
   function paintSolarWard() {
@@ -1530,7 +1538,7 @@ export function mountHeatMap(): () => void {
       + `On the average roof, shading takes <b>${(t.mean_loss * 100).toFixed(1)}%</b> of the yield — <b>at least ${(t.mean_loss_strict * 100).toFixed(1)}%</b> `
       + `under a strict roof mask; trees are <b>${(t.mean_loss_trees * 100).toFixed(1)} points</b> of it. `
       + `Across the ${NOUN} that is <b>${t.shading_loss_gwh_yr.toFixed(1)} GWh</b> a year.`
-      + (wardMask ? ` The ${(pv.kwp.length - n).toLocaleString()} roofs outside the boundary are drawn as context and counted in none of this; the best-roofs list is the ward's, and the download marks every roof <code>in_ward</code>.` : '');
+      + (wardMask ? ` The ${(pv.kwp.length - (pv.not_roof?.length ?? 0) - n).toLocaleString()} roofs outside the boundary are drawn as context and counted in none of this; the best-roofs list is the ward's, and the download marks every roof <code>in_ward</code>.` : '');
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The ward's ten best, never a neighbour's: the list is "this ward's roofs". */
     const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]).slice(0, 10);
@@ -1597,7 +1605,8 @@ export function mountHeatMap(): () => void {
       ];
     };
     const rows = [rowPairs(0).map(([name]) => name).join(',')];
-    for (let i = 0; i < pv.kwp.length; i += 1) rows.push(rowPairs(i).map(([, value]) => value).join(','));
+    /* a polygon the file lists as not a roof is left out of the download: it is no row of roofs, and a zero-yield row would read as one */
+    for (let i = 0; i < pv.kwp.length; i += 1) if (!isNotRoof(pv, i)) rows.push(rowPairs(i).map(([, value]) => value).join(','));
     return `${rows.join('\n')}\n`;
   }
   const onCsv = (e: Event) => {
