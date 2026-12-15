@@ -266,6 +266,32 @@ def write_validated(result_path: str, ward: str) -> None:
     print(f"  {os.path.relpath(web, ROOT)}: tiers.validated = {block}")
 
 
+def forcing_gate(city: PvCity) -> dict[str, Any]:
+    """The Hyderabad forcing checks, REFUSING (SystemExit) unless every one passes: POWER's annual GHI and diffuse fraction inside the
+    city's bounds in every year, and the peak-irradiance hour label at 11-13. It is fetch-solar-forcing.py's own `check`, not a copy.
+    Returns the values, for the artefact."""
+    spec = importlib.util.spec_from_file_location("_fsf", os.path.join(HERE, "fetch-solar-forcing.py"))
+    assert spec and spec.loader
+    fsf = importlib.util.module_from_spec(spec)
+    sys.modules["_fsf"] = fsf
+    spec.loader.exec_module(fsf)
+    data = fsf.fetch(city=city)
+    return forcing_gate_from(fsf.summarise(data, city), data, city, fsf)
+
+
+def forcing_gate_from(summary: dict[str, Any], data: dict[str, Any], city: PvCity, fsf: Any) -> dict[str, Any]:
+    bad = int(fsf.check(summary, data, city))
+    if bad:
+        sys.exit(f"  {bad} forcing check(s) failed for {city.id}: refusing to write a yield on this irradiance")
+    return {"checked_by": "fetch-solar-forcing.py check(): the same function the --check flag runs",
+            "ghi_kwh_m2_by_year": {str(int(r["year"])): r["ghi"] for r in summary["years"]},
+            "ghi_bounds": list(city.ghi_bounds),
+            "diffuse_fraction_by_year": {str(int(r["year"])): r["diffuse_fraction"] for r in summary["years"]},
+            "diffuse_fraction_bounds": list(city.diffuse_bounds),
+            "peak_hour_label_by_year": {str(y): int(fsf.peak_hour(data[str(y)]["ALLSKY_SFC_SW_DWN"])) for y in fsf.YEARS},
+            "peak_hour_bounds": [11, 13], "passed": True}
+
+
 def flat_ground_note_pp(delta_pp: float) -> float | None:
     """The browser file's optional `flat_ground_note_pp`: the signed change in mean total loss (real ground minus flat), in pp,
     when its MAGNITUDE exceeds 1.0 pp on the UNROUNDED value, else None (the key is then left out). Rounded to 2 decimals, and to as
@@ -343,6 +369,26 @@ def _self_check() -> None:
     # Hotter air must derate: gamma is negative and the NOCT model is monotonic in it.
     assert step_dc(800.0, 30.0, 180.0, 40.0, 100, TILT_DEG, AZIMUTH_DEG) < dcw
 
+    # The forcing gate refuses what fetch-solar-forcing's check refuses, and passes what it passes.
+    spec = importlib.util.spec_from_file_location("_fsf_t", os.path.join(HERE, "fetch-solar-forcing.py"))
+    assert spec and spec.loader
+    fsf = importlib.util.module_from_spec(spec)
+    sys.modules["_fsf_t"] = fsf
+    spec.loader.exec_module(fsf)
+    from _pvcity import HYDERABAD as _H
+    def fake(ghi: float, frac: float, peak: int) -> tuple[dict[str, Any], dict[str, Any]]:
+        d = {str(y): {"ALLSKY_SFC_SW_DWN": {f"{y}0101{peak:02d}": 800.0, f"{y}010108": 100.0}} for y in fsf.YEARS}
+        return {"years": [{"year": float(y), "ghi": ghi, "diffuse_fraction": frac} for y in fsf.YEARS]}, d
+    sm, dd = fake(1830.0, 0.48, 12)
+    assert forcing_gate_from(sm, dd, _H, fsf)["passed"] is True
+    for args in ((1500.0, 0.48, 12), (1830.0, 0.60, 12), (1830.0, 0.48, 6)):
+        sm, dd = fake(*args)
+        try:
+            forcing_gate_from(sm, dd, _H, fsf)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError(f"a forcing check that fails must refuse the run: {args}")
     # The flat-ground note: absent at or below 1 pp, signed above it, never rounded down onto 1.0.
     assert flat_ground_note_pp(1.0) is None and flat_ground_note_pp(-0.999) is None and flat_ground_note_pp(0.0) is None
     assert flat_ground_note_pp(1.234) == 1.23 and flat_ground_note_pp(-2.0) == -2.0
@@ -451,6 +497,7 @@ def main() -> None:
 
     site = resolve(args.ward)
     city = site.city
+    forcing = forcing_gate(city) if city is not KOLKATA else None
     y, meta = specific_yield(site.lat, city)
     print(f"  specific yield: {y:.0f} kWh/kWp/yr  (POA {meta['poa_kwh_m2_yr']} kWh/m2, "
           f"temp -{meta['temp_derate_pct']}%, other losses -{SYSTEM_LOSS*100:.1f}%)")
@@ -504,7 +551,11 @@ def main() -> None:
                 "mean_loss": round(float(loss[big].mean()), 4)}
 
     note_pp: float | None = None
+    limitations: list[str] = []
     if city is not KOLKATA:
+        limitations = list(sh.get("notes", {}).get("known_limitations", []))
+        if not limitations:
+            sys.exit("  the shading artefact carries no known_limitations -- it was written by an older measure-pv-tree-shading.py; rerun it")
         ground = sh.get("flat_ground_sensitivity")
         if ground is None or "delta_mean_total_pp_unrounded" not in ground:
             sys.exit("  the shading artefact has no flat_ground_sensitivity block -- rerun measure-pv-tree-shading.py")
@@ -549,7 +600,8 @@ def main() -> None:
                      "P50/P90 pair can be derived and none is offered. Ranks roofs; does not "
                      "size debt.",
             "measured": {"shading": sh["prereg"],
-                         "shading_buildings_registered": "docs/superpowers/specs/2026-08-21-pv-shading-signtest-PREREG.md",
+                         "shading_buildings_registered": ("docs/superpowers/specs/2026-08-21-pv-shading-signtest-PREREG.md"
+                                                          if city is KOLKATA else city.prereg),
                          "canopy": "Meta/WRI CHM v2, 1 m, MAE 3.0 m, CC BY 4.0 — A1 connectedness mask, 0.5 m grid (A4)",
                          "ghi": "NASA POWER, 5 y hourly, LST"},
             "assumed": {"packing_factor": PACKING_FACTOR,
@@ -560,7 +612,10 @@ def main() -> None:
             "specific_yield_kwh_kwp_yr": round(y, 1), **meta,
             # Hyderabad only (the Kolkata artefacts are byte-pinned): what the bracket rests on, said in the artefact.
             **({"yield_bracket": {"kwh_per_kwp_yr": [city.yield_min, city.yield_max], "basis": city.bracket_basis,
-                                  "reference": city.yield_reference}} if city is not KOLKATA else {}),
+                                  "reference": city.yield_reference},
+                "forcing_gate": forcing,
+                "prediction_P1_specific_yield_1400_1520": {"value": round(y, 1), "holds": 1400.0 <= y <= 1520.0},
+                "known_limitations": limitations} if city is not KOLKATA else {}),
             # Stratified by installable size, because the all-roofs statistics are
             # carried by buildings nobody will ever fit a system to: the worst-shaded
             # roof in Ballygunge is a 16 m2 shed. Short and surrounded is one condition,

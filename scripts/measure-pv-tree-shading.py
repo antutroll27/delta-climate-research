@@ -88,6 +88,8 @@ PREREG = "docs/superpowers/specs/2026-09-05-pv-tree-shading-design.md"
 
 #: FLAT-GROUND SENSITIVITY (spec "Flat ground"): the terrain mesh is smoothed with a Gaussian of this sigma, in metres.
 GROUND_SIGMA_M = 100.0
+#: Areas where the smoothed GLO-30 surface still partly contains the buildings (audit): slope of smoothed ground against mean building height.
+GLO30_HAS_BUILDINGS: dict[str, float] = {"moosapet-erragadda": 1.15, "hussain-sagar": 1.29}
 #: ...and the area's absolute change in mean total loss above which its figure is stated on screen (never replaces the headline).
 GROUND_NOTE_PP = 1.0
 
@@ -396,6 +398,8 @@ def ground_sensitivity(site: PvSite, ids: I32, heights: F64, chm_a1: F32, suns: 
           f">=3 kWp {central[big].mean()*100:.2f}% -> {g_total[big].mean()*100:.2f}% ({d_big:+.2f} pp)  ({time.time() - t0:.0f} s)", flush=True)
     return {
         "role": "sensitivity only: the headline is flat ground; this block never replaces it",
+        "buildings_pct_note": "terrain.mean_buildings_pct is shading by anything other than canopy, and so includes shading by the ground itself "
+                              "(a rise toward the sun), not by buildings alone",
         "ground": {"source": f"public/heat-map/data/{site.id}-terrain.json (Copernicus GLO-30 surface model, area-averaged mesh)",
                    "mesh": int(mesh.shape[0]), "gaussian_sigma_m": GROUND_SIGMA_M,
                    "interpolation": "bilinear to the 0.5 m grid; edge values held across the pad",
@@ -552,7 +556,7 @@ def run_ward(ward_id: str, out_override: str | None = None) -> None:
     # SANITY 2 and 4 are guaranteed by construction and asserted on the synthetic scene
     # (--self-check): isolation, and nothing at or below the roof shades it.
 
-    # PREDICTIONS (spec section 5), evaluated and written, never adjusted.
+    # PREDICTIONS, evaluated and written, never adjusted. Kolkata: the 2026-09-05 spec's. Hyderabad: the 2026-12-15 spec's, below.
     kwp = areas * float(pv_yield.PACKING_FACTOR) / float(pv_yield.M2_PER_KWP)
     big = kwp >= 3.0
     xc_big = {"polygon_mean_pct": round(float(poly_loss[big & has].mean()) * 100, 3),
@@ -668,11 +672,26 @@ def run_ward(ward_id: str, out_override: str | None = None) -> None:
             "stratum": {"packing_factor": float(pv_yield.PACKING_FACTOR), "m2_per_kwp": float(pv_yield.M2_PER_KWP),
                         "threshold_kwp": 3.0, "n": int(big.sum())},
             "cross_check_ge_3kwp": xc_big,
-            "predictions": {
-                "P1_trees_exceed_buildings_ge_3kwp": {"trees_mean_pct": round(float(trees[big].mean()) * 100, 3),
-                                                      "buildings_mean_pct": round(float(l_b[big].mean()) * 100, 3),
-                                                      "holds": p1},
-                "P2_total_never_falls": {"holds": p2}},
+            "predictions": (
+                {"P1_trees_exceed_buildings_ge_3kwp": {"trees_mean_pct": round(float(trees[big].mean()) * 100, 3),
+                                                       "buildings_mean_pct": round(float(l_b[big].mean()) * 100, 3),
+                                                       "holds": p1},
+                 "P2_total_never_falls": {"holds": p2}}
+                if site.city is KOLKATA else
+                # The 2026-12-15 spec's own predictions. P1 (specific yield 1400-1520) is the yield artefact's. P2 is Jubilee Hills only.
+                {"spec": site.city.prereg,
+                 "P1_specific_yield_1400_1520": {"evaluated_in": f"data/calibration/pv-yield-{ward_id}.json"},
+                 "P2_trees_exceed_buildings_ge_3kwp": {
+                     "applies": ward_id == "jubilee-hills",
+                     "scope": "Jubilee Hills only; no prediction elsewhere (the figures are information there)",
+                     "trees_mean_pct": round(float(trees[big].mean()) * 100, 3),
+                     "buildings_mean_pct": round(float(l_b[big].mean()) * 100, 3),
+                     "trees_exceed_buildings": p1,
+                     "holds": p1 if ward_id == "jubilee-hills" else None},
+                 "P3_flat_ground_within_1pp": {
+                     "delta_mean_total_pp": ground_block["delta_mean_total_pp"] if ground_block is not None else None,
+                     "holds": (abs(float(ground_block["delta_mean_total_pp_unrounded"])) <= GROUND_NOTE_PP) if ground_block is not None else None},
+                 "information": {"total_never_falls_below_buildings_only": p2}}),
             "gate_restated": {"all_roofs": stats(central), "ge_3kwp": stats(central[big]),
                               **({"registered_verdict_2026_08_21": poly_art["verdict"],
                                   "note": "reported ALONGSIDE the registered building-only verdict, never as a re-registration"}
@@ -700,8 +719,18 @@ def run_ward(ward_id: str, out_override: str | None = None) -> None:
                          "r 0.9759 before this run. Tolerances and predictions unchanged."
                          if site.city is KOLKATA else
                          "0.5 m per Amendment A4, carried unchanged; tolerances and predictions unchanged."),
-                "edge": "buildings have no pad (no geometry outside the ward), canopy has 200 m; "
-                        "shading is understated at the ward edge.",
+                "edge": ("buildings have no pad (no geometry outside the ward), canopy has 200 m; "
+                         "shading is understated at the ward edge."
+                         if site.city is KOLKATA else
+                         "buildings have no pad (no geometry outside the area), canopy has 200 m; "
+                         "shading is understated at the area edge."),
+                **({"known_limitations": [
+                    "POWER's hour label is UTC plus a whole number of hours, about 14 minutes from true solar time at this longitude; the chain "
+                    "reads it as solar time. Measured effect: specific yield about 0.1 %; mean shading -0.11 pp on one 600 m HITEC crop. "
+                    "The method is unchanged.",
+                    *([f"The smoothed GLO-30 surface partly contains the buildings here (slope {GLO30_HAS_BUILDINGS[ward_id]:.2f} against mean "
+                       "building height), so the flat-ground sensitivity is not pure relief."] if ward_id in GLO30_HAS_BUILDINGS else [])]}
+                   if site.city is not KOLKATA else {}),
             },
             # Hyderabad only (the Kolkata artefacts are byte-pinned). A reported block: the headline above is flat ground.
             **({"city": site.city.id, "flat_ground_sensitivity": ground_block} if ground_block is not None else {}),
