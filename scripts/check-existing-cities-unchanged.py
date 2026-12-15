@@ -118,9 +118,19 @@ def _glob_to_re(pattern: str) -> re.Pattern[str]:
 
 _FROZEN_RES = tuple(_glob_to_re(p) for p in FROZEN_PATTERNS)
 
+#: HYDERABAD'S ROOFTOP-SOLAR RECORDS (spec 2026-12-15). They are NEW files that land in `data/calibration/`, a directory the freeze
+#: pins whole for Kolkata, so they would read as "unexpected". They are not Kolkata's: Kolkata's own pv-*/solar-forcing files stay pinned
+#: (the baseline holds them by name) and so does everything else in the directory. Named, not globbed wide, so a stray file still fails.
+HYDERABAD_PV_AREAS = ("jubilee-hills", "hitec-madhapur", "gachibowli-iiit", "moosapet-erragadda", "ameerpet-punjagutta",
+                      "hussain-sagar", "kokapet-neopolis", "financial-district")
+FROZEN_EXEMPT: tuple[str, ...] = (
+    "data/calibration/solar-forcing-hyderabad.json",
+    *(f"data/calibration/{kind}-{a}.json" for a in HYDERABAD_PV_AREAS for kind in ("pv-shading", "pv-shading-trees", "pv-yield")),
+)
+
 
 def is_frozen(rel: str) -> bool:
-    return rel != SURFACE_META_REL and any(r.match(rel) for r in _FROZEN_RES)
+    return rel != SURFACE_META_REL and rel not in FROZEN_EXEMPT and any(r.match(rel) for r in _FROZEN_RES)
 
 
 # ── hashing ────────────────────────────────────────────────────────────────
@@ -314,6 +324,13 @@ def self_test() -> None:
         _write(tmp, SURFACE_META_REL, json.dumps(meta4).encode())
         assert [p.detail for p in check(tmp, base)] == ["ward row 'ballygunge' removed"]
         _write(tmp, SURFACE_META_REL, json.dumps(meta).encode())
+
+        # Hyderabad's PV records are new files in a frozen directory: exempt by NAME. Kolkata's pv files and any stray file are not.
+        assert not is_frozen("data/calibration/pv-yield-gachibowli-iiit.json") and not is_frozen("data/calibration/solar-forcing-hyderabad.json")
+        assert is_frozen("data/calibration/pv-yield-ballygunge.json") and is_frozen("data/calibration/pv-yield-gachibowli-iiit-old.json")
+        _write(tmp, "data/calibration/pv-shading-trees-jubilee-hills.json", b"{}")
+        assert check(tmp, base) == [], "a Hyderabad PV record must not read as an unexpected frozen file"
+        os.remove(os.path.join(tmp, "data/calibration/pv-shading-trees-jubilee-hills.json"))
 
         # one flipped byte in a frozen file fails and names the file
         target = "public/heat-map/models/mg-road.glb"

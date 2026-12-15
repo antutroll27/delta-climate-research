@@ -22,7 +22,14 @@ inside 10 m cells by a hash, radii from a formula. The measured object is the ra
 
 Run:
     AWS_NO_SIGN_REQUEST=YES python3 scripts/measure-pv-tree-shading.py --ward ballygunge
+    AWS_NO_SIGN_REQUEST=YES python3 scripts/measure-pv-tree-shading.py --ward gachibowli-iiit   # Hyderabad
     python3 scripts/measure-pv-tree-shading.py --self-check      # synthetic scene, offline
+
+HYDERABAD (spec 2026-12-15-hyderabad-solar-prereg.md): every constant here is unchanged. Three things differ and
+nothing else. The canopy is read through EVERY CHM tile the padded box touches (a missing tile refuses the run); the
+heights note and prereg are the city's; and a flat-ground sensitivity (ground from the area's GLO-30 mesh, smoothed)
+is run AFTER the headline has passed its gates and written beside it as its own block. The headline stays on flat
+ground, exactly as for Kolkata.
 """
 from __future__ import annotations
 
@@ -46,6 +53,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 import _types  # noqa: E402
+from _pvcity import KOLKATA, PvSite, resolve  # noqa: E402
 
 F32 = npt.NDArray[np.float32]
 F64 = npt.NDArray[np.float64]
@@ -76,6 +84,12 @@ RAISE_M = 2.0           # elevated mounting structure scenario (A1)
 CROSS_CHECK_MEAN_PP = 1.0    # raster buildings-only vs registered polygon: mean loss
 CROSS_CHECK_SHARE_PP = 3.0   # ...and the share losing >= 5 %
 PREREG = "docs/superpowers/specs/2026-09-05-pv-tree-shading-design.md"
+
+
+#: FLAT-GROUND SENSITIVITY (spec "Flat ground"): the terrain mesh is smoothed with a Gaussian of this sigma, in metres.
+GROUND_SIGMA_M = 100.0
+#: ...and the area's absolute change in mean total loss above which its figure is stated on screen (never replaces the headline).
+GROUND_NOTE_PP = 1.0
 
 
 def out_path(ward: str) -> str:
@@ -206,14 +220,138 @@ def rasterise(polys: list[Polygon], heights: F64, n: int, frame_m: float,
     return ids, dsm
 
 
-def run_ward(ward_id: str) -> None:
+def load_terrain(area_id: str, size_m: float) -> F64:
+    """The area's GLO-30 mesh, metres relative to its datum, rows NORTH-first (row 0 = north, as the pixel grid is).
+    public/heat-map/data/<area>-terrain.json; data/cities/hyderabad/<area>-terrain.json holds the same numbers south-first
+    and absolute (checked equal after the flip), which is the orientation a mirror bug would hide in."""
+    with open(os.path.join(ROOT, "public", "heat-map", "data", f"{area_id}-terrain.json")) as fh:
+        doc = json.load(fh)
+    m = int(doc["n"])
+    if doc["ward"] != area_id or float(doc["sizeM"]) != size_m or len(doc["h"]) != m * m:
+        raise SystemExit(f"{area_id}: terrain file is for {doc['ward']} at {doc['sizeM']} m with {len(doc['h'])} cells")
+    mesh: F64 = np.asarray(doc["h"], dtype=np.float64).reshape(m, m)
+    if not bool(np.isfinite(mesh).all()):
+        raise SystemExit(f"{area_id}: terrain mesh has non-finite cells")
+    return mesh
+
+
+def _lerp_axis(coord: F64, m: int) -> tuple[npt.NDArray[np.intp], F64]:
+    """Lower index and weight for linear interpolation at `coord` (mesh-cell-centre units), coordinates clipped to the
+    mesh: beyond the outermost cell centre the edge value is HELD, which is how the 200 m pad is filled."""
+    c = np.clip(coord, 0.0, float(m - 1))
+    i0 = np.minimum(np.floor(c).astype(np.intp), m - 2)
+    return i0, np.asarray(c - i0, dtype=np.float64)
+
+
+def ground_grid(mesh: F64, size_m: float, frame_m: float, n: int, step_m: float,
+                sigma_m: float = GROUND_SIGMA_M) -> F32:
+    """Ground elevation on the n x n pixel grid, metres above the lowest ground in the frame (so >= 0, with the minimum at 0).
+
+    The mesh is Gaussian-smoothed at `sigma_m` (edge cells held), then bilinearly interpolated to each pixel centre, edge values
+    held beyond the mesh. Bilinear is separable, so it is two 1-D interpolations. The lerp is written a + (b - a) * w, which
+    returns a EXACTLY when a == b: a level mesh gives a constant grid, and after subtracting the minimum, exactly zero."""
+    m = mesh.shape[0]
+    cell = size_m / m
+    smooth = ndimage.gaussian_filter(mesh, sigma=sigma_m / cell, mode="nearest")
+    px = (np.arange(n, dtype=np.float64) + 0.5) * step_m                 # metres from the frame's west / north edge
+    u = ((px - frame_m / 2.0) + size_m / 2.0) / cell - 0.5               # columns: east
+    v = (size_m / 2.0 - (frame_m / 2.0 - px)) / cell - 0.5               # rows: north-first
+    c0, wc = _lerp_axis(u, m)
+    r0, wr = _lerp_axis(v, m)
+    cols = smooth[:, c0] + (smooth[:, c0 + 1] - smooth[:, c0]) * wc      # (m, n)
+    rows = cols[r0, :] + (cols[r0 + 1, :] - cols[r0, :]) * wr[:, None]   # (n, n)
+    g = np.asarray(rows, dtype=np.float32)
+    g -= g.min()
+    return g
+
+
+def terrain_surfaces(ids: I32, heights: F64, chm_a1: F32, ground: F32) -> tuple[F32, F32, F64]:
+    """(buildings-only surface, buildings + canopy surface, per-building ground), all above the frame's lowest ground.
+
+    EACH BUILDING STANDS ON THE MEAN GROUND UNDER ITS FOOTPRINT: every pixel of building i has top gb[i] + h_i, so a roof stays flat and
+    the building's shape is unchanged. CANOPY STANDS ON LOCAL GROUND: pixel top = ground + chm. Elsewhere the surface is the ground itself
+    (a hill can shade, which is part of what is being measured). Level ground is 0, and the two surfaces are then max(buildings, 0) and
+    max(buildings, canopy): the flat-ground surfaces, bit for bit."""
+    own = ids > 0
+    bid = ids[own] - 1
+    nb = len(heights)
+    npix = np.bincount(bid, minlength=nb).astype(np.float64)
+    gb: F64 = np.asarray(np.bincount(bid, weights=ground[own].astype(np.float64), minlength=nb) / np.where(npix > 0, npix, 1.0),
+                         dtype=np.float64)
+    dsm_b = ground.copy()
+    dsm_b[own] = (gb[bid] + heights[bid]).astype(np.float32)
+    dsm_t = np.maximum(dsm_b, ground + chm_a1)
+    return dsm_b, dsm_t, gb
+
+
+def ground_sensitivity(site: PvSite, ids: I32, heights: F64, chm_a1: F32, suns: list[tuple[float, float, float]],
+                       roof_idx: npt.NDArray[np.intp], roof_bid: I32, npix: F64, poly_loss: F64,
+                       central: F64, big: BoolA, l_b: F64, n: int, frame_m: float) -> dict[str, Any]:
+    """Re-run the central cell (A1 mask, tau 0.30, roof receivers) with the area's terrain under the buildings and the
+    canopy, and report how far mean total loss and the >= 3 kWp mean move from the flat-ground headline.
+
+    Same suns, same weights, same marcher and classifier as the headline; buildings without pixels take the same
+    polygon backfill. Nothing here feeds the headline."""
     t0 = time.time()
+    size_m = float(site.footprint_m)
+    mesh = load_terrain(site.id, size_m)
+    ground = ground_grid(mesh, size_m, frame_m, n, GRID_M)
+    dsm_b, dsm_t, gb = terrain_surfaces(ids, heights, chm_a1, ground)
+    nb = len(heights)
+    roof_top: F32 = (gb[roof_bid] + heights[roof_bid]).astype(np.float32)
+    acc_b: F64 = np.zeros(nb, dtype=np.float64)
+    acc_t: F64 = np.zeros(nb, dtype=np.float64)
+    for si, (alt, az, ghi) in enumerate(suns, 1):
+        sh_b = shadow_height(dsm_b, alt, az, GRID_M).ravel()[roof_idx]
+        sh_t = shadow_height(dsm_t, alt, az, GRID_M).ravel()[roof_idx]
+        b, t = classify(sh_b, sh_t, roof_top, 0.0)
+        acc_b += ghi * np.bincount(roof_bid[b], minlength=nb)
+        acc_t += ghi * np.bincount(roof_bid[t], minlength=nb)
+        if si % 20 == 0:
+            print(f"    ground [{si}/{len(suns)}]", flush=True)
+    total_w = float(sum(s[2] for s in suns))
+    denom = np.where(npix > 0, npix * total_w, 1.0)
+    g_b = np.asarray(acc_b / denom, dtype=np.float64)
+    g_t = np.asarray(acc_t / denom, dtype=np.float64)
+    no_pixels = npix == 0
+    g_b[no_pixels] = poly_loss[no_pixels]
+    g_total = total(g_b, g_t, TAU)
+    d_all = (float(g_total.mean()) - float(central.mean())) * 100.0
+    d_big = (float(g_total[big].mean()) - float(central[big].mean())) * 100.0
+    ground_on_grid = ground[ids > 0]
+    print(f"  FLAT-GROUND SENSITIVITY: mean total {central.mean()*100:.2f}% -> {g_total.mean()*100:.2f}% ({d_all:+.2f} pp); "
+          f">=3 kWp {central[big].mean()*100:.2f}% -> {g_total[big].mean()*100:.2f}% ({d_big:+.2f} pp)  ({time.time() - t0:.0f} s)", flush=True)
+    return {
+        "role": "sensitivity only: the headline is flat ground; this block never replaces it",
+        "ground": {"source": f"public/heat-map/data/{site.id}-terrain.json (Copernicus GLO-30 surface model, area-averaged mesh)",
+                   "mesh": int(mesh.shape[0]), "gaussian_sigma_m": GROUND_SIGMA_M,
+                   "interpolation": "bilinear to the 0.5 m grid; edge values held across the pad",
+                   "buildings": "each stands on the mean ground under its footprint",
+                   "canopy": "stands on local ground",
+                   "relief_in_frame_m": round(float(ground.max()), 1),
+                   "relief_under_footprints_m": round(float(ground_on_grid.max() - ground_on_grid.min()), 1)},
+        "flat": {"mean_total_pct": round(float(central.mean()) * 100, 3), "mean_total_ge_3kwp_pct": round(float(central[big].mean()) * 100, 3),
+                 "share_5pct": round(float((central >= 0.05).mean()), 4)},
+        "terrain": {"mean_total_pct": round(float(g_total.mean()) * 100, 3), "mean_total_ge_3kwp_pct": round(float(g_total[big].mean()) * 100, 3),
+                    "share_5pct": round(float((g_total >= 0.05).mean()), 4),
+                    "mean_buildings_pct": round(float(g_b.mean()) * 100, 3), "mean_trees_pct": round(float((g_total - g_b).mean()) * 100, 3),
+                    "flat_mean_buildings_pct": round(float(l_b.mean()) * 100, 3), "flat_mean_trees_pct": round(float((central - l_b).mean()) * 100, 3)},
+        "delta_mean_total_pp": round(d_all, 3), "delta_ge_3kwp_pp": round(d_big, 3),
+        # Unrounded, because the on-screen note is decided on this value (build-pv-yield.flat_ground_note_pp), not on the rounded one.
+        "delta_mean_total_pp_unrounded": d_all, "delta_ge_3kwp_pp_unrounded": d_big,
+        "note_threshold_pp": GROUND_NOTE_PP, "exceeds_note_threshold": abs(d_all) > GROUND_NOTE_PP,
+        "n_ge_3kwp": int(big.sum()),
+    }
+
+
+def run_ward(ward_id: str, out_override: str | None = None) -> None:
+    t0 = time.time()
+    site: PvSite = resolve(ward_id)
     # Loaded here, not at import: the self-check must stay independent of the sibling scripts,
     # or an unrelated break in one of them fails test:py with a confusing error.
     shading = _load("_pvshading", "measure-pv-shading.py")
     canopy_mod = _load("_fetchcanopy", "fetch-canopy.py")
     pv_yield = _load("_pvyield", "build-pv-yield.py")
-    ward = _types.WARDS[ward_id]
     polys, heights_raw = shading.load_ward(ward_id)
     heights: F64 = np.asarray(heights_raw, dtype=np.float64)
     nb = len(polys)
@@ -224,13 +362,27 @@ def run_ward(ward_id: str) -> None:
     if len(poly_loss) != nb:
         raise SystemExit(f"{ward_id}: registered artefact has {len(poly_loss)} buildings, ward file {nb}")
 
-    frame_m = float(ward.footprint_m) + 2.0 * PAD_M
+    frame_m = float(site.footprint_m) + 2.0 * PAD_M
     if not frame_m.is_integer():
         raise ValueError(f"frame must be a whole number of metres, got {frame_m}")
     n = int(round(frame_m / GRID_M))
-    chm_read = canopy_mod.read_chm_grid(ward._replace(footprint_m=int(frame_m)), n)
-    if chm_read is None:
-        raise SystemExit(f"{ward_id}: CHM read failed (is AWS_NO_SIGN_REQUEST=YES set?)")
+    chm_hrefs: list[str]
+    if site.city.chm_all_tiles:
+        # Every tile the padded box touches, or the run stops: see _src_canopy.read_chm_grid_tiles.
+        import _city
+        import _src_canopy
+        area = _city.AREAS[ward_id]
+        rule = _src_canopy.kolkata_rule()
+        chm_read, tile_keys = _src_canopy.read_chm_grid_tiles(
+            area, rule, PAD_M, n, os.path.join(_city.raw_dir(area.city), "chm"))
+        chm_hrefs = [f"/vsis3/{rule.bucket}/{rule.prefix}/chm/{k}.tif" for k in tile_keys]
+    else:
+        # Kolkata's read, exactly as it was: one tile chosen from the centre.
+        ward = _types.WARDS[ward_id]
+        chm_read = canopy_mod.read_chm_grid(ward._replace(footprint_m=int(frame_m)), n)
+        if chm_read is None:
+            raise SystemExit(f"{ward_id}: CHM read failed (is AWS_NO_SIGN_REQUEST=YES set?)")
+        chm_hrefs = [canopy_mod.chm_href(ward)]
     chm: F32 = np.asarray(chm_read, dtype=np.float32)
     ids, dsm_b = rasterise(polys, heights, n, frame_m, GRID_M)
     foot = ids > 0
@@ -251,7 +403,7 @@ def run_ward(ward_id: str) -> None:
     print(f"  canopy on roofs: {on_roof_px:,} px · {kept_frac*100:.1f}% kept as overhang, "
           f"{dropped_frac*100:.1f}% dropped as enclosed", flush=True)
 
-    suns = shading.sun_positions(ward.centre.lat)
+    suns = shading.sun_positions(site.lat, site.city.solar_cache)
     total_w = float(sum(s[2] for s in suns))
     keys = ("b", "b_r", "t", "t_r", "m", "s")
     acc: dict[str, F64] = {k: np.zeros(nb, dtype=np.float64) for k in keys}
@@ -379,10 +531,17 @@ def run_ward(ward_id: str) -> None:
     if not (cross_ok and mono_ok):
         raise SystemExit("  a sanity check FAILED -- the result is void by pre-registration; nothing written")
 
-    out = out_path(ward_id)
+    # FLAT-GROUND SENSITIVITY, only after the headline has passed its gates, and only a reported block: nothing above is touched.
+    ground_block: dict[str, Any] | None = None
+    if site.city.ground_sensitivity:
+        del dsm_b, dsm_t, dsm_m, dsm_s, chm_strict          # the headline surfaces are done with; the terrain pass needs the memory
+        ground_block = ground_sensitivity(
+            site, ids, heights, chm_a1, suns, roof_idx, roof_bid, npix, poly_loss, central, big, l_b, n, frame_m)
+
+    out = out_override or out_path(ward_id)
     with open(out, "w") as fh:
         json.dump({
-            "prereg": PREREG,
+            "prereg": PREREG if site.city is KOLKATA else site.city.prereg,
             "ward": ward_id, "buildings": nb, "grid_m": GRID_M, "pad_m": PAD_M, "frame_px": n,
             "sun_hours_sampled": len(suns), "runtime_s": round(time.time() - t0, 1),
             "canopy": {"source": canopy_mod.CHM_PREFIX, "version": "v2", "mae_m": CHM_MAE_M,
@@ -391,9 +550,15 @@ def run_ward(ward_id: str) -> None:
                        "overhang_kept_frac": round(kept_frac, 4),
                        "enclosed_dropped_frac": round(dropped_frac, 4),
                        "transmittance": TAU, "transmittance_band": list(TAU_BAND),
-                       "href": canopy_mod.chm_href(ward), "max_m": round(float(chm.max()), 2),
+                       "href": chm_hrefs[0] if site.city is KOLKATA else chm_hrefs,
+                       "max_m": round(float(chm.max()), 2),
                        "px_over_min_m": int((chm > CANOPY_MIN_M).sum()),
-                       "reader_floor_note": "read_chm_grid returns a 1 m floor over the whole box (the tile's zeros sit under its mask band); native tile 47.9% zeros in Ballygunge. Nothing below CANOPY_MIN_M enters the mask or the march, so only the count above it is a fingerprint.",
+                       "reader_floor_note": (
+                           "read_chm_grid returns a 1 m floor over the whole box (the tile's zeros sit under its mask band); native tile 47.9% zeros in Ballygunge. Nothing below CANOPY_MIN_M enters the mask or the march, so only the count above it is a fingerprint."
+                           if site.city is KOLKATA else
+                           f"Read through every CHM tile the padded box touches ({len(chm_hrefs)}), never boundless: bare ground reads 0, "
+                           "not the 1 m floor of the single-tile reader, and a missing tile refuses the run instead of reading as ground. "
+                           "Nothing below CANOPY_MIN_M enters the mask or the march either way."),
                        },
             "buildings_without_pixels": int(len(no_pixels)),
             "buildings_without_pixels_idx": [int(i) for i in no_pixels],
@@ -433,8 +598,11 @@ def run_ward(ward_id: str) -> None:
                                                       "holds": p1},
                 "P2_total_never_falls": {"holds": p2}},
             "gate_restated": {"all_roofs": stats(central), "ge_3kwp": stats(central[big]),
-                              "registered_verdict_2026_08_21": poly_art["verdict"],
-                              "note": "reported ALONGSIDE the registered building-only verdict, never as a re-registration"},
+                              **({"registered_verdict_2026_08_21": poly_art["verdict"],
+                                  "note": "reported ALONGSIDE the registered building-only verdict, never as a re-registration"}
+                                 if site.city is KOLKATA else
+                                 {"building_only_sign_test": poly_art["verdict"],
+                                  "note": "the earlier building-only sign test, computed for reference; it is not a gate for this area"})},
             "notes": {
                 "height_bias": poly_art["height_bias_note"],
                 "rounding": "per_building_loss_total, _buildings and _trees are rounded independently to 4 dp, "
@@ -449,16 +617,20 @@ def run_ward(ward_id: str) -> None:
                 "raster_bias": "The raster reads LOW against the polygon sweep (thin shadow slivers lost to "
                                "pixelisation, roofs quantised to whole pixels) -- see cross_check; the share "
                                "gate is the tight one (A2).",
-                "grid": "0.5 m per Amendment A4. At 1 m Baruipur failed the share gate: buildings-only "
-                        "raster 8.0% vs polygon 11.6% (3.60 pp of 3.0) while the mean passed (0.47 pp); "
-                        "Ballygunge and Barrackpore passed at 1 m (2.41 / 1.79 pp). A disclosed "
-                        "buildings-only diagnostic at 0.5 m for Baruipur gave mean 0.32 pp, share 2.23 pp, "
-                        "r 0.9759 before this run. Tolerances and predictions unchanged.",
+                "grid": ("0.5 m per Amendment A4. At 1 m Baruipur failed the share gate: buildings-only "
+                         "raster 8.0% vs polygon 11.6% (3.60 pp of 3.0) while the mean passed (0.47 pp); "
+                         "Ballygunge and Barrackpore passed at 1 m (2.41 / 1.79 pp). A disclosed "
+                         "buildings-only diagnostic at 0.5 m for Baruipur gave mean 0.32 pp, share 2.23 pp, "
+                         "r 0.9759 before this run. Tolerances and predictions unchanged."
+                         if site.city is KOLKATA else
+                         "0.5 m per Amendment A4, carried unchanged; tolerances and predictions unchanged."),
                 "edge": "buildings have no pad (no geometry outside the ward), canopy has 200 m; "
                         "shading is understated at the ward edge.",
             },
+            # Hyderabad only (the Kolkata artefacts are byte-pinned). A reported block: the headline above is flat ground.
+            **({"city": site.city.id, "flat_ground_sensitivity": ground_block} if ground_block is not None else {}),
         }, fh, indent=2)
-    print(f"\n  written to {os.path.relpath(out, ROOT)}  ({time.time() - t0:.0f} s)")
+    print(f"\n  written to {out if out_override else os.path.relpath(out, ROOT)}  ({time.time() - t0:.0f} s)")
 
 
 def _self_check() -> None:
@@ -556,18 +728,94 @@ def _self_check() -> None:
     masked, kept, dropped, _ = mask_canopy(chm, roof)
     assert float(masked[50:53, 50:53].min()) == 9.0 and kept == 1.0 and dropped == 0.0, \
         f"diagonal chain not followed by the labelling: kept {kept} dropped {dropped}"
+    _self_check_terrain()
     print("  self-check: ok")
+
+
+def _self_check_terrain() -> None:
+    """Flat-ground sensitivity (spec "Flat ground"). Level terrain must reproduce the flat march EXACTLY, a neighbour on higher
+    ground must shade more (and on lower ground, less), and the mesh must be read the right way up: rows north-first, east to the right,
+    edge values held across the pad."""
+    n, step = 120, 1.0
+    ids = np.zeros((n, n), dtype=np.int32)
+    ids[50:70, 50:70] = 1                                  # the receiver: 20 x 20 m at 5 m
+    ids[80:86, 50:56] = 2                                  # a 12 m neighbour due SOUTH of its west columns (row 0 = north)
+    heights = np.asarray([5.0, 12.0], dtype=np.float64)
+    roof = ids == 1
+    dsm_flat = np.zeros((n, n), dtype=np.float32)
+    dsm_flat[ids > 0] = heights[ids[ids > 0] - 1].astype(np.float32)
+    chm = np.zeros((n, n), dtype=np.float32)
+    chm[80:83, 59:62] = 20.0                               # and a 20 m tree south of the middle
+    roof_flat = np.full((n, n), 5.0, dtype=np.float32)
+    alt, az = 30.0, 180.0
+
+    def shaded(dsm_b: F32, dsm_t: F32, roof_top: F32) -> tuple[int, int]:
+        sh_b, sh_t = shadow_height(dsm_b, alt, az, step), shadow_height(dsm_t, alt, az, step)
+        b, t = classify(sh_b.ravel(), sh_t.ravel(), roof_top.ravel(), 0.0)
+        return int((b & roof.ravel()).sum()), int((t & roof.ravel()).sum())
+
+    flat_b, flat_t = shaded(dsm_flat, np.maximum(dsm_flat, chm), roof_flat)
+    assert flat_b > 0 and flat_t > 0, "the flat scene must have both building and tree shade to compare against"
+
+    size_m, m = 120.0, 6                                   # a 6 x 6 mesh of 20 m cells over the 120 m frame
+    def surfaces(mesh: F64, frame_m: float = 120.0, nn: int = n) -> tuple[F32, F32, F32, F64]:
+        g = ground_grid(mesh, size_m, frame_m, nn, step, sigma_m=0.0)
+        db, dt, gb = terrain_surfaces(ids, heights, chm, g)
+        return db, dt, g, gb
+    # 12a. LEVEL GROUND, at an elevation nothing about the flat run knows: the surfaces and the shadow heights are bit-identical.
+    level = np.full((m, m), 593.098, dtype=np.float64)
+    db, dt, g, gb = surfaces(level)
+    assert float(g.max()) == 0.0 and bool(np.array_equal(db, dsm_flat)) and bool(np.array_equal(dt, np.maximum(dsm_flat, chm))), \
+        "level terrain changed the surface"
+    assert np.array_equal(shadow_height(db, alt, az, step), shadow_height(dsm_flat, alt, az, step)), "level terrain changed the march"
+    roof_top = (gb[(ids[roof] - 1)] + heights[(ids[roof] - 1)]).astype(np.float32)
+    assert float(roof_top.max()) == 5.0 and float(roof_top.min()) == 5.0
+    assert shaded(db, dt, roof_flat) == (flat_b, flat_t), "level terrain must reproduce the flat shade counts exactly"
+    # 12b. A NEIGHBOUR ON HIGHER GROUND shades more; on lower ground, less. The receiver sits on mesh rows 2-3 (ground 0); the
+    #      neighbour on row 4, which is raised / lowered by 4 m (about 2.6 m after interpolation; levels are relative to the lowest ground).
+    for sign, name in ((1.0, "higher"), (-1.0, "lower")):
+        mesh = np.zeros((m, m), dtype=np.float64)
+        mesh[4:, :] = 4.0 * sign                           # rows 4-5 are the SOUTH of the frame (north-first)
+        db, dt, g, gb = surfaces(mesh)
+        assert (float(gb[1]) - float(gb[0])) * sign > 1.0, f"neighbour not on {name} ground than the receiver: {gb}"
+        rt = np.full((n, n), float(gb[0]) + 5.0, dtype=np.float32)
+        tb, tt = shaded(db, dt, rt)
+        if sign > 0:
+            assert tb > flat_b, f"a neighbour on higher ground must shade more buildings-only: {tb} vs {flat_b}"
+        else:
+            assert tb < flat_b, f"a neighbour on lower ground must shade less: {tb} vs {flat_b}"
+    # 12c. ORIENTATION. A mesh that rises to the SOUTH rises toward the high row numbers; one that rises EAST, toward the high columns.
+    ramp = np.zeros((m, m), dtype=np.float64)
+    ramp[3:, :] = 30.0
+    g = ground_grid(ramp, size_m, 120.0, n, step, sigma_m=0.0)
+    assert float(g[110, 60]) > float(g[10, 60]) + 20.0 and abs(float(g[10, 60]) - float(g[10, 10])) < 1e-4, "mesh read upside down"
+    ramp = np.zeros((m, m), dtype=np.float64)
+    ramp[:, 3:] = 30.0
+    g = ground_grid(ramp, size_m, 120.0, n, step, sigma_m=0.0)
+    assert float(g[60, 110]) > float(g[60, 10]) + 20.0 and abs(float(g[10, 10]) - float(g[110, 10])) < 1e-4, "mesh read mirrored east-west"
+    # 12d. EDGE VALUES ARE HELD ACROSS THE PAD: a 160 m frame over the 120 m mesh is constant outside the first cell centres.
+    rng = np.random.default_rng(5)
+    mesh = rng.random((m, m)) * 10.0
+    g = ground_grid(mesh, size_m, 160.0, 160, step, sigma_m=0.0)
+    assert np.array_equal(g[0, 40:120], g[20, 40:120]) and np.array_equal(g[:, 0], g[:, 20]) and np.array_equal(g[-1, :], g[-21, :]), \
+        "the pad is not the held edge value"
+    # 12e. Smoothing is a real Gaussian at the stated sigma: a single hill of one cell is flattened and its volume kept.
+    spike = np.zeros((41, 41), dtype=np.float64)
+    spike[20, 20] = 1000.0
+    sm = ndimage.gaussian_filter(spike, sigma=100.0 / 30.0, mode="nearest")
+    assert abs(float(sm.sum()) - 1000.0) < 1e-6 and float(sm.max()) < 1000.0 * 0.03, "sigma is not applied in mesh cells"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--ward", default="ballygunge")
     ap.add_argument("--self-check", action="store_true")
+    ap.add_argument("--out", default=None, help="write the artefact here instead of data/calibration/ (identity checks)")
     args = ap.parse_args()
     if args.self_check:
         _self_check()
         return
-    run_ward(args.ward)
+    run_ward(args.ward, args.out)
 
 
 if __name__ == "__main__":
