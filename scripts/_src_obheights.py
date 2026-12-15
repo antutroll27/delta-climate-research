@@ -1152,8 +1152,16 @@ def read_overture_meta(parquet: str, ids: set[str]) -> dict[str, OvMeta]:
 #: lake, Tank Bund and Necklace Road, so its buildings carry no card name; and no card anywhere names the Secretariat, a seat or office of
 #: government, the police, or a security, military or custodial site (Fable final audit M4, main session's call 7 Dec 2026).
 CARD_NAMES_OFF: Final = frozenset({"hussain-sagar"})
+#: Fable final round S-1 widened it (main session's call 15 Dec 2026): legislators (MLA), the bench (judges, a named kind of court: "Food court"
+#: stays), the paramilitary and defence bodies (DRDO, CISF, CRPF, BSF, ITBP, naval / navy, air force, defence, ordnance), a collector, any minister or
+#: ministry (word-bounded: "administer" stays), an official's quarters / colony / residence, and a state, government or VIP guest-house or circuit
+#: house, hyphenated or not. A company's own guest house ("Tech Mahindra Guest House") is not one of them.
 CARD_NAME_BANNED: Final = re.compile(r"secretariat|chief minister|cm['’]s|raj bhavan|governor|inspector general|commissioner of police|police|dgp|"
-                                     r"security|intelligence|army|military|cantonment|jail|prison|\bsainik\b|state\s+guest\s*house", re.IGNORECASE)
+                                     r"security|intelligence|army|military|cantonment|jail|prison|\bsainik\b|"
+                                     r"\bmlas?\b|\bjudges?\b|\bjudicial\b|\btribunals?\b|\b(?:high|supreme|district|civil|sessions|family|magistrate|law)\s+courts?\b|"
+                                     r"\bdrdo\b|\bcisf\b|\bcrpf\b|\bbsf\b|\bitbp\b|\bnaval\b|\bnavy\b|\bair[\s\-]*force\b|\bdefen[cs]e\b|\bordnance\b|"
+                                     r"\bcollector(?:ate)?s?\b|\bministers?\b|\bministry\b|\bofficers?['’]?s?\s+(?:quarters|colony|residen\w*)|"
+                                     r"(?:state|government|govt\.?|vip)[\s\-]+guest[\s\-]*house|circuit\s+house", re.IGNORECASE)
 #: Private names (Fable final audit M4; main session's call 7 Dec 2026: privacy wins over name coverage). Off an anchored landmark (a
 #: published / floors row, which carries its own quote), a card is named ONLY when Overture calls the building public-facing: its class is
 #: in PUBLIC_CLASSES, or its subtype is in PUBLIC_SUBTYPES. No class and no subtype means no name ("madhavis residence"); a home class or a
@@ -1178,7 +1186,7 @@ BUSINESS_WORDS: Final = re.compile(
     r"\b(?:pvt|ltd|limited|llp|inc|technologies|technology|tech|solutions|systems|services|software|consultancy|consulting|infotech|advertising|"
     r"labs|hotel|inn|resort|lodge|restaurant|caf[eé]|bakery|dhaba|kitchen|bar|pub|mall|mart|supermarket|stores?|showroom|bank|hospitals?|"
     r"clinic|diagnostics|pharmacy|school|college|academy|institute|university|temple|masjid|mosque|church|gurudwara|mandir|theatre|theater|"
-    r"cinemas?|multiplex|stadium|office|convention|petrol|metro|station)\b", re.IGNORECASE)
+    r"cinemas?|multiplex|stadium|convention|petrol|metro)\b", re.IGNORECASE)
 NameDrop = Literal["off", "banned", "generic", "withheld", "home_class", "home_word", "unlisted"]
 
 
@@ -1391,6 +1399,27 @@ def self_test() -> None:
     # Fable re-check M-1, NIT 3 and (b)
     for banned in ("Sainik Welfare housing", "Telangana State Guesthouse", "State Guest House"):
         assert name_drop("ameerpet-punjagutta", banned, "civic", True, "civic") == "banned", banned
+    # Fable final round S-1 (15 Dec 2026): each widened pattern on its own, with a name that must stay beside it
+    for banned in ("MLA Quarters", "MLAs Colony", "Judges Quarters", "Judges' Colony", "High Court of Telangana", "District Court Complex", "Sessions Court",
+                   "DRDO Guest House", "DRDO Township", "CISF Unit", "CRPF Camp", "BSF Camp", "ITBP Quarters", "Naval Dockyard", "Navy Hospital",
+                   "Indian Air Force Station", "Airforce Mess", "Air-Force Club", "Defence Colony", "Ordnance Factory", "Collector's Office", "Collectorate",
+                   "District Collector Residence", "Minister's Quarters", "Ministers Colony", "Ministry of Home", "Officers Quarters", "Officers' Colony",
+                   "IAS Officer's Residence", "State Guest-House", "State Guest - House", "Government Guest House", "Govt. Guesthouse", "VIP Guest House", "Circuit House"):
+        for anchored in (True, False):
+            assert name_drop("x", banned, "commercial", anchored, "commercial") == "banned", (banned, anchored)
+    for stays in ("Food court", "Administer Solutions", "Navya Hospital", "Collectiv Labs", "Tech Mahindra Guest House", "Government General and Chest Hospital",
+                  "Mindspace Courtyard", "Lawn Tennis Academy", "Airport Cafe Pvt Ltd", "Judgement Labs"):
+        assert name_drop("x", stays, "commercial", False, "commercial") is None, stays
+    # S-1: "office" and "station" no longer vouch for a name; the class does. A commercial office or a metro interchange is still named
+    for gone in ("Shell Filling Station", "Academic Office", "Holy Mary Corporate office"):
+        assert name_drop("x", gone, None, False, None) == "unlisted", gone
+    assert name_drop("x", "TV5 Office", "commercial", False, "commercial") is None and name_drop("x", "Microsoft Horticulture Office", "commercial", False, "commercial") is None
+    assert name_drop("x", "Ameerpet Metro Interchange", "train_station", True, "transportation") is None
+    # S-2: the three withheld Hyderabad ids hold, anchored or not, whatever the class (a PG, an owner's initials, a family mansion)
+    pg_ids = frozenset({"ff17dca0", "b7bd9e70", "aac03eb3"})
+    for gvr, oid in (("karthikeya mens PG", "ff17dca0"), ("Gvr building", "b7bd9e70"), ("Singhania Mansion", "aac03eb3")):
+        for anchored in (True, False):
+            assert name_drop("hitec-madhapur", gvr, "commercial", anchored, "commercial", oid, pg_ids) == "withheld", (gvr, anchored)
     for empty in ("B", "H", "T1", "T3", "SB 1", "Sar2", "7-1-222", "Satyanarayana Nilayam 14-20-130", "hospital", "studio", "gurudwara", "Temple",
                   "building", "Villa No. 27", "villa 3"):
         assert name_drop("x", empty, "hospital", True, "medical") == "generic", empty
