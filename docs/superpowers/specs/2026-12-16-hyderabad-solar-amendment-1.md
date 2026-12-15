@@ -38,3 +38,7 @@ These stay in the figures. Each is written into the area's `known_limitations`.
 - Footprints of buildings under construction in the 2023 height source (so shown at the fill height): Financial District 1092; Kokapet-Neopolis 5471, 1175 and 4369.
 - Overlapping polygons that double-count one roof: at most about 0.4 % of an area's capacity.
 - Per area, the capacity-weighted shading loss is recorded beside the per-roof average, because the two differ where large roofs are shaded differently from small ones. Calibration record only.
+
+## Addition, 2026-12-16 (later the same day; nothing above is changed)
+
+Known limitation, kept in the figures and not excluded: Financial District 449 is a footprint of a building under construction (OSM way 1349501285, building=construction, version 1 of 2025-01-08; 7,643 m2 against our 7,642 m2, same centre). It holds 214 kWp, 0.77 % of the area, and loses 61.9 % under the standard tree mask against 2.4 % under the strict one, because the canopy map predates the building work. No total changes.

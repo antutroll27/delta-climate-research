@@ -86,6 +86,7 @@
   "known_limitations": [
     "POWER's hour label is UTC plus a whole number of hours, about 14 minutes from true solar time at this longitude; the chain reads it as solar time. Measured effect: specific yield about 0.1 %; mean shading -0.11 pp on one 600 m HITEC crop. The method is unchanged.",
     "Kept in the figures, not excluded (under construction) idx 1092: a building under construction in the 2023 height source, shown at the fill height.",
+    "Kept in the figures, not excluded (under construction) idx 449: added 2026-12-16 (later than the entries above): OSM way 1349501285, building=construction, version 1 of 2025-01-08, 7,643 m2 against our 7,642 m2, same centre; holds 214 kWp (0.77 % of the area) and loses 61.9 % under the standard tree mask against 2.4 % under the strict one, because the canopy map predates the building work.",
     "Overlapping polygons that double-count one roof are kept: at most about 0.4 % of an area's capacity.",
     "Capacity-weighted mean shading loss 4.94 % beside the per-roof mean 10.59 %: the per-roof mean counts a shed and a tower alike, the capacity-weighted one counts a roof by the power it would carry."
   ],
