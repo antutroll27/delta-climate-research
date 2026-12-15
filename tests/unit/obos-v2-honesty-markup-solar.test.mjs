@@ -82,7 +82,7 @@ test('the Solar side panel: roof table keeps its aria-label and tbody#solList; t
     assert.ok(side.includes(phrase), `tariff note changed: ${phrase.slice(0, 30)}…`);
   }
   assert.ok(side.includes('No solar screen ships for {scope.area.name}. The screen needs footprints, heights and canopy, and this area ships none.'));
-  assert.ok(side.includes('"at least" is the strict-mask floor. Screening only, not bankable.'), 'the method foot lost the floor definition');
+  assert.ok(side.includes('"at least" is the strict-mask floor. Screening only.'), 'the method foot lost the floor definition');
 });
 
 test('ids: each solar pane id the app paints lives once in the v2 solar files', () => {
@@ -112,7 +112,7 @@ test('the print rules: v2 chrome hidden, #solBrief alone, no close button on pap
 test('the brief keeps "Questions to ask your installer" and its footer words', () => {
   const sheets = V2('SolarSheets.astro');
   assert.ok(sheets.includes('Questions to ask your installer'));
-  assert.ok(sheets.includes('Screening estimate · not bankable'));
+  assert.ok(sheets.includes('<span id="brFoot">Screening estimate</span>'));
   assert.equal((sheets.match(/<li>/g) ?? []).length, 6, 'six questions');
 });
 

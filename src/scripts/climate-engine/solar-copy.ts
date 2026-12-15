@@ -63,8 +63,8 @@ export function sharePct(f: number): string {
 export function noteFor(pv: Pick<PvFile, 'tiers'>, defaultNote: string): string {
   const v = pv.tiers.validated;
   if (v === null) return defaultNote;
-  return `Checked against ${plural(v.n, 'real rooftop')} · still a screening estimate · `
-    + `${defaultNote.replace(/^Screening estimate · /, '')}`;
+  const rest = defaultNote.replace(/^Screening estimate(?: · )?/, '');
+  return `Checked against ${plural(v.n, 'real rooftop')} · still a screening estimate${rest && ` · ${rest}`}`;
 }
 
 /* ── the payback sheet's sentences (spec 2026-09-30-solar-roi §4) ──

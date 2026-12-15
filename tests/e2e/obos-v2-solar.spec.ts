@@ -41,7 +41,6 @@ test.describe('@v2 solar', () => {
       && e.parentElement!.classList.contains('interval'))).toBe(true);
     await expect(page.locator('#solPaneFloor')).toContainText('strict roof mask');
     await expect(page.locator('#solPaneConf')).toContainText('Screening');
-    await expect(page.locator('#solPaneConf')).toContainText('not bankable');
     /* H14: the tier word on screen is "screened" here, and the page never says "validated" */
     await expect(page.locator('#solPaneTier')).toHaveText('screened');
     expect(await page.locator('main.obos-v2').evaluate((e) => /\bvalidated\b/i.test((e as HTMLElement).innerText))).toBe(false);
@@ -124,7 +123,7 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solBrief')).toBeVisible();
     await expect(page.locator('#brIdx')).toHaveText(`#${idx}`);
     await expect(page.locator('#brTier')).toHaveText('screened');
-    await expect(page.locator('#brFoot')).toContainText('not bankable');
+    await expect(page.locator('#brFoot')).toHaveText('Screening estimate');
     await expect(page.locator('#brPayAssume')).toContainText('estimate, not a quote');
     await expect(page.locator('#brOutline polygon')).toHaveCount(1);
     await expect(page.locator('#solBrief')).toContainText('Questions to ask your installer');
@@ -136,7 +135,7 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solBrief')).toBeVisible();
     await expect(page.locator('#brClose')).toBeHidden();
     await expect(page.locator('#solBrief')).toContainText('Questions to ask your installer');
-    await expect(page.locator('#brFoot')).toContainText('not bankable');
+    await expect(page.locator('#brFoot')).toHaveText('Screening estimate');
     await page.emulateMedia({ media: 'screen' });
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await expect(page.locator('#solBrief')).toBeHidden();
@@ -173,7 +172,7 @@ test.describe('@v2 solar', () => {
     await page.locator('#bcBrief').click();
     await expect(page.locator('#brTier')).toHaveText('checked');
     await expect(page.locator('#brFoot')).toContainText('Checked against');
-    await expect(page.locator('#brFoot')).toContainText('not bankable');
+    await expect(page.locator('#brFoot')).toContainText('still a screening estimate');
     for (const sel of ['.sl-ward', '[data-v2-card="ward-payback"]', '#solPay', '#solBrief', '#bcSol', '[data-side-pane="solar"]']) {
       const text = await page.locator(sel).evaluate((e) => (e as HTMLElement).textContent ?? '');
       expect(text, `${sel} must never say "validated"`).not.toMatch(/\bvalidated\b/i);

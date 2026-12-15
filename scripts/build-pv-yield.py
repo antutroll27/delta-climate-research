@@ -593,7 +593,7 @@ def main() -> None:
                 "stratum_in_ward": web_stratum(in_ward_sel)} if in_ward_sel is not None else {}),
             "basis": "screening estimate - NASA POWER irradiance, Mumbai packing factor, canopy "
                      "shading from Meta/WRI CHM v2 (A1 mask, crowns 70% opaque, canopy heights carry the model's 3 m MAE, not propagated, 0.5 m grid), "
-                     "no site uncertainty model, not bankable",
+                     "no site uncertainty model",
         }, fh, separators=(",", ":"))
     kb = os.path.getsize(web) / 1024
     print(f"  browser copy         : {os.path.relpath(web, ROOT)}  ({kb:.0f} KB)")

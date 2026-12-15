@@ -209,12 +209,11 @@ test.describe('the solar screen', () => {
     await expect(page.locator('#bcSolNote')).not.toContainText('Screening estimate');
     /* The pane's headline under the chip, and the BRIEF's footer: a chip reading
        "checked" over a line that still opens "Screening", or over a footer that
-       drops "not bankable", is the page contradicting itself (audit 2026-09-07). */
+       drops the screening tier, is the page contradicting itself (audit 2026-09-07). */
     await expect(page.locator('#solPaneConf')).toContainText('Checked');
     await page.locator('#bcBrief').click();
     await expect(page.locator('#brTier')).toHaveText('checked');
     await expect(page.locator('#brFoot')).toContainText('still a screening estimate');
-    await expect(page.locator('#brFoot')).toContainText('not bankable');
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await expect(page.locator('#solBrief')).toBeHidden();
 

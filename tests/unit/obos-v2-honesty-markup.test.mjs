@@ -156,7 +156,7 @@ test('H14/H15: no "validated" and no banned money word on the building card; the
   const v2 = V2('BuildingCardV2.astro');
   assert.ok(!/validated(?! rooftops)/i.test(v2.replace('Never compared with real rooftops yet. The validation study is under way.', '')), 'a solar claim says "validated"');
   assert.ok(!/guarantee|ROI of|returns/i.test(v2), 'a banned money word');
-  assert.ok(v2.includes('Screening estimate · not bankable · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance'));
+  assert.ok(v2.includes('Screening estimate · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance'));
   assert.ok(v2.includes('Work out payback') && v2.includes('Print the installer brief'));
 });
 

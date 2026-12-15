@@ -35,23 +35,28 @@ test('validatedSentence pluralises the same way, many and one', () => {
 });
 
 test('noteFor: screened returns the default note untouched', () => {
-  const DEFAULT = 'Screening estimate · not bankable · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance';
+  const DEFAULT = 'Screening estimate · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance';
   assert.equal(noteFor({ tiers: { validated: null } }, DEFAULT), DEFAULT);
 });
 
 test('noteFor: validated strips the "Screening estimate" prefix and pluralises the roster', () => {
-  const DEFAULT = 'Screening estimate · not bankable · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance';
+  const DEFAULT = 'Screening estimate · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance';
   assert.equal(
     noteFor({ tiers: { validated: MANY } }, DEFAULT),
     'Checked against 31 real rooftops · still a screening estimate · '
-    + 'not bankable · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance',
+    + 'canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance',
   );
   assert.equal(
     noteFor({ tiers: { validated: ONE } }, DEFAULT),
     'Checked against 1 real rooftop · still a screening estimate · '
-    + 'not bankable · canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance',
+    + 'canopy Meta/WRI CHM v2 · 0.5 m grid · NASA POWER irradiance',
   );
   assert.doesNotMatch(noteFor({ tiers: { validated: MANY } }, DEFAULT), /^Screening estimate/);
+  /* the brief's footer is the tier alone: nothing left over, and no dangling separator */
+  assert.equal(
+    noteFor({ tiers: { validated: MANY } }, 'Screening estimate'),
+    'Checked against 31 real rooftops · still a screening estimate',
+  );
 });
 
 /* THE FLOOR UNDER A ROUNDED SHARE. The card's tree line and the brief's
