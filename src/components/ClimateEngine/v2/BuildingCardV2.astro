@@ -62,7 +62,7 @@ const promisesPayback = declaresOptional(scope.key, 'pv') && hasBasis;
       <div class="bc-h"><span class="bleed" aria-hidden="true"><Sym shape="square" c="solar" kind="modelled" size={40} /></span><span>Rooftop solar</span><span id="bcSolTier" class="bc-tier">screened</span></div>
       {/* A POLYGON THE SOLAR FILE LISTS AS NOT A ROOF (open ground in the footprint layer): paintSolarCard sets data-notroof on this section and unhides this line;
           the CSS hides every other part, so the card prints no solar figure for it. */}
-      <p class="bc-sol-notroof" id="bcSolNotRoof" hidden>Not counted: this outline is open ground, not a roof.</p>
+      <p class="bc-sol-notroof" id="bcSolNotRoof" hidden>Not counted: this outline is open ground or water, not a roof.</p>
       <dl>
         <div class="sol-kwp"><dt>Installable</dt><dd id="bcSolKwp" class="sun">—</dd></div>
         <div class="sol-kwh"><dt>Yield</dt><dd id="bcSolKwh">—</dd></div>

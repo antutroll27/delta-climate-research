@@ -229,3 +229,52 @@ export function surplusText(sizeKw: number, share: readonly [number, number], ta
   }
   return `${lead}, credited at ${rate(credit)} per kWh, not your ${rate(tariff)} tariff.`;
 }
+
+/**
+ * HYDERABAD'S AREA-SHADE SENTENCE. The headline loss on a roof card and in the pane is the AVERAGE ROOF's percentage; the area's GWh figure
+ * printed straight after it invited a reader to multiply the two, which is wrong (a roof's loss is weighted by what it would have made).
+ * This sentence carries its own percentage, over the area's energy, and the strict-mask floor the prereg requires wherever a headline loss appears.
+ *
+ * `strictShadeGwh`: the strict-mask floor in GWh, summed over the COUNTED roofs as kwh / (1 - loss) * loss_strict (kwh is net of the headline
+ * loss, so dividing it back out gives the unshaded yield). A roof with loss = 1 makes nothing and its unshaded yield cannot be recovered, so it
+ * adds nothing here (it cannot be guarded any other way without inventing a number).
+ */
+export function strictShadeGwh(pv: Pick<PvFile, 'kwh' | 'loss' | 'loss_strict'>, rows: readonly number[]): number {
+  let kwh = 0;
+  for (const i of rows) {
+    const keep = 1 - pv.loss[i];
+    if (keep > 0) kwh += pv.kwh[i] / keep * pv.loss_strict[i];
+  }
+  return kwh / 1e6;
+}
+
+/** "Across the whole area, shade costs about 4.8 GWh a year, 7% of what these roofs would make without it, or at least 2.6 GWh under a strict roof mask."
+    `em` wraps the three figures (the pane bolds them; the legend block prints them plain). */
+export function areaShadeSentence(t: Pick<PvFile['totals'], 'shading_loss_gwh_yr' | 'generation_gwh_yr'>, strictGwh: number,
+  em: (figure: string) => string = (f) => f): string {
+  const lost = t.shading_loss_gwh_yr, would = t.generation_gwh_yr + lost;
+  const pct = would > 0 ? Math.round(100 * lost / would) : 0;
+  return `Across the whole area, shade costs about ${em(`${lost.toFixed(1)} GWh`)} a year, ${em(`${pct}%`)} of what these roofs would make without it, `
+    + `or at least ${em(`${strictGwh.toFixed(1)} GWh`)} under a strict roof mask.`;
+}
+
+/** The pane's roof count for Hyderabad: "8,421 mapped roofs", and, when the file lists polygons that are not roofs, one parenthesis saying so
+    (the page's own count of buildings includes them: "8,422 real buildings"). `n` is the real roofs, `left` the outlines left out. */
+export function mappedRoofsText(n: number, left: number): string {
+  const out = left === 0 ? '' : left === 1 ? ' (1 outline is left out because it is not a roof)' : ` (${left.toLocaleString()} outlines are left out because they are not roofs)`;
+  return `${n.toLocaleString()} mapped roofs${out}`;
+}
+
+/**
+ * THE BASIS TEXT A HYDERABAD BRIEF AND DOWNLOAD PRINT, in plain words. The data file's own `basis` is the laboratory's record ("A1 mask",
+ * "the shading record") and stays as it is; the app prints this instead, built from the file's own numbers where it has them. Every fact in it is
+ * the file's (tests/unit/hyderabad-solar-text.test.mjs pins each against the shipped basis text, so a changed file cannot drift from this unseen).
+ */
+export function hyderabadBasis(pv: Pick<PvFile, 'packing_factor' | 'tiers'>): string {
+  const [lo, hi] = pv.tiers.yield_bracket_kwh_per_kwp;
+  return 'Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024. Shading comes from the Meta and World Resources Institute canopy-height map '
+    + '(0.5 m grid), with tree crowns treated as 70% opaque; its tree heights are typically about 3 m out, and that error is not carried into the figures. '
+    + `The share of each roof that can take panels (${Math.round(pv.packing_factor * 100)}%) comes from a published study of Mumbai buildings. `
+    + `The yearly yield of ${lo.toLocaleString('en-US')} to ${hi.toLocaleString('en-US')} kWh per kWp rests on the Global Solar Atlas alone: no measured rooftop in or near this city backs it. `
+    + 'Shading is worked out on flat ground. There is no model of site-level uncertainty.';
+}

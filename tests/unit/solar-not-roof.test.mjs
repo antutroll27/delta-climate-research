@@ -84,7 +84,7 @@ test('the app: every list, count and download is over real roofs, and the card p
 
 test('the card markup carries the one line, hidden until a not-roof is open, and the CSS hides every figure beside it', () => {
   const astro = readFileSync('src/components/ClimateEngine/v2/BuildingCardV2.astro', 'utf8');
-  assert.match(astro, /<p class="bc-sol-notroof" id="bcSolNotRoof" hidden>Not counted: this outline is open ground, not a roof\.<\/p>/);
+  assert.match(astro, /<p class="bc-sol-notroof" id="bcSolNotRoof" hidden>Not counted: this outline is open ground or water, not a roof\.<\/p>/);
   const css = readFileSync('src/styles/obos-v2/screens/building.css', 'utf8');
   assert.match(css, /\.bc-sol\[data-notroof\] > :not\(\.bc-h\):not\(\.bc-sol-notroof\)/);
   assert.match(css, /\.bc-sol\[data-notroof\] \.bc-tier/);

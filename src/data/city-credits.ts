@@ -172,8 +172,17 @@ const HYDERABAD_STACK: readonly CreditEntry[] = Object.freeze([
   line(['Height cross-check: ', link('UT-GLOBUS', 'https://zenodo.org/records/11156602'),
     ' (Zenodo 11156602), compared during research; never blended into a height'], CC_BY_4),
   line(['Water, green and roads © OpenStreetMap contributors via ', link('Overture Maps', 'https://overturemaps.org')], ODBL),
-  line(['Canopy height: Meta and World Resources Institute, CHMv2 (2026); source imagery © 2016 Vantor'], CC_BY_4,
-    'tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area'),
+  /* The canopy map is also what shades the roofs in the rooftop-solar screen, not only where trees are drawn. */
+  line(['Canopy height: Meta and World Resources Institute, CHMv2 (2026); source imagery © 2016 Vantor. Also used to work out the shading on roofs in the rooftop-solar screen'], CC_BY_4,
+    'tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area; the same grid shades roofs in the solar screen'),
+  /* SUNLIGHT AND YIELD, for the rooftop-solar screen (listed for the city: it ships in every area once the eight are in). NASA POWER's own requested wording
+     (power.larc.nasa.gov/docs/referencing, read 2026-12-16) is its general reference, below; NASA asks the service version and access date too, which
+     the pv files do not record, so they are not invented here. The Global Solar Atlas is CC BY 4.0, credited in the words its operator gives. */
+  line(['Sunlight: The data was obtained from the National Aeronautics and Space Administration (NASA) Langley Research Center\'s ',
+    link('Prediction Of Worldwide Energy Resources (POWER)', 'https://power.larc.nasa.gov/'), ' project funded through the NASA Earth Science Division (hourly irradiance, 2020 to 2024)']),
+  line([link('Global Solar Atlas 2.0', 'https://globalsolaratlas.info/'), ', a free, web-based application developed and operated by Solargis s.r.o. on behalf of the World Bank Group, '
+    + 'utilizing Solargis data, with funding provided by the Energy Sector Management Assistance Program (ESMAP): the long-term yield that bounds the rooftop-solar screen'], CC_BY_4,
+    'long-term values read at one point, scaled to small-rooftop losses and rounded to a yield bracket'),
   SENTINEL,
   line(['Ground: ' + GLO30_NOTICE + ', ', { slotId: 'terrLab', text: 'indicative' }], null,
     'a surface model (roofs and canopy included), averaged onto the model grid'),

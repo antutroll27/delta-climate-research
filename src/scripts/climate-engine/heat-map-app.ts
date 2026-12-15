@@ -85,7 +85,7 @@ import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
-import { wardSummary, validatedSentence, unvalidatedRung, noScreenSentence, areaNoun, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf } from './solar-copy.ts';
+import { wardSummary, validatedSentence, unvalidatedRung, noScreenSentence, areaNoun, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf, strictShadeGwh, areaShadeSentence, mappedRoofsText, hyderabadBasis } from './solar-copy.ts';
 import { costBasisFor } from './solar-cost.ts';
 import { asPvFile, isNotRoof, roofRows } from './pv-file.ts';
 import { CITY_MAP_CREDIT, joinMapCredits } from '../../data/city-credits.ts';
@@ -1051,6 +1051,9 @@ export function mountHeatMap(): () => void {
      tier in prose ("Screening estimate · …"), so it cannot stay
      frozen while the chip above it says the roof has been checked. */
   const SOL_NOTE_DEFAULT = el('bcSolNote')?.textContent ?? '';
+  /* the height step's two sentences (BuildingCardV2.astro carries the first; the second is for an area whose heights were checked). Both end in the space before the button. */
+  const SURE_HEIGHT_DEFAULT = el('bcSure')?.querySelector('[data-limit="height"]')?.firstChild?.textContent ?? '';
+  const SURE_HEIGHT_CHECKED = 'Building heights were checked against laser returns for the area as a whole, not for this roof. A survey or a drone pass fixes it. ';
   /* The ladder's two "narrows to" sentences, as the markup wrote them (Kolkata's). A city whose
      bands nobody measured gets the same fix without the figure (`ladderFix`). */
   const FIX_DEFAULT = {
@@ -1113,6 +1116,12 @@ export function mountHeatMap(): () => void {
     for (const rung of ['roof', 'irradiance'] as const) {
       const fix = el('bcSure')?.querySelector(`[data-fix="${rung}"]`);
       if (fix) fix.textContent = ladderFix(rung, SCOPE.city.id, FIX_DEFAULT[rung]);
+    }
+    /* The height step of "How sure": where the area's heights were checked (the card's Checked badge, which only the laser-checked rung wears), it says what
+       the check was; everywhere else it keeps the original sentence. The badge word is read from the cell the card painted just before this. */
+    const heightStep = el('bcSure')?.querySelector<HTMLElement>('[data-limit="height"]');
+    if (heightStep?.firstChild?.nodeType === Node.TEXT_NODE) {
+      heightStep.firstChild.textContent = el('bcH')?.getAttribute('data-heights-badge') === 'Checked' ? SURE_HEIGHT_CHECKED : SURE_HEIGHT_DEFAULT;
     }
     const v = pv.tiers.validated;
     const tier = tierOf(pv);
@@ -1204,7 +1213,7 @@ export function mountHeatMap(): () => void {
       if (pay) { payAssume.textContent = `${pay.assume} · ${ESTIMATE_TAG}`; payAssume.removeAttribute('hidden'); }
       else payAssume.setAttribute('hidden', '');
     }
-    setText('brBasis', pv.basis);
+    setText('brBasis', hydSolar() ? hyderabadBasis(pv) : pv.basis);
     setText('brFoot', noteFor(pv, BRIEF_FOOT_DEFAULT));
     /* THE LADDER, COPIED OUT OF THE CARD. Each rung is cloned so the "Ask about
        this" button can be dropped from the copy without touching the live one:
@@ -1330,6 +1339,8 @@ export function mountHeatMap(): () => void {
    * indices, and `label` names the ward wherever a figure is printed. Without a
    * polygon it is every roof and the file's own `totals`, as before.
    */
+  /** Hyderabad's solar copy differs from Kolkata's in a few places (the area-shade sentence, the roof count, the basis text); Kolkata's text is untouched. */
+  const hydSolar = (): boolean => splitKey(state.ward).city === 'hyderabad';
   function pvScope(pv: PvFile): { t: PvFile['totals']; s: PvFile['stratum']; n: number; rows: readonly number[]; label: string } {
     const sc = wardMask && pv.totals_in_ward && pv.stratum_in_ward
       ? { t: pv.totals_in_ward, s: pv.stratum_in_ward, n: wardMask.inWardCount, rows: wardRows(wardMask, pv.kwp.length), label: wardMask.name }
@@ -1373,7 +1384,10 @@ export function mountHeatMap(): () => void {
       /* mean_loss is the UNWEIGHTED mean over roofs (the laboratory's "all roofs: total
          mean"); the ward's energy loses less, so the sentence says "the average roof"
          and prints the GWh for the ward. */
-      setText(`${pre}Floor`, `Shading costs ${t.shading_loss_gwh_yr.toFixed(1)} GWh a year. On the average roof it takes `
+      /* HYDERABAD: the average roof's percentage, then the area's own sentence (its own percentage and the strict floor); never the bare GWh straight after it. */
+      setText(`${pre}Floor`, hydSolar()
+        ? `On the average roof, shade takes ${(t.mean_loss * 100).toFixed(1)}% of the yield, at least ${(t.mean_loss_strict * 100).toFixed(1)}% under a strict roof mask. ${areaShadeSentence(t, strictShadeGwh(pv, rows))}`
+        : `Shading costs ${t.shading_loss_gwh_yr.toFixed(1)} GWh a year. On the average roof it takes `
         + `${(t.mean_loss * 100).toFixed(1)}% of the yield, at least ${(t.mean_loss_strict * 100).toFixed(1)}% under a strict roof mask.`);
       setHTML(`${pre}Kwh`, `${t.generation_gwh_yr.toFixed(1)}<small>GWh/yr · floor</small>`);
       worthRow(`${pre}Rs`, tariff !== null);
@@ -1532,12 +1546,13 @@ export function mountHeatMap(): () => void {
        the roofs between the boundary and the square's edge are drawn, shaded and
        shading, and are in no figure here. */
     const where = wardMask ? ` in ${escHtml(wardMask.name)}` : '';
-    sum.innerHTML = `<b>${t.capacity_mwp.toFixed(1)} MWp</b> installable across <b>${n.toLocaleString()}</b> real roofs${where}, `
+    const hyd = hydSolar();
+    sum.innerHTML = `<b>${t.capacity_mwp.toFixed(1)} MWp</b> installable across ${hyd ? `<b>${mappedRoofsText(n, pv.not_roof?.length ?? 0)}</b>` : `<b>${n.toLocaleString()}</b> real roofs`}${where}, `
       + `the floor of a <b>${t.capacity_mwp_range[0].toFixed(1)}–${t.capacity_mwp_range[1].toFixed(1)} MWp</b> interval. `
       + `<b>${Math.round(s.share_losing_5pct * 100)}%</b> of the roofs that could carry ${s.threshold_kwp} kWp or more lose at least 5% of their yield to shade. `
       + `On the average roof, shading takes <b>${(t.mean_loss * 100).toFixed(1)}%</b> of the yield — <b>at least ${(t.mean_loss_strict * 100).toFixed(1)}%</b> `
       + `under a strict roof mask; trees are <b>${(t.mean_loss_trees * 100).toFixed(1)} points</b> of it. `
-      + `Across the ${NOUN} that is <b>${t.shading_loss_gwh_yr.toFixed(1)} GWh</b> a year.`
+      + (hyd ? areaShadeSentence(t, strictShadeGwh(pv, rows), (f) => `<b>${f}</b>`) : `Across the ${NOUN} that is <b>${t.shading_loss_gwh_yr.toFixed(1)} GWh</b> a year.`)
       + (wardMask ? ` The ${(pv.kwp.length - (pv.not_roof?.length ?? 0) - n).toLocaleString()} roofs outside the boundary are drawn as context and counted in none of this; the best-roofs list is the ward's, and the download marks every roof <code>in_ward</code>.` : '');
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The ward's ten best, never a neighbour's: the list is "this ward's roofs". */
@@ -1569,7 +1584,7 @@ export function mountHeatMap(): () => void {
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The receipt travels with every row: a sorted sheet keeps it. Written once
        on row 0, it survived only while the sheet stayed in this order. */
-    const basis = `"${pv.basis.replace(/"/g, '""')}"`;
+    const basis = `"${(hydSolar() ? hyderabadBasis(pv) : pv.basis).replace(/"/g, '""')}"`;
     const tier = tierOf(pv);
     const rowPairs = (i: number): Array<[string, string | number]> => {
       const b = byIdx.get(i);

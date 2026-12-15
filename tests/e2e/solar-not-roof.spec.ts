@@ -10,7 +10,7 @@ import { openV2 } from './obos-v2-helpers';
 const openSolar = (page: Page): Promise<void> => page.locator('.nav-item[data-section="solar"]').click({ position: { x: 30, y: 22 } });
 const pvOf = (area: string): { kwp: number[]; kwh: number[]; not_roof?: number[] } =>
   JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/heat-map/data/pv-${area}.json`, import.meta.url)), 'utf8'));
-const LINE = 'Not counted: this outline is open ground, not a roof.';
+const LINE = 'Not counted: this outline is open ground or water, not a roof.';
 
 for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038]] as const) {
   test(`@v2 a polygon the ${area} solar file lists as not a roof: one plain line on the card, no figure, never in the list or the download, and the roof count is the real roofs`, async ({ page }) => {
@@ -26,7 +26,11 @@ for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038]] a
     await expect(page.locator('#solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
 
     /* the roof count, wherever the pane states one, is over real roofs */
-    await expect(page.locator('#solPaneSum')).toContainText(`across ${roofs.toLocaleString('en-US')} real roofs`);
+    await expect(page.locator('#solPaneSum')).toContainText(`across ${roofs.toLocaleString('en-US')} mapped roofs (1 outline is left out because it is not a roof)`);
+    await expect(page.locator('#solPaneSum')).not.toContainText('real roofs');
+    /* the area's shade sentence: its own percentage and the strict floor, never the bare GWh after the average-roof figure */
+    await expect(page.locator('#solPaneSum')).toContainText(/Across the whole area, shade costs about [\d.]+ GWh a year, \d+% of what these roofs would make without it, or at least [\d.]+ GWh under a strict roof mask\./);
+    await expect(page.locator('#solPaneFloor')).toContainText(/On the average roof, shade takes [\d.]+% of the yield, at least [\d.]+% under a strict roof mask\. Across the whole area, shade costs about/);
     await expect(page.locator('#solPaneBig')).toContainText(`of ${roofs.toLocaleString('en-US')} roofs`);
     /* the best-roofs list never carries it */
     const ids = await page.locator('#solList tr[data-idx]').evaluateAll((rows) => rows.map((r) => Number((r as HTMLElement).dataset.idx)));
@@ -60,3 +64,80 @@ for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038]] a
     await expect(page.locator('#bcBrief')).toBeVisible();
   });
 }
+
+/* F1 (final review): the phone peek's `.bc-sol { display: block }` must not show solar figures for an area with no solar file. Measured 16 Dec: the
+   `hidden` attribute wins (Tailwind's base layer), both on a direct load and after an in-place switch. Kept as a regression check. A roof is chosen
+   through the list's own delegate (a map tap is a pixel hunt on this canvas), with a row added by the test, since an area with no file has none. */
+test.describe('phone 390x844', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const quiet = async (page: Page): Promise<void> => { await page.addInitScript(() => { try { sessionStorage.setItem('obos:entry-note-seen', '1'); sessionStorage.setItem('obos:rotate-nudge-dismissed', '1'); } catch { /* none */ } }); };
+  const pickAnyRoof = async (page: Page, idx: number): Promise<void> => {
+    await page.evaluate((i) => { const tr = document.createElement('tr'); tr.dataset.idx = String(i); tr.tabIndex = 0; document.querySelector('#solList')!.appendChild(tr); tr.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, idx);
+    await expect(page.locator('#bcard')).toBeVisible({ timeout: 30_000 });
+  };
+  const solarVisible = (page: Page): Promise<boolean> => page.evaluate(() => {
+    const vis = (e: Element | null): boolean => e !== null && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    return vis(document.querySelector('#bcSol')) || vis(document.querySelector('#bcSolKwp'));
+  });
+
+  test('@v2 a roof card on an area with no solar file shows no solar block on a phone, on a direct load', async ({ page }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(30_000);
+    await quiet(page);
+    await openV2(page, '/heat-map/in/bengaluru/mg-road/');
+    await pickAnyRoof(page, 100);
+    await expect(page.locator('#bcard')).toHaveAttribute('data-peek', '1');
+    await expect(page.locator('#bcSol')).toBeHidden();
+    expect(await solarVisible(page)).toBe(false);
+  });
+
+  test('@v2 a roof card after an in-place switch to an area whose solar file did not load shows no stale solar block on a phone', async ({ page }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(30_000);
+    const [first, second] = ['jubilee-hills', 'gachibowli-iiit'];
+    await quiet(page);
+    await page.route(`**/heat-map/data/pv-${second}.json`, (r) => r.fulfill({ status: 404, body: 'no' }));
+    await openV2(page, `/heat-map/in/hyderabad/${first}/`);
+    await page.locator('[data-v2-menu]').click();
+    await page.locator('#v2Drawer .nav-item[data-section="solar"]').click();
+    await page.locator('[data-v2-menu]').click();
+    await page.locator('#v2Drawer #solList tr[data-idx]').first().click();
+    await expect(page.locator('#bcard')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('#bcSolKwp')).toContainText('kWp');
+    await page.evaluate((k) => document.dispatchEvent(new CustomEvent('obos:open-area', { detail: { key: k } })), `in/hyderabad/${second}`);
+    await expect(page.locator('main.obos-v2')).toHaveAttribute('data-area', `in/hyderabad/${second}`, { timeout: 60_000 });
+    await expect(page.locator('#solPaneSum')).toHaveText(/could not be loaded/, { timeout: 60_000 });
+    await pickAnyRoof(page, 100);
+    await expect(page.locator('#bcSol')).toBeHidden();
+    expect(await solarVisible(page)).toBe(false);
+  });
+
+  test('@v2 [H] Hyderabad phone peek keeps the "Rooftop solar" heading and its SCREENED chip, and "How sure" names what the height check was', async ({ page }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(30_000);
+    await quiet(page);
+    await openV2(page, '/heat-map/in/hyderabad/jubilee-hills/');
+    await page.locator('[data-v2-menu]').click();
+    await page.locator('#v2Drawer .nav-item[data-section="solar"]').click();
+    await page.locator('[data-v2-menu]').click();
+    await page.locator('#v2Drawer #solList tr[data-idx]').first().click();
+    await expect(page.locator('#bcard')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('#bcard')).toHaveAttribute('data-peek', '1');
+    await expect(page.locator('#bcSol > .bc-h')).toBeVisible();
+    await expect(page.locator('#bcSol > .bc-h')).toContainText('Rooftop solar');
+    await expect(page.locator('#bcSolTier')).toBeVisible();
+    await expect(page.locator('#bcSolTier')).toHaveText('screened');
+    /* nothing runs off the card: the peek's width holds */
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const checked = (await page.locator('#bcH').getAttribute('data-heights-badge')) === 'Checked';
+    await page.locator('#bcExpand').click();
+    await page.locator('#bcSure summary').click();
+    const step = page.locator('#bcSure [data-limit="height"]').first();
+    if (checked) {
+      await expect(step).toContainText('Building heights were checked against laser returns for the area as a whole, not for this roof.');
+      await expect(step).not.toContainText('Building height unverified');
+    } else {
+      await expect(step).toContainText('Building height unverified for this roof.');
+    }
+  });
+});
