@@ -292,6 +292,56 @@ def forcing_gate_from(summary: dict[str, Any], data: dict[str, Any], city: PvCit
             "peak_hour_bounds": [11, 13], "passed": True}
 
 
+NOT_ROOFS_PATH = os.path.join(ROOT, "data", "cities", "hyderabad", "solar-not-roofs.json")
+AMENDMENT = "docs/superpowers/specs/2026-12-16-hyderabad-solar-amendment-1.md"
+#: A footprint area in the building file is rounded to 0.1 m2; the list carries the same rounding. 0.06 absorbs it and nothing else.
+AREA_MATCH_TOL_M2 = 0.06
+
+
+def load_not_roofs() -> dict[str, Any]:
+    with open(NOT_ROOFS_PATH) as fh:
+        doc: dict[str, Any] = json.load(fh)
+    return doc
+
+
+def not_roof_indices(doc: dict[str, Any], ward: str, area_m2: npt.NDArray[np.float64]) -> list[int]:
+    """The polygons of `ward` that Amendment 1 excludes. REFUSES (SystemExit) when an index is out of range or the footprint at that
+    index no longer has the area the list recorded, so a rebuilt building file cannot silently exclude the wrong roof."""
+    out: list[int] = []
+    for e in doc["not_roofs"]:
+        if e["area"] != ward:
+            continue
+        i = int(e["idx"])
+        if not 0 <= i < len(area_m2):
+            sys.exit(f"  not-roofs: {ward} idx {i} is outside the {len(area_m2)} buildings")
+        if abs(float(area_m2[i]) - float(e["footprint_m2"])) > AREA_MATCH_TOL_M2:
+            sys.exit(f"  not-roofs: {ward} idx {i} has footprint {area_m2[i]:.1f} m2, the list says {e['footprint_m2']} m2 -- "
+                     f"the building file changed; refusing to exclude whatever is there now")
+        out.append(i)
+    return sorted(out)
+
+
+def limitation_lines(doc: dict[str, Any], ward: str) -> list[str]:
+    """Known limitations recorded in the list for `ward` (uncertain or under-construction polygons, and the overlap note)."""
+    lines = [f"Kept in the figures, not excluded ({e['kind'].replace('_', ' ')}) idx {', '.join(str(i) for i in e['idx'])}: {e['note']}."
+             for e in doc["known_limitations"] if e["area"] == ward]
+    return lines + [str(doc["overlap_limitation"])]
+
+
+def gates_without(loss_raster: npt.NDArray[np.float64], loss_polygon: npt.NDArray[np.float64], no_pixels: list[int],
+                  incl: npt.NDArray[np.bool_]) -> dict[str, Any]:
+    """The raster-against-polygon cross-check (gate 1) with the excluded roofs left out. Same definition as the shading run's: the
+    buildings that have raster pixels, mean loss and the share losing >= 5 %; tolerances 1.0 pp and 3.0 pp."""
+    has = np.ones(len(loss_raster), dtype=np.bool_)
+    has[no_pixels] = False
+    sel = has & incl
+    d_mean = abs(float(loss_raster[sel].mean()) - float(loss_polygon[sel].mean())) * 100.0
+    d_share = abs(float((loss_raster[sel] >= 0.05).mean()) - float((loss_polygon[sel] >= 0.05).mean())) * 100.0
+    return {"mean_diff_pp": round(d_mean, 3), "mean_margin_pp": round(1.0 - d_mean, 3),
+            "share_diff_pp": round(d_share, 3), "share_margin_pp": round(3.0 - d_share, 3),
+            "pass": bool(d_mean <= 1.0 and d_share <= 3.0), "buildings": int(sel.sum())}
+
+
 def flat_ground_note_pp(delta_pp: float) -> float | None:
     """The browser file's optional `flat_ground_note_pp`: the signed change in mean total loss (real ground minus flat), in pp,
     when its MAGNITUDE exceeds 1.0 pp on the UNROUNDED value, else None (the key is then left out). Rounded to 2 decimals, and to as
@@ -389,6 +439,23 @@ def _self_check() -> None:
             pass
         else:
             raise AssertionError(f"a forcing check that fails must refuse the run: {args}")
+    # Amendment 1: the exclusion list is read against the footprint areas and refuses a mismatch.
+    doc = {"not_roofs": [{"area": "a", "idx": 1, "footprint_m2": 50.0}, {"area": "b", "idx": 0, "footprint_m2": 9.0}],
+           "known_limitations": [{"area": "a", "idx": [0], "kind": "uncertain", "note": "n"}], "overlap_limitation": "o"}
+    areas = np.array([10.0, 50.04, 70.0])
+    assert not_roof_indices(doc, "a", areas) == [1] and not_roof_indices(doc, "c", areas) == []
+    for bad_area in (np.array([10.0, 51.0, 70.0]), np.array([10.0])):
+        try:
+            not_roof_indices(doc, "a", bad_area)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError("a changed footprint, or an index out of range, must refuse")
+    assert limitation_lines(doc, "a")[-1] == "o" and len(limitation_lines(doc, "a")) == 2
+    real = load_not_roofs()
+    assert sorted((e["area"], e["idx"]) for e in real["not_roofs"]) == [("gachibowli-iiit", 2038), ("hussain-sagar", 1694), ("jubilee-hills", 2708)]
+    g = gates_without(np.array([0.10, 0.02, 0.50]), np.array([0.11, 0.02, 0.0]), [], np.array([True, True, False]))
+    assert g["buildings"] == 2 and g["pass"] and abs(g["mean_diff_pp"] - 0.5) < 1e-9
     # The flat-ground note: absent at or below 1 pp, signed above it, never rounded down onto 1.0.
     assert flat_ground_note_pp(1.0) is None and flat_ground_note_pp(-0.999) is None and flat_ground_note_pp(0.0) is None
     assert flat_ground_note_pp(1.234) == 1.23 and flat_ground_note_pp(-2.0) == -2.0
@@ -520,7 +587,23 @@ def main() -> None:
     kwp = usable / M2_PER_KWP
     kwh = kwp * y * (1.0 - loss)
 
-    print(f"\n  {len(area)} buildings · gross roof {area.sum()/1e4:.1f} ha "
+    # AMENDMENT 1 (Hyderabad only): polygons that are not roofs have kWp and kWh of 0, keep their measured shading, and are out of every
+    # total, mean, share and stratum. The arrays keep one entry per building.
+    n_buildings = len(area)
+    incl: npt.NDArray[np.bool_] = np.ones(n_buildings, dtype=np.bool_)
+    not_roofs_doc: dict[str, Any] | None = None
+    excl_idx: list[int] = []
+    before: dict[str, Any] = {}
+    if city is not KOLKATA:
+        not_roofs_doc = load_not_roofs()
+        excl_idx = not_roof_indices(not_roofs_doc, args.ward, area)
+    if excl_idx:
+        before = {"capacity_mwp": round(float(kwp.sum()) / 1000, 3), "generation_gwh_yr": round(float(kwh.sum()) / 1e6, 3),
+                  "roofs": [{"idx": i, "kwp": round(float(kwp[i]), 3), "kwh_yr": round(float(kwh[i]), 0)} for i in excl_idx]}
+        incl[excl_idx] = False
+        area, usable, kwp, kwh = (np.where(incl, v, 0.0) for v in (area, usable, kwp, kwh))
+
+    print(f"\n  {n_buildings} buildings · gross roof {area.sum()/1e4:.1f} ha "
           f"· usable {usable.sum()/1e4:.1f} ha at packing {PACKING_FACTOR}")
     print(f"  installable capacity : {kwp.sum()/1000:.2f} MWp")
     print(f"  annual generation    : {kwh.sum()/1e6:.2f} GWh/yr")
@@ -528,7 +611,7 @@ def main() -> None:
     print(f"  ...at packing {lo}-{hi}  : {kwp.sum()/1000:.2f}-{kwp.sum()/1000/lo*hi:.2f} MWp, "
           f"{kwh.sum()/1e6:.2f}-{kwh.sum()/1e6/lo*hi:.2f} GWh/yr  (we quote the floor)")
     print(f"  lost to shading      : {(kwp*y).sum()/1e6 - kwh.sum()/1e6:.2f} GWh/yr "
-          f"({loss.mean()*100:.2f}% mean)")
+          f"({loss[incl].mean()*100:.2f}% mean)")
 
     def web_totals(sel: npt.NDArray[np.bool_]) -> dict[str, Any]:
         """The ward panel's totals over the roofs in `sel` — ONE definition, so the
@@ -561,7 +644,7 @@ def main() -> None:
             sys.exit("  the shading artefact has no flat_ground_sensitivity block -- rerun measure-pv-tree-shading.py")
         note_pp = flat_ground_note_pp(float(ground["delta_mean_total_pp_unrounded"]))
 
-    every_roof: npt.NDArray[np.bool_] = np.ones(len(area), dtype=np.bool_)
+    every_roof: npt.NDArray[np.bool_] = incl
     in_ward_sel: npt.NDArray[np.bool_] | None = None
 
     # WARD 68 (2026-10-02): for a ward with an administrative polygon the per-building
@@ -589,6 +672,32 @@ def main() -> None:
         print(f"  in the ward polygon  : {int(sel.sum())} roofs · "
               f"{kwp[sel].sum()/1000:.2f} MWp · {kwh[sel].sum()/1e6:.2f} GWh/yr")
 
+    extra_cal: dict[str, Any] = {}
+    if city is not KOLKATA:
+        assert not_roofs_doc is not None
+        cw = float((kwp * loss).sum() / kwp.sum())
+        pr = float(loss[incl].mean())
+        limitations = limitations + limitation_lines(not_roofs_doc, args.ward) + [
+            f"Capacity-weighted mean shading loss {cw*100:.2f} % beside the per-roof mean {pr*100:.2f} %: the per-roof mean counts a shed "
+            f"and a tower alike, the capacity-weighted one counts a roof by the power it would carry."]
+        extra_cal["capacity_weighted_shading_loss"] = {"capacity_weighted": round(cw, 4), "per_roof_mean": round(pr, 4),
+                                                       "basis": "sum(kWp x total loss) / sum(kWp), and the plain mean, over the counted roofs"}
+        if excl_idx:
+            with open(os.path.join(ROOT, "data", "calibration", f"pv-shading-{args.ward}.json")) as fh:
+                poly_art = json.load(fh)
+            extra_cal["not_roofs"] = {
+                "amendment": AMENDMENT,
+                "excluded": [{**e, **{"idx": int(e["idx"])}} for e in not_roofs_doc["not_roofs"] if e["area"] == args.ward],
+                "before_exclusion": before,
+                "note": "kWp and kWh are 0 for these polygons and they are out of every total, mean, share and stratum; their shading values are as "
+                        "measured. The shading gates are evaluated on ALL polygons as registered (see the shading record); "
+                        "gates_without_excluded repeats the raster-against-polygon cross-check without them so any change is visible. "
+                        "The sun-fall gate is a property of the whole scene and is not repeated.",
+                "gates_without_excluded": gates_without(loss_b, np.asarray(poly_art["per_building_loss"], dtype=float),
+                                                        [int(i) for i in sh["buildings_without_pixels_idx"]], incl),
+                "gates_on_all_polygons": {"mean_diff_pp": sh["cross_check"]["abs_diff_pp"], "share_diff_pp": sh["cross_check"]["abs_diff_share_pp"]}}
+            print(f"  not roofs excluded   : {excl_idx} (before: {before['capacity_mwp']} MWp, {before['generation_gwh_yr']} GWh/yr)")
+
     if args.check:
         print("\n  --check: not written")
         return
@@ -615,7 +724,7 @@ def main() -> None:
                                   "reference": city.yield_reference},
                 "forcing_gate": forcing,
                 "prediction_P1_specific_yield_1400_1520": {"value": round(y, 1), "holds": 1400.0 <= y <= 1520.0},
-                "known_limitations": limitations} if city is not KOLKATA else {}),
+                "known_limitations": limitations, **extra_cal} if city is not KOLKATA else {}),
             # Stratified by installable size, because the all-roofs statistics are
             # carried by buildings nobody will ever fit a system to: the worst-shaded
             # roof in Ballygunge is a 16 m2 shed. Short and surrounded is one condition,
@@ -685,6 +794,8 @@ def main() -> None:
             "tiers": tiers_block(existing_web, city),
             # Hyderabad only, and only when real ground moves the mean total loss by more than 1 pp (spec "Flat ground").
             **({"flat_ground_note_pp": note_pp} if note_pp is not None else {}),
+            # Amendment 1 (Hyderabad only, and only when something is excluded): the polygons that are not roofs. Their kwp/kwh are 0 above.
+            **({"not_roof": excl_idx} if excl_idx else {}),
             # A5: the ward panel prints the laboratory's numbers, never re-derived in the browser
             "totals": web_totals(every_roof),
             "stratum": web_stratum(every_roof),
