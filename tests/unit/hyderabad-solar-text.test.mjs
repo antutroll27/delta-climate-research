@@ -106,6 +106,8 @@ test('Hyderabad\'s credits name NASA POWER and the Global Solar Atlas (CC BY 4.0
   const gsa = CITY_CREDITS.hyderabad.find((e) => e.kind === 'line' && e.parts.some((p) => typeof p !== 'string' && p.text === 'Global Solar Atlas 2.0'));
   assert.equal(gsa.licence.text, 'CC BY 4.0');
   assert.ok(gsa.modified && gsa.modified.length > 0, 'CC BY asks for a statement of changes');
-  assert.match(hyd, /Also used to work out the shading on roofs in the rooftop-solar screen/);
+  const canopy = CITY_CREDITS.hyderabad.find((e) => e.kind === 'line' && e.parts.some((p) => typeof p === 'string' && p.startsWith('Canopy height:')));
+  assert.match(canopy.modified, /The same canopy map is also used to work out the shading on roofs in the rooftop-solar screen/);
   assert.doesNotMatch(text(CITY_CREDITS.kolkata), /NASA|Global Solar Atlas|shading on roofs/);
+  assert.ok(!CITY_CREDITS.kolkata.some((e) => e.kind === 'line' && /shading on roofs/.test(e.modified ?? '')));
 });

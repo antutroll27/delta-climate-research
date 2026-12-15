@@ -43,6 +43,17 @@ for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038]] a
     expect(lines.length - 1, 'one row per real roof').toBe(roofs);
     expect(lines.slice(1).some((l) => l.split(',')[0] === String(idx)), 'no row for the polygon').toBe(false);
 
+    /* the basis text printed in the download and the brief is the plain one, not the laboratory's record */
+    const csv = lines.join('\n');
+    expect(csv).toContain('Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024.');
+    expect(csv).not.toMatch(/A1 mask|shading record|3 m MAE/);
+    await page.locator('#solList tr[data-idx]').first().click();
+    await page.locator('#bcBrief').click();
+    await expect(page.locator('#brBasis')).toContainText('Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024.');
+    expect(await page.locator('#brBasis').innerText()).not.toMatch(/A1 mask|shading record|3 m MAE/);
+    await page.locator('#brClose').click();
+    await expect(page.locator('#solBrief')).toBeHidden();
+
     /* its card: the line, and nothing else of the solar block. The page has no row for it (it is never ranked), so one is added to the list's own delegate. */
     await page.evaluate((i) => {
       const tr = document.createElement('tr'); tr.dataset.idx = String(i); tr.id = 'testNotRoofRow'; tr.tabIndex = 0;
