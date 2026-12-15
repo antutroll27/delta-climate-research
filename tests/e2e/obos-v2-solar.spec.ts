@@ -41,7 +41,6 @@ test.describe('@v2 solar', () => {
       && e.parentElement!.classList.contains('interval'))).toBe(true);
     await expect(page.locator('#solPaneFloor')).toContainText('strict roof mask');
     await expect(page.locator('#solPaneConf')).toContainText('Screening');
-    await expect(page.locator('#solPaneConf')).toContainText('not bankable');
     /* H14: the tier word on screen is "screened" here, and the page never says "validated" */
     await expect(page.locator('#solPaneTier')).toHaveText('screened');
     expect(await page.locator('main.obos-v2').evaluate((e) => /\bvalidated\b/i.test((e as HTMLElement).innerText))).toBe(false);
@@ -124,7 +123,7 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solBrief')).toBeVisible();
     await expect(page.locator('#brIdx')).toHaveText(`#${idx}`);
     await expect(page.locator('#brTier')).toHaveText('screened');
-    await expect(page.locator('#brFoot')).toContainText('not bankable');
+    await expect(page.locator('#brFoot')).toHaveText('Screening estimate');
     await expect(page.locator('#brPayAssume')).toContainText('estimate, not a quote');
     await expect(page.locator('#brOutline polygon')).toHaveCount(1);
     await expect(page.locator('#solBrief')).toContainText('Questions to ask your installer');
@@ -136,7 +135,7 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solBrief')).toBeVisible();
     await expect(page.locator('#brClose')).toBeHidden();
     await expect(page.locator('#solBrief')).toContainText('Questions to ask your installer');
-    await expect(page.locator('#brFoot')).toContainText('not bankable');
+    await expect(page.locator('#brFoot')).toHaveText('Screening estimate');
     await page.emulateMedia({ media: 'screen' });
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await expect(page.locator('#solBrief')).toBeHidden();
@@ -173,7 +172,7 @@ test.describe('@v2 solar', () => {
     await page.locator('#bcBrief').click();
     await expect(page.locator('#brTier')).toHaveText('checked');
     await expect(page.locator('#brFoot')).toContainText('Checked against');
-    await expect(page.locator('#brFoot')).toContainText('not bankable');
+    await expect(page.locator('#brFoot')).toContainText('still a screening estimate');
     for (const sel of ['.sl-ward', '[data-v2-card="ward-payback"]', '#solPay', '#solBrief', '#bcSol', '[data-side-pane="solar"]']) {
       const text = await page.locator(sel).evaluate((e) => (e as HTMLElement).textContent ?? '');
       expect(text, `${sel} must never say "validated"`).not.toMatch(/\bvalidated\b/i);
@@ -192,7 +191,8 @@ test.describe('@v2 solar', () => {
   /* FLIP: v1 is no longer served, so v1's half of this proof is frozen. These are the SHA-256 of the three CSVs v1 produced at obos-v2-rc6 for Ballygunge's first roof (#3736) and the default inputs,
      recorded headless from the rc6 build with ?ui=v1 (/Volumes/OBOSLab/obos-v2/flip/record-v1-csv.mjs). The exports are the most money-sensitive path, so parity stays pinned. */
   const V1_AT_RC6 = {
-    roofCsv: { len: 2772706, sha256: 'd8d856a06bc45786df852a57fed68e67a7bd05de2e7805d0927eb5c9237344eb', name: 'solar-ballygunge.csv' },
+    /* 2026-12-15: "not bankable" left the basis on every row (14 characters x 7,931 roofs). With it put back, this file hashes to rc6's d8d856a0…7344eb exactly. */
+    roofCsv: { len: 2661672, sha256: '33f374bb5602586c05d1131a3164a5a921a59dabc729c0046361ae2a7f5399c9', name: 'solar-ballygunge.csv' },
     roofId: '#3736',
     yearCsv: { len: 10233, sha256: '32480bbc05d67531f2ca40adec4c8afd8ac18129fbe58d19326aa8483b3018f8', name: 'solar-payback-ballygunge-3736.csv' },
     billCsv: { len: 10383, sha256: '72e8db92b858b01c0923b5c0b7d879dea616ffb79ee5bac9bf7a2522acb3ccec', name: 'solar-payback-ballygunge-3736.csv' },

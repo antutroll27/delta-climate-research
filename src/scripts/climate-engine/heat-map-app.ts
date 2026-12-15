@@ -1027,7 +1027,7 @@ export function mountHeatMap(): () => void {
      join once the study has reported on this ward. */
   const SURE_VALID_DEFAULT = el('bcSureValid')?.innerHTML ?? '';
   /* The static note is captured the same way and for the same reason: it names the
-     tier in prose ("Screening estimate · not bankable · …"), so it cannot stay
+     tier in prose ("Screening estimate · …"), so it cannot stay
      frozen while the chip above it says the roof has been checked. */
   const SOL_NOTE_DEFAULT = el('bcSolNote')?.textContent ?? '';
   /* The ladder's two "narrows to" sentences, as the markup wrote them (Kolkata's). A city whose
@@ -1037,7 +1037,7 @@ export function mountHeatMap(): () => void {
     irradiance: el('bcSure')?.querySelector('[data-fix="irradiance"]')?.textContent ?? '',
   } as const;
   /* The BRIEF's footer, captured the same way and for the same reason: it says
-     "Screening estimate · not bankable" in the markup, and a sheet whose chip reads
+     "Screening estimate" in the markup, and a sheet whose chip reads
      `validated` while its footer still opens "Screening estimate" is the page
      contradicting itself on paper, where nobody can click through to check. */
   const BRIEF_FOOT_DEFAULT = el('brFoot')?.textContent ?? '';
@@ -1335,7 +1335,7 @@ export function mountHeatMap(): () => void {
     }
     for (const pre of ['sol', 'solPane'] as const) {
       setHTML(`${pre}Kwp`, `${t.capacity_mwp.toFixed(1)}<span class="u">MWp</span>`);
-      setHTML(`${pre}Conf`, `${wardTier === 'checked' ? 'Checked' : 'Screening'} · <b>${t.capacity_mwp_range[0].toFixed(1)}–${t.capacity_mwp_range[1].toFixed(1)} MWp</b> · not bankable`);
+      setHTML(`${pre}Conf`, `${wardTier === 'checked' ? 'Checked' : 'Screening'} · <b>${t.capacity_mwp_range[0].toFixed(1)}–${t.capacity_mwp_range[1].toFixed(1)} MWp</b>`);
       /* mean_loss is the UNWEIGHTED mean over roofs (the laboratory's "all roofs: total
          mean"); the ward's energy loses less, so the sentence says "the average roof"
          and prints the GWh for the ward. */
