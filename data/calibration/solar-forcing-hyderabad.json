@@ -1,0 +1,76 @@
+{
+  "source": "NASA POWER hourly, community=RE (CERES SYN1deg / GEWEX SRB)",
+  "city": "hyderabad",
+  "point": {
+    "lat": 17.43,
+    "lon": 78.41
+  },
+  "note": "One ~0.5 deg POWER cell covers all eight areas, so irradiance is IDENTICAL between them: every area-to-area difference in PV yield comes from geometry and shading. Screening only -- POWER publishes no per-site uncertainty, so no P90 can be constructed from it.",
+  "years": [
+    {
+      "year": 2020.0,
+      "ghi": 1846.8,
+      "dni": 1169.8,
+      "dhi": 873.5,
+      "diffuse_fraction": 0.473
+    },
+    {
+      "year": 2021.0,
+      "ghi": 1811.8,
+      "dni": 1052.5,
+      "dhi": 895.4,
+      "diffuse_fraction": 0.494
+    },
+    {
+      "year": 2022.0,
+      "ghi": 1837.7,
+      "dni": 1117.1,
+      "dhi": 889.5,
+      "diffuse_fraction": 0.484
+    },
+    {
+      "year": 2023.0,
+      "ghi": 1868.3,
+      "dni": 1218.6,
+      "dhi": 860.2,
+      "diffuse_fraction": 0.46
+    },
+    {
+      "year": 2024.0,
+      "ghi": 1788.6,
+      "dni": 1023.9,
+      "dhi": 898.8,
+      "diffuse_fraction": 0.502
+    }
+  ],
+  "ghi_mean": 1830.6,
+  "ghi_spread_pct": 4.4,
+  "units": "POWER returns Wh/m^2 per hour; summed and /1000 for kWh/m^2/yr",
+  "time_standard": "LST (Local Solar Time), asserted on import and by --check",
+  "reference_solargis": {
+    "ghi": 1928.0,
+    "dni": 1418.0,
+    "dhi": 918.1,
+    "src": "Global Solar Atlas v2.2.68 (data 1.7), read 2026-12-15"
+  },
+  "power_vs_gsa_pct": {
+    "ghi": -5.0,
+    "dni": -21.3,
+    "dhi": -3.8
+  },
+  "t2m_mean_c_by_year": {
+    "2020": 25.62,
+    "2021": 25.21,
+    "2022": 25.47,
+    "2023": 25.71,
+    "2024": 26.21
+  },
+  "t2m_hours_by_year": {
+    "2020": 8784,
+    "2021": 8760,
+    "2022": 8760,
+    "2023": 8760,
+    "2024": 8784
+  },
+  "pipeline_uses": "GHI and T2M only. DNI and DHI are fetched for diagnosis; the split is derived from GHI by the Erbs decomposition in build-pv-yield.py."
+}
