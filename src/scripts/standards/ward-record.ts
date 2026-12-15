@@ -25,7 +25,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { WARDS, wardLatLon, type Ward } from '../../data/wards.ts';
 import { CITY_OF } from '../../data/cities.ts';
-import { AREA_KEYS, splitKey } from '../climate-engine/scope/registry.ts';
+import { AREA_KEYS, splitKey, type CityKey } from '../climate-engine/scope/registry.ts';
 import { resolve as resolveScope, type CityTier } from '../climate-engine/scope/resolve.ts';
 import {
   heatAccuracyClaim, hasHeatBand, type WardConfidence,
@@ -280,12 +280,12 @@ function licenceFor(dataset: string) {
  * The tier of the city a ward belongs to, from the registry. Undefined for a ward
  * the registry does not know, which `confidenceFor` treats as having no band.
  */
-function wardTier(wardId: string): CityTier | undefined {
+function wardScope(wardId: string): ReturnType<typeof resolveScope> | undefined {
   const key = AREA_KEYS.find((k) => {
     const parts = splitKey(k);
     return parts.area === wardId && parts.city === CITY_OF[wardId];
   });
-  return key === undefined ? undefined : resolveScope(key).tier;
+  return key === undefined ? undefined : resolveScope(key);
 }
 
 /**
@@ -294,8 +294,8 @@ function wardTier(wardId: string): CityTier | undefined {
  * that list, its record must say "not validated" and carry no bandK, n or rModel,
  * rather than serialise Kolkata's under a Bengaluru id.
  */
-export function confidenceFor(tier: CityTier | undefined): WardConfidence {
-  const claim = heatAccuracyClaim(tier);
+export function confidenceFor(tier: CityTier | undefined, cityId?: CityKey): WardConfidence {
+  const claim = heatAccuracyClaim(tier, cityId);
   return claim.kind === 'band' ? claim.figures.record() : { line: claim.line, detail: claim.detail };
 }
 
@@ -348,7 +348,7 @@ export function wardRecord(w: Ward): WardRecord {
       // temperature" would be as misleading as saying they are the same.
       note: 'Surface temperature can diverge from air temperature by many degrees in daytime sun; at night the two track closely. Comfort additionally depends on humidity, wind and radiant exchange, none of which this model resolves. Do not read these values as what a person feels.',
     },
-    confidence: confidenceFor(wardTier(w.id)),
+    confidence: confidenceFor(wardScope(w.id)?.tier, wardScope(w.id)?.city.id),
     provenance: {
       footprints: { source: prov.source, count: prov.count, byDataset },
       layers: [

@@ -285,6 +285,10 @@ test.describe('Hyderabad, every drawable area', () => {
       const method = page.locator('[data-v2-card="method"]');
       await expect(method.locator('li[data-note="Wards"]')).toHaveCount(1);
       await expect(method.locator('li[data-note="Wards"]')).toContainText('Our areas are 2.8 km study squares, not official wards.');
+      /* TESTED, NOT PASSING (founder wording 2026-12-16; p5-lst/RESULT.md): the chip's short form and the full sentence, never the old "not yet checked". */
+      await expect(page.locator('#conf')).toHaveText('Heat accuracy: tested in Hyderabad, not yet passing', { timeout: 60_000 });
+      await expect(page.locator('#seasonNote')).toHaveText('Tested against satellite readings in three Hyderabad areas, October–May 2023–2026. It has not passed our accuracy check yet, so treat the colours as a model, not a measurement.');
+      expect(await pageText(page), `${id}: the old claim`).not.toContain('not yet checked for this city');
       /* A 2.8 km square is no ward: the general interface says "area" (data/cities.ts `calledWard`; Kolkata's and Bengaluru's text is unchanged). */
       await expect(page.locator('[data-side-pane="explore"] h2')).toHaveText('Explore the area');
       await expect(page.locator('[data-v2-card="record"] > .row .micro')).toHaveText('Area record');

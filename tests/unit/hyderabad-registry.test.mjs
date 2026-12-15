@@ -54,14 +54,25 @@ test('the eight areas are registered; EVERY registered area is drawable and publ
   }
 });
 
-test('Hyderabad inherits India\'s pathway and INR costs, and prints the not-yet-checked line, with no satellite caveat of its own', () => {
+test('Hyderabad inherits India\'s pathway and INR costs, and says it was tested and has not passed (founder wording 2026-12-16), in all eight areas, with no figure and no band', () => {
   const s = resolve(KEYS[0]);
   assert.equal(s.country.id, 'in');
   assert.equal(s.pathway.source.length > 0, true);
-  const claim = heatAccuracyClaim(s.tier, s.city.id);
-  assert.equal(claim.kind, 'none');
-  assert.equal(claim.line, NOT_VALIDATED_LINE);
-  assert.equal(claim.caveat, null);
+  const FULL = 'Tested against satellite readings in three Hyderabad areas, October–May 2023–2026. It has not passed our accuracy check yet, so treat the colours as a model, not a measurement.';
+  for (const key of KEYS) {
+    const sc = resolve(key);
+    const claim = heatAccuracyClaim(sc.tier, sc.city.id);
+    assert.equal(sc.tier, 'geometry', `${key}: no tier change`);
+    assert.equal(claim.kind, 'none', `${key}: no band`);
+    assert.equal(claim.line, 'Heat accuracy: tested in Hyderabad, not yet passing', key);
+    assert.equal(claim.detail, FULL, key);
+    assert.equal(claim.caveat, FULL, key);
+    assert.notEqual(claim.line, NOT_VALIDATED_LINE);
+    for (const t of [claim.line, claim.detail, claim.caveat]) assert.ok(!/validated|calibrated|checked|±|\d\.\d/i.test(t.replace('2023–2026', '')), `${key}: no badge word and no figure: ${t}`);
+  }
+  /* every other city keeps its own claim */
+  assert.equal(heatAccuracyClaim('geometry', 'bengaluru').line, NOT_VALIDATED_LINE);
+  assert.equal(heatAccuracyClaim('geometry', 'amsterdam').line, NOT_VALIDATED_LINE);
 });
 
 test('the ward table: eight records, 2.8 km, the plan\'s centres, the audited body strings, neutral swatches, the release since and showcase', () => {
