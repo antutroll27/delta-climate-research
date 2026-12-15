@@ -47,6 +47,7 @@ test('receipts: v1\'s button words and ids, data areas only; no panel text is ty
   assert.match(CODE, /id="srcBtn" type="button" aria-expanded="false" aria-controls="srcPanel">Data receipts ↗</);
   assert.match(CODE, /id="srcPanel" role="dialog" aria-label="Per-layer data provenance" hidden><\/div>/);
   assert.match(CODE, /scope\.area\.hasData &&/);
+  assert.match(CODE, /scope\.area\.hasData && declaresOptional\(scope\.key, 'layers'\) && <article class="card" data-v2-card="receipts"/, 'an area that declares no layers file shows no receipts button (Hyderabad: it opened "Provenance manifest unavailable.")');
 });
 
 test('the ward brief link, and every licence a real https link', () => {

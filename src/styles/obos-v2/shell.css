@@ -78,6 +78,9 @@ html[data-ui="v2"] .obos-v2 .tc > * { margin: 0; position: absolute; z-index: 2;
 html[data-ui="v2"] .obos-v2 .tc [hidden] { display: none !important; }
 html[data-ui="v2"] .obos-v2 .tc .tc-brand { left: 5.56cqw; top: 5cqw; font-size: 6.11cqw; line-height: 1; letter-spacing: -0.02em; font-weight: 700; white-space: nowrap; }
 html[data-ui="v2"] .obos-v2 .tc .tc-brand em { font-weight: 200; font-style: normal; }
+/* A long name (v2/area-facts.ts titleFit) must not run under the zone chip at the right: smaller type, and past 22 characters a second line with the tag lowered. */
+html[data-ui="v2"] .obos-v2 .tc .tc-brand[data-fit] { font-size: 4.6cqw; line-height: 1.08; white-space: normal; max-width: 51cqw; }
+html[data-ui="v2"] .obos-v2 .tc .tc-brand[data-fit="wrap"] ~ .tc-tag { top: 16.4cqw; }
 html[data-ui="v2"] .obos-v2 .tc .tc-tag { left: 5.56cqw; top: 12.8cqw; max-width: 36cqw; font-size: max(10.5px, 3.47cqw); line-height: 1.3; font-weight: 400; color: var(--ink-2); }
 html[data-ui="v2"] .obos-v2 .tc .tc-grade { right: 5cqw; top: 4.44cqw; font-size: max(10px, 3.06cqw); font-weight: 700; padding: 0.3em 0.75em; border-radius: 999px; background: var(--ink-1); color: var(--on-ink); white-space: nowrap; }
 html[data-ui="v2"] .obos-v2 .tc .tc-park { z-index: 1; right: -6cqw; top: 13.5cqw; width: 56cqw; height: auto; }

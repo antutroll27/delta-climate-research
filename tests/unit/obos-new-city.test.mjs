@@ -149,10 +149,11 @@ test('Amsterdam declares its arrival and showcase, and the card announces it ins
 test('a reader in Amsterdam is told about Bengaluru while it is in window, and Amsterdam retires after ninety days', () => {
   assert.equal(newCityToAnnounce('amsterdam', new Date(AMS_ARRIVED + DAY), fakeStore())?.id, 'bengaluru',
     'Hyderabad has not arrived yet on that day');
-  /* THE READER STANDS IN HYDERABAD, the newest city, so Amsterdam's own window is what is measured (from Kolkata these
-     dates would announce Hyderabad). */
-  assert.equal(newCityToAnnounce('hyderabad', new Date(AMS_ARRIVED + 89 * DAY), fakeStore())?.id, 'amsterdam');
-  assert.equal(newCityToAnnounce('hyderabad', new Date(AMS_ARRIVED + 91 * DAY), fakeStore()), null);
+  /* A Kolkata reader, with Hyderabad put away (it would otherwise be announced as the newest), measures Amsterdam's own window. */
+  const store = fakeStore();
+  rememberDismissed('hyderabad', store);
+  assert.equal(newCityToAnnounce('kolkata', new Date(AMS_ARRIVED + 89 * DAY), store)?.id, 'amsterdam');
+  assert.equal(newCityToAnnounce('kolkata', new Date(AMS_ARRIVED + 91 * DAY), store), null);
 });
 
 /* HYDERABAD'S RELEASE (AUDIT-final checklist 2, founder D6): the newest arrival takes the card from Amsterdam. */
@@ -171,11 +172,14 @@ test('Hyderabad declares its arrival and showcase, and the card announces it ins
   assert.equal(newCityToAnnounce('kolkata', new Date(HYD_ARRIVED + 91 * DAY), fakeStore()), null, 'and it retires after ninety days');
 });
 
-test('a reader in Hyderabad is told about Amsterdam while it is in window; dismissing Hyderabad hands the card to Amsterdam', () => {
-  assert.equal(newCityToAnnounce('hyderabad', new Date(HYD_ARRIVED + DAY), fakeStore())?.id, 'amsterdam');
+test('a reader in Hyderabad is promoted nothing, dismissed or not; dismissing Hyderabad hands the card to Amsterdam elsewhere', () => {
+  assert.equal(newCityToAnnounce('hyderabad', new Date(HYD_ARRIVED + DAY), fakeStore()), null, 'no "NEW CITY · Amsterdam" on a Hyderabad page');
   const store = fakeStore();
   rememberDismissed('hyderabad', store);
+  assert.equal(newCityToAnnounce('hyderabad', new Date(HYD_ARRIVED + DAY), store), null, 'a dismissal does not make Amsterdam the runner-up here');
   assert.equal(newCityToAnnounce('kolkata', new Date(HYD_ARRIVED + DAY), store)?.id, 'amsterdam');
+  assert.equal(newCityToAnnounce('amsterdam', new Date(HYD_ARRIVED + DAY), fakeStore())?.id, 'hyderabad', 'the other cities are unchanged');
+  assert.deepEqual(Object.values(CITIES).filter((c) => c.promotesNothing).map((c) => c.id), ['hyderabad']);
 });
 
 test('dismissing Amsterdam drops it from the candidates, so the card falls to Bengaluru while that is in window', () => {

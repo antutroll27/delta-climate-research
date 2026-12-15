@@ -77,6 +77,7 @@ import { OPEN_AREA_EVENT, type OpenAreaDetail } from './shell/console-shell.ts';
 import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull } from './scope/resolve.ts';
+import { titleFit } from './v2/area-facts.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
 import { floorsApproximate, floorsHeader, heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
 import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
@@ -2879,7 +2880,9 @@ export function mountHeatMap(): () => void {
     cooling = b.cooling; coolingLo = b.coolingLo; coolingHi = b.coolingHi;
     state.live = composeLive(name); paintLive();
 
-    setHTML('pname', w.name); setText('pzone', w.zone); setText('coord', formatLatLon(w.lat, w.lon, ' · ', 3));
+    setHTML('pname', w.name); setText('pzone', w.zone);
+    setText('coord', formatLatLon(w.lat, w.lon, ' · ', 3));
+    { const fit = titleFit(w.name.replace(/<[^>]+>/g, '')); const pn = el('pname'); if (pn) { if (fit) pn.dataset.fit = fit; else delete pn.dataset.fit; } }   // the title card's long-name rule (v2/area-facts.ts)
     /* THE WARD'S COUNT FIRST, the drawn count beside it: with a polygon, most of the
        buildings on screen are the neighbours' and are there as context. */
     setText('bcount', wardMask

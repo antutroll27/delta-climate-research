@@ -8,6 +8,7 @@ import { allWardRecords, LICENCES } from '../../../scripts/standards/ward-record
 import { areaKeysInCity } from '../../../scripts/climate-engine/scope/registry.ts';
 import { resolve, type ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import { heatAccuracyClaim } from '../../../scripts/climate-engine/scope/accuracy-claim.ts';
+import { declaresOptional } from '../../../scripts/climate-engine/scope/paths.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
 /* The tier, not the existence of a ward record, decides whether this city may print a band (scope/accuracy-claim.ts). */
@@ -23,7 +24,8 @@ const km = (m: number) => (m / 1000).toFixed(1);
 const first = sibs.find((s) => s.rec)?.rec ?? null;
 const shareAlike = sibs.find((s) => s.rec?.boundary)?.rec?.boundary?.shareAlike ?? null;
 ---
-{scope.area.hasData && <article class="card" data-v2-card="receipts" data-sections="methods">
+{/* the receipts read {area}-layers.json: an area that does not declare that file (scope/paths.ts) has none to show, so no button that opens an apology */}
+{scope.area.hasData && declaresOptional(scope.key, 'layers') && <article class="card" data-v2-card="receipts" data-sections="methods">
   <button class="srcbtn disc-btn" id="srcBtn" type="button" aria-expanded="false" aria-controls="srcPanel">Data receipts ↗</button>
   <div class="srcpanel" id="srcPanel" role="dialog" aria-label="Per-layer data provenance" hidden></div>
 </article>}

@@ -104,6 +104,11 @@ export interface CityRecord {
    * city is recognisable.
    */
   readonly showcase?: string;
+  /**
+   * TRUE for a city whose own pages promote no other city: no "NEW CITY" toast is drawn there (scripts/climate-engine/shell/new-city.ts).
+   * Set for Hyderabad, the newest arrival, whose pages are the ones demonstrated to a municipal body. Absent = the toast behaves as before.
+   */
+  readonly promotesNothing?: boolean;
 }
 
 /**
@@ -263,7 +268,7 @@ export const CITIES: Record<string, CityRecord> = {
     since: '2026-11-07', showcase: 'canal-ring' },
   hyderabad: { id: 'hyderabad', name: 'Hyderabad', country: 'India',
     cellMeters: declaredCellMeters(HYDERABAD_WARDS), wards: HYDERABAD_WARDS,
-    since: '2026-12-07', showcase: 'hitec-madhapur' },
+    since: '2026-12-07', showcase: 'hitec-madhapur', promotesNothing: true },
 };
 
 /**

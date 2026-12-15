@@ -44,6 +44,7 @@ html[data-ui="v2"] .obos-v2 .rnudge .rn-x { width: 44px; height: 44px; min-width
   html[data-ui="v2"] .obos-v2 .tc { aspect-ratio: auto; display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 1px 8px; padding: 9px 64px 9px 12px !important; min-height: 0; }
   html[data-ui="v2"] .obos-v2 .tc > * { position: static; }
   html[data-ui="v2"] .obos-v2 .tc .tc-brand { font-size: 18px; flex: 0 1 auto; }
+  html[data-ui="v2"] .obos-v2 .tc .tc-brand[data-fit] { font-size: 18px; line-height: 1; white-space: nowrap; max-width: none; }   /* the phone card wraps its own row: the long-name rule of shell.css is for the laptop card */
   html[data-ui="v2"] .obos-v2 .tc .tc-grade { font-size: 10px; padding: 0.2em 0.65em; }
   html[data-ui="v2"] .obos-v2 .tc .tc-tag { flex: 1 1 100%; max-width: none; font-size: 11px; line-height: 1.3; padding-right: 0; }
   html[data-ui="v2"] .obos-v2 .tc .tc-legend { display: none; }
