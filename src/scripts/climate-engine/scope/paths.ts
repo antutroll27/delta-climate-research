@@ -268,6 +268,12 @@ export function declaresOptional(key: string, a: OptionalArtefact): boolean {
   return list === undefined || list.includes(a);
 }
 
+/** Whether `key` NAMES artefact `a` in its own list, as against declaring it by default (`declaresOptional`): the difference between "this
+    area was told to ship it" and "nothing was said about this area". */
+export function listsOptional(key: string, a: OptionalArtefact): boolean {
+  return DECLARED_OPTIONAL.get(key)?.includes(a) === true;
+}
+
 /** The URL of an optional artefact of `key` to REQUEST, or null when the area does not declare it (so nothing is fetched). */
 export function optionalUrl(key: string, p: AreaPaths, a: OptionalArtefact): string | null {
   return declaresOptional(key, a) ? p[a] : null;

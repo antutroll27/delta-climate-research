@@ -2008,11 +2008,11 @@ test('the payback sheet says "quote" only to deny it, and the ward line carries 
   assert.doesNotMatch(app, /Conservative city case/, 'the ward line calls a flattering case conservative');
   /* Since KMC Ward 68 (2026-10-03) the case names the ward and its roofs where a polygon
      exists ("KMC Ward 68 estimate: every roof in the ward …"), and reads as before elsewhere. */
-  assert.match(app, /\$\{wardMask \? `\$\{wardMask\.name\} estimate` : 'Whole-ward estimate'\}: every roof\$\{wardMask \? ' in the ward' : ''\} that can take \$\{MIN_SYSTEM_KW\} kW or more, at its floor capacity, no subsidy, every kWh valued at \$\{solarRate\(tariff\)\} as if all of it is used: \$\{verdict\}/,
+  assert.match(app, /\$\{wardMask \? `\$\{wardMask\.name\} estimate` : 'Whole-ward estimate'\}: every roof\$\{wardMask \? ' in the ward' : ''\} that can take \$\{MIN_SYSTEM_KW\} kW or more, at its floor capacity, no subsidy, every kWh valued at \$\{solarRate\(rate\)\} as if all of it is used: \$\{verdict\}/,
     'the ward payback line no longer states its case, valuation and tariff');
   assert.match(app, /per kW, today's prices`\s*\+ ` · reference defaults as of/, "the ward line drops \"today's prices\"");
   /* `rows` since Ward 68: the ward's roofs, every roof where there is no polygon. */
-  assert.match(app, /const r = wardRoi\(pv, SOLAR_BASIS, tariff, rows\);/, 'the ward line is computed in the app, not by the tested wardRoi');
+  assert.match(app, /const r = wardRoi\(pv, SOLAR_BASIS, rate, rows\);/, 'the ward line is computed in the app, not by the tested wardRoi');
   assert.doesNotMatch(app, /wardInput\(/, 'the app builds the ward input itself again, outside the tested wardRoi');
   assert.match(app, /reference defaults as of \$\{oldestAsOf\(SOLAR_BASIS\)\} · \$\{ESTIMATE_TAG\}/,
     'the ward payback line no longer carries the as-of date and the estimate tag');
@@ -2039,7 +2039,7 @@ test('no infinity: the tariff is capped where it is typed and where it is rememb
   const controller = await readFile(new URL(
     '../../src/scripts/climate-engine/solar-payback-sheet.ts', import.meta.url), 'utf8');
   /* the stored delta:hm-tariff is read through the same guard the box uses */
-  assert.match(app, /const t = Number\(localStorage\.getItem\(TARIFF_KEY\)\);\s*if \(tariffOk\(t\)\) tariff = t;/,
+  assert.match(app, /const saved = localStorage\.getItem\(TARIFF_KEY\);\s*const t = Number\(saved\);\s*if \(saved !== null && saved !== '' && tariffOk\(t\)\) tariff = t;/,
     'a stored tariff of 1e308 is read back unguarded');
   assert.match(app, /const bad = !tariffOk\(v\);/, "the pane's tariff box accepts any positive number, 1e308 included");
   assert.match(controller, /invalid\('spTariff', !tariffOk\(v\)\)/, "the sheet's tariff box is marked by a different rule from the pane's");

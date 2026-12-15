@@ -98,7 +98,7 @@ test('M5: an area with no declared pv disables the Solar item with a reason; "pa
   const rail = readFileSync('src/components/ClimateEngine/v2/RailV2.astro', 'utf8');
   assert.match(rail, /disabled=\{off \|\| why !== undefined\} title=\{off \? `Nothing ships for \$\{areaName\}` : why \?\? label\}/);
   const card = readFileSync('src/components/ClimateEngine/v2/BuildingCardV2.astro', 'utf8');
-  assert.match(card, /const promisesPayback = declaresOptional\(scope\.key, 'pv'\) && costBasisFor\(scope\.city\.id\) !== null;/);
+  assert.match(card, /const hasBasis = costBasisFor\(scope\.city\.id\) !== null;\s*const promisesPayback = declaresOptional\(scope\.key, 'pv'\) && hasBasis;/);
   assert.match(card, /\{promisesPayback \? 'All details and payback' : 'All details'\}/);
   assert.notEqual(costBasisFor('kolkata'), null, 'Kolkata keeps its payback wording');
   assert.equal(costBasisFor('hyderabad'), null, 'Hyderabad has no cost basis, so no payback is promised anywhere');

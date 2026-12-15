@@ -14,8 +14,11 @@ const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' 
     brief's footer. It states a sensitivity; it never replaces the headline. */
 export function flatGroundSentence(pv: Pick<PvFile, 'flat_ground_note_pp'>): string | null {
   const pp = pv.flat_ground_note_pp;
-  return pp === undefined ? null
-    : `Assumes flat ground; using real ground height changes the average shading loss here by about ${Math.abs(pp).toFixed(1)} points.`;
+  if (pp === undefined) return null;
+  const a = Math.abs(pp);
+  /* One decimal, except that a value past 1.0 never prints as "1.0": the note exists only because the change EXCEEDS 1.0 pp, so 1.04 reads "1.04". */
+  const shown = a > 1 && Number(a.toFixed(1)) <= 1 ? Math.max(1.01, Number(a.toFixed(2))).toFixed(2) : a.toFixed(1);
+  return `Assumes flat ground; using real ground height changes the average shading loss here by about ${shown} points.`;
 }
 
 /** `text` with the flat-ground sentence after it, where there is one. */
@@ -62,6 +65,25 @@ export function ladderFix(rung: LadderRung, cityId: CityKey, written: string): s
   return rung === 'roof'
     ? 'A ten-minute walk of the roof with a phone would narrow it. No band is measured for this city yet.'
     : 'A ground station inside that cell would narrow it. No band is measured for this city yet.';
+}
+
+/** WHAT THE STUDY AREA IS CALLED ON SCREEN. Kolkata's are wards (an official unit; Ballygunge is KMC Ward 68), so its text keeps "ward".
+    Every other city's areas are squares of the instrument's own choosing (Hyderabad's are 2.8 km across, and the same page names the
+    real GHMC wards), and calling one a ward would put a place on the wrong side of an official boundary. */
+export const areaNoun = (cityId: CityKey): 'ward' | 'area' => (BAND_CITIES.has(cityId) ? 'ward' : 'area');
+
+/** The one caveat on heights that bears on shading (prereg 2026-12-15, "Heights and canopy": towers read low, and low casters understate
+    shading). Shown on the pane of a city whose heights come from a satellite layer. */
+export const HEIGHT_CAVEAT = 'Building heights mostly come from satellite data, and tall buildings can read low, so shading may be understated.';
+
+/** What the pane says when it has no screen to show. `undeclared`: the area is listed without a solar file; `unloaded`: the area is listed
+    WITH one and it is missing, malformed or the wrong length (the footprints are fine, so nothing is said about them); `none`: the area was
+    never meant to have one (every city that declares nothing), and the old sentence stands. */
+export type NoScreen = 'undeclared' | 'unloaded' | 'none';
+export function noScreenSentence(why: NoScreen, areaName: string): string {
+  if (why === 'undeclared') return `No rooftop-solar screen for ${areaName} yet.`;
+  if (why === 'unloaded') return `The rooftop-solar screen for ${areaName} could not be loaded.`;
+  return `No solar screen ships for ${areaName}. The screen needs footprints, heights and canopy, and this area ships none.`;
 }
 
 /** The fifth rung while nothing has been compared with real rooftops. The markup's sentence ("The validation study is under way", with its

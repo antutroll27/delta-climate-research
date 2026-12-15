@@ -1,0 +1,53 @@
+import type { PvFile } from './types';
+
+/**
+ * THE GATE A ROOFTOP-SOLAR FILE PASSES BEFORE ANYTHING PAINTS FROM IT. `null` means "no screen for this area" and every solar surface
+ * then says so; a file that gets past here is one the painters can read WITHOUT a guard of their own, so it checks every field they
+ * touch and not only the ones that were once seen to break: the name (the join is by index with no id, so a neighbour's file would hand
+ * every roof a stranger's figures), every array's length AND every element's type (one `null` in a 20,000-long array would throw in
+ * the card, on the first selected roof), the ward totals, the stratum (only the members a painter reads: `mean_loss_raised` and the stratum's `mean_loss` are in the type and in no sentence), the tiers, `basis` and `packing_factor`. A refusal is logged
+ * and returned as null, never thrown: one bad field must cost the area its solar screen, not the map.
+ */
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const nums = (a: unknown, n: number): boolean => Array.isArray(a) && a.length === n && a.every(num);
+const pair = (a: unknown): boolean => Array.isArray(a) && a.length === 2 && num(a[0]) && num(a[1]);
+const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+function totalsOk(t: unknown): boolean {
+  return obj(t) && pair(t.capacity_mwp_range)
+    && ['capacity_mwp', 'generation_gwh_yr', 'shading_loss_gwh_yr', 'mean_loss', 'mean_loss_strict', 'mean_loss_trees'].every((k) => num(t[k]));
+}
+function stratumOk(s: unknown): boolean {
+  return obj(s) && ['threshold_kwp', 'n', 'share_losing_5pct'].every((k) => num(s[k]));
+}
+function validatedOk(v: unknown): boolean {
+  return v === null || (obj(v) && ['n', 'months', 'median_ratio', 'within_15pct_share'].every((k) => num(v[k])) && typeof v.date === 'string');
+}
+
+/** The ward polygon, as far as this gate needs it: the count of roofs inside it. */
+export interface PvMask { readonly inWardCount: number }
+
+export function asPvFile(raw: unknown, buildings: number, area: string, mask: PvMask | null): PvFile | null {
+  if (!obj(raw)) return null;
+  let ok = false;
+  try {
+    const tiers = raw.tiers;
+    ok = raw.ward === area
+      && ['kwp', 'kwh', 'loss', 'loss_buildings', 'loss_trees', 'loss_raised', 'loss_strict'].every((k) => nums(raw[k], buildings))
+      && num(raw.packing_factor) && typeof raw.basis === 'string'
+      && totalsOk(raw.totals) && stratumOk(raw.stratum)
+      && obj(tiers) && pair(tiers.packing_range) && pair(tiers.yield_bracket_kwh_per_kwp) && validatedOk(tiers.validated)
+      /* the flat-ground sentence prints this number: absent is the normal case, present must be finite */
+      && (raw.flat_ground_note_pp === undefined || num(raw.flat_ground_note_pp))
+      /* A WARD WITH A POLYGON MUST SHIP THE WARD'S OWN FIGURES, for the roof count the boundary itself states: without them the panel
+         would print the square's totals under the ward's name. */
+      && (mask === null
+        || (totalsOk(raw.totals_in_ward) && stratumOk(raw.stratum_in_ward)
+          && obj(raw.totals_in_ward) && raw.totals_in_ward.buildings === mask.inWardCount));
+  } catch { ok = false; }
+  if (!ok) {
+    console.warn(`solar screen "${String(raw.ward ?? '?')}" does not match ${area} (${buildings} buildings) — ignored`);
+    return null;
+  }
+  return raw as unknown as PvFile;
+}
