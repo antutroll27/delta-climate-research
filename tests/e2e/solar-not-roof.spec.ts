@@ -13,7 +13,7 @@ const pvOf = (area: string): { kwp: number[]; kwh: number[]; not_roof?: number[]
 const LINE = 'Not counted: this outline is open ground or water, not a roof.';
 
 const CANOPY_DATE: Record<string, string> = { 'jubilee-hills': 'June 2019 and February 2020', 'gachibowli-iiit': 'June 2019', 'hussain-sagar': 'February 2020' };
-for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038]] as const) {
+for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038], ['hussain-sagar', 1694]] as const) {
   test(`@v2 a polygon the ${area} solar file lists as not a roof: one plain line on the card, no figure, never in the list or the download, and the roof count is the real roofs`, async ({ page }) => {
     test.setTimeout(180_000);
     page.setDefaultTimeout(30_000);
