@@ -1130,10 +1130,11 @@ export function mountHeatMap(): () => void {
        note are plain text and depend on the OPEN AREA (the note carries its flat-ground sentence), so they are rewritten on every paint:
        guarded by the rung's text they went stale on an in-place switch to an area whose rung was the same. */
     setText('bcSolTier', tier);
+    setText('bcSolNote', noteFor(pv, SOL_NOTE_DEFAULT));
     /* Hyderabad: the canopy map's image date, beside the canopy source the note already names (Kolkata's note is as it was). */
     const canopyDate = hydSolar() ? canopyDateSentence(areaOf(state.ward)) : null;
-    const note = noteFor(pv, SOL_NOTE_DEFAULT);
-    setText('bcSolNote', canopyDate === null ? note : `${note}${note.endsWith('.') ? ' ' : '. '}${canopyDate}`);
+    const noteEl = el('bcSolNote');
+    if (canopyDate !== null && noteEl) noteEl.textContent = `${noteEl.textContent ?? ''}${(noteEl.textContent ?? '').endsWith('.') ? ' ' : '. '}${canopyDate}`;
     if (rung !== solTierPainted) {
       solTierPainted = rung;
       setHTML('bcSureValid', rung);
