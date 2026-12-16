@@ -37,6 +37,28 @@ export type HyderabadAreaId = 'jubilee-hills' | 'hitec-madhapur' | 'gachibowli-i
 export const WAVE2_AREAS: readonly HyderabadAreaId[] = Object.freeze(
   ['moosapet-erragadda', 'ameerpet-punjagutta', 'hussain-sagar', 'kokapet-neopolis', 'financial-district'] as const);
 
+/**
+ * WHEN THE SATELLITE IMAGES BEHIND THE CANOPY MAP WERE TAKEN, per area (Meta's metadata for the canopy-height map; founder, 16 Dec 2026). The solar
+ * screen shades roofs from that map, so it says how old the trees are: buildings and trees there have changed since. Jubilee Hills and Moosapet
+ * span two capture dates. Keyed by the area union, so a ninth area without a date fails to compile.
+ */
+export const CANOPY_IMAGE_DATES: Readonly<Record<HyderabadAreaId, string>> = Object.freeze({
+  'jubilee-hills': 'June 2019 and February 2020',
+  'hitec-madhapur': 'June 2019',
+  'gachibowli-iiit': 'June 2019',
+  'moosapet-erragadda': 'June 2019 and February 2020',
+  'ameerpet-punjagutta': 'February 2020',
+  'hussain-sagar': 'February 2020',
+  'kokapet-neopolis': 'June 2019',
+  'financial-district': 'June 2019',
+});
+
+/** "Trees are as seen in satellite images from June 2019; trees cut or planted since are not counted." for a Hyderabad area id; null for an unknown id. */
+export function canopyDateSentence(areaId: string): string | null {
+  const d = (CANOPY_IMAGE_DATES as Readonly<Record<string, string | undefined>>)[areaId];
+  return d === undefined ? null : `Trees are as seen in satellite images from ${d}; trees cut or planted since are not counted.`;
+}
+
 export const HEIGHT_BADGE: Readonly<Record<HyderabadAreaId, HeightBadge>> = Object.freeze({
   'jubilee-hills': 'Checked',
   'hitec-madhapur': 'Not yet checked',

@@ -12,6 +12,7 @@ const pvOf = (area: string): { kwp: number[]; kwh: number[]; not_roof?: number[]
   JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/heat-map/data/pv-${area}.json`, import.meta.url)), 'utf8'));
 const LINE = 'Not counted: this outline is open ground or water, not a roof.';
 
+const CANOPY_DATE: Record<string, string> = { 'jubilee-hills': 'June 2019 and February 2020', 'gachibowli-iiit': 'June 2019', 'hussain-sagar': 'February 2020' };
 for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038]] as const) {
   test(`@v2 a polygon the ${area} solar file lists as not a roof: one plain line on the card, no figure, never in the list or the download, and the roof count is the real roofs`, async ({ page }) => {
     test.setTimeout(180_000);
@@ -46,8 +47,10 @@ for (const [area, idx] of [['jubilee-hills', 2708], ['gachibowli-iiit', 2038]] a
     /* the basis text printed in the download and the brief is the plain one, not the laboratory's record */
     const csv = lines.join('\n');
     expect(csv).toContain('Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024.');
+    expect(csv).toContain(`Trees are as seen in satellite images from ${CANOPY_DATE[area]}`);
     expect(csv).not.toMatch(/A1 mask|shading record|3 m MAE/);
     await page.locator('#solList tr[data-idx]').first().click();
+    await expect(page.locator('#bcSolNote')).toContainText(`Trees are as seen in satellite images from ${CANOPY_DATE[area]}; trees cut or planted since are not counted.`);
     await page.locator('#bcBrief').click();
     await expect(page.locator('#brBasis')).toContainText('Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024.');
     expect(await page.locator('#brBasis').innerText()).not.toMatch(/A1 mask|shading record|3 m MAE/);

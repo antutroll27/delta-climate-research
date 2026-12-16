@@ -80,7 +80,7 @@ import { resolve, costsOrNull } from './scope/resolve.ts';
 import { titleFit } from './v2/area-facts.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
 import { floorsApproximate, floorsHeader, heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
-import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
+import { heightBadgeLabel, hyderabadHeightsNote, canopyDateSentence } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
@@ -1130,7 +1130,10 @@ export function mountHeatMap(): () => void {
        note are plain text and depend on the OPEN AREA (the note carries its flat-ground sentence), so they are rewritten on every paint:
        guarded by the rung's text they went stale on an in-place switch to an area whose rung was the same. */
     setText('bcSolTier', tier);
-    setText('bcSolNote', noteFor(pv, SOL_NOTE_DEFAULT));
+    /* Hyderabad: the canopy map's image date, beside the canopy source the note already names (Kolkata's note is as it was). */
+    const canopyDate = hydSolar() ? canopyDateSentence(areaOf(state.ward)) : null;
+    const note = noteFor(pv, SOL_NOTE_DEFAULT);
+    setText('bcSolNote', canopyDate === null ? note : `${note}${note.endsWith('.') ? ' ' : '. '}${canopyDate}`);
     if (rung !== solTierPainted) {
       solTierPainted = rung;
       setHTML('bcSureValid', rung);
@@ -1213,7 +1216,7 @@ export function mountHeatMap(): () => void {
       if (pay) { payAssume.textContent = `${pay.assume} · ${ESTIMATE_TAG}`; payAssume.removeAttribute('hidden'); }
       else payAssume.setAttribute('hidden', '');
     }
-    setText('brBasis', hydSolar() ? hyderabadBasis(pv) : pv.basis);
+    setText('brBasis', hydSolar() ? hyderabadBasis(pv, areaOf(state.ward)) : pv.basis);
     setText('brFoot', noteFor(pv, BRIEF_FOOT_DEFAULT));
     /* THE LADDER, COPIED OUT OF THE CARD. Each rung is cloned so the "Ask about
        this" button can be dropped from the copy without touching the live one:
@@ -1584,7 +1587,7 @@ export function mountHeatMap(): () => void {
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The receipt travels with every row: a sorted sheet keeps it. Written once
        on row 0, it survived only while the sheet stayed in this order. */
-    const basis = `"${(hydSolar() ? hyderabadBasis(pv) : pv.basis).replace(/"/g, '""')}"`;
+    const basis = `"${(hydSolar() ? hyderabadBasis(pv, areaOf(state.ward)) : pv.basis).replace(/"/g, '""')}"`;
     const tier = tierOf(pv);
     const rowPairs = (i: number): Array<[string, string | number]> => {
       const b = byIdx.get(i);

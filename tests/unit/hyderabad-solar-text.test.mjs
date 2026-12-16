@@ -8,6 +8,8 @@ import test from 'node:test';
 import { areaShadeSentence, hyderabadBasis, mappedRoofsText, strictShadeGwh } from '../../src/scripts/climate-engine/solar-copy.ts';
 import { roofRows } from '../../src/scripts/climate-engine/pv-file.ts';
 import { CITY_CREDITS } from '../../src/data/city-credits.ts';
+import { CANOPY_IMAGE_DATES, canopyDateSentence } from '../../src/data/hyderabad-copy.ts';
+import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 
 const AREAS = JSON.parse(readFileSync('tests/fixtures/hyderabad-shipping-areas.json', 'utf8')).areas;
 const pvOf = (a) => JSON.parse(readFileSync(`public/heat-map/data/pv-${a}.json`, 'utf8'));
@@ -58,7 +60,7 @@ test('mappedRoofsText: the count, and the outlines left out with the right plura
 
 test('the plain basis: no internal term, every fact of the shipped basis text in plain words, and the file\'s own numbers', () => {
   for (const a of AREAS) {
-    const pv = pvOf(a), t = hyderabadBasis(pv);
+    const pv = pvOf(a), t = hyderabadBasis(pv, a);
     for (const bad of [/A1/, /\bMAE\b/, /shading record/i, /\bCHM\b/, /packing factor/i, /\bkWh\/kWp\/yr\b/]) assert.doesNotMatch(t, bad, `${a}: ${bad}`);
     /* what the file says, which this text re-says in plain words: if the file moves, this fails and the text is reconsidered */
     assert.match(pv.basis, /NASA POWER irradiance/);
@@ -81,8 +83,8 @@ test('the app: Hyderabad prints the new copy, Kolkata\'s sentences are the strin
   assert.ok(app.includes("`Shading costs ${t.shading_loss_gwh_yr.toFixed(1)} GWh a year. On the average roof it takes `"), 'Kolkata legend sentence unchanged');
   assert.ok(app.includes("`Across the ${NOUN} that is <b>${t.shading_loss_gwh_yr.toFixed(1)} GWh</b> a year.`"), 'Kolkata pane sentence unchanged');
   assert.ok(app.includes('<b>${n.toLocaleString()}</b> real roofs'), 'Kolkata roof count unchanged');
-  assert.match(app, /setText\('brBasis', hydSolar\(\) \? hyderabadBasis\(pv\) : pv\.basis\)/);
-  assert.match(app, /\(hydSolar\(\) \? hyderabadBasis\(pv\) : pv\.basis\)\.replace/);
+  assert.match(app, /setText\('brBasis', hydSolar\(\) \? hyderabadBasis\(pv, areaOf\(state\.ward\)\) : pv\.basis\)/);
+  assert.match(app, /\(hydSolar\(\) \? hyderabadBasis\(pv, areaOf\(state\.ward\)\) : pv\.basis\)\.replace/);
 });
 
 test('the height step of "How sure": the checked sentence for a Checked-badge roof, the original text otherwise', () => {
@@ -94,7 +96,8 @@ test('the height step of "How sure": the checked sentence for a Checked-badge ro
 
 test('the phone peek keeps the solar heading for Hyderabad only', () => {
   const css = readFileSync('src/styles/obos-v2/phone.css', 'utf8');
-  assert.match(css, /\[data-phone\]\[data-area\^="in\/hyderabad\/"\] #bcard\[data-peek="1"\] \.bc-sol > \.bc-h \{ display: flex;/);
+  /* an id in the selector: the hiding rule's :is() list carries #bcSolLoss, so a rule without one loses on specificity (measured, 390 px) */
+  assert.match(css, /\[data-phone\]\[data-area\^="in\/hyderabad\/"\] #bcard\[data-peek="1"\] #bcSol > \.bc-h \{ display: flex;/);
   assert.match(css, /\.bc-sol > \.bc-h, #bcSolLoss small\) \{ display: none; \}/, 'every other city\'s peek still hides it');
 });
 
@@ -110,4 +113,22 @@ test('Hyderabad\'s credits name NASA POWER and the Global Solar Atlas (CC BY 4.0
   assert.match(canopy.modified, /The same canopy map is also used to work out the shading on roofs in the rooftop-solar screen/);
   assert.doesNotMatch(text(CITY_CREDITS.kolkata), /NASA|Global Solar Atlas|shading on roofs/);
   assert.ok(!CITY_CREDITS.kolkata.some((e) => e.kind === 'line' && /shading on roofs/.test(e.modified ?? '')));
+});
+
+test('every one of the eight Hyderabad areas has a canopy-image date, and the sentence says it (card note, brief and download)', () => {
+  const registered = Object.keys(REGISTRY.in.cities.hyderabad.areas).sort();
+  assert.equal(registered.length, 8);
+  assert.deepEqual(Object.keys(CANOPY_IMAGE_DATES).sort(), registered, 'one date per registered area');
+  const want = { 'hitec-madhapur': 'June 2019', 'gachibowli-iiit': 'June 2019', 'financial-district': 'June 2019', 'kokapet-neopolis': 'June 2019',
+    'ameerpet-punjagutta': 'February 2020', 'hussain-sagar': 'February 2020', 'jubilee-hills': 'June 2019 and February 2020', 'moosapet-erragadda': 'June 2019 and February 2020' };
+  for (const a of registered) {
+    assert.equal(CANOPY_IMAGE_DATES[a], want[a], a);
+    assert.equal(canopyDateSentence(a), `Trees are as seen in satellite images from ${want[a]}; trees cut or planted since are not counted.`);
+  }
+  assert.equal(canopyDateSentence('ballygunge'), null);
+  const pv = pvOf(AREAS[0]);
+  assert.ok(hyderabadBasis(pv, AREAS[0]).includes(canopyDateSentence(AREAS[0])), 'the basis text carries it');
+  assert.ok(!hyderabadBasis(pv, 'ballygunge').includes('Trees are as seen'), 'an unknown area prints no date');
+  assert.match(app, /canopyDateSentence\(areaOf\(state\.ward\)\)/, 'the card note carries it for Hyderabad only (hydSolar guard)');
+  assert.match(app, /hydSolar\(\) \? canopyDateSentence/);
 });
