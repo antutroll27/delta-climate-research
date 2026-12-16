@@ -70,10 +70,11 @@ test('the plain basis: no internal term, every fact of the shipped basis text in
     assert.match(pv.basis, /0\.5 m grid/);
     assert.match(pv.basis, /Global Solar Atlas alone/);
     assert.match(pv.basis, /flat ground/);
+    assert.doesNotMatch(t, /Shading comes from the Meta/, `${a}: not all shade is the canopy map's`);
     assert.match(pv.basis, /no site uncertainty model/);
     const [lo, hi] = pv.tiers.yield_bracket_kwh_per_kwp;
     assert.match(pv.basis, new RegExp(`${lo}-${hi} kWh/kWp/yr`));
-    for (const must of ['NASA POWER', 'Mumbai', '70% opaque', '3 m', '0.5 m grid', 'Global Solar Atlas alone', 'flat ground', 'no model of site-level uncertainty', `${Math.round(pv.packing_factor * 100)}%`, `${lo.toLocaleString('en-US')} to ${hi.toLocaleString('en-US')} kWh per kWp`]) assert.ok(t.includes(must), `${a}: ${must}`);
+    for (const must of ['NASA POWER', 'Mumbai', 'Shade from trees comes from the Meta and World Resources Institute canopy-height map (0.5 m grid); shade from buildings comes from the mapped building heights.', '70% opaque', '3 m', '0.5 m grid', 'Global Solar Atlas alone', 'flat ground', 'no model of site-level uncertainty', `${Math.round(pv.packing_factor * 100)}%`, `${lo.toLocaleString('en-US')} to ${hi.toLocaleString('en-US')} kWh per kWp`]) assert.ok(t.includes(must), `${a}: ${must}`);
   }
 });
 
@@ -88,7 +89,7 @@ test('the app: Hyderabad prints the new copy, Kolkata\'s sentences are the strin
 });
 
 test('the height step of "How sure": the checked sentence for a Checked-badge roof, the original text otherwise', () => {
-  assert.match(app, /SURE_HEIGHT_CHECKED = 'Building heights were checked against laser returns for the area as a whole, not for this roof\./);
+  assert.match(app, /SURE_HEIGHT_CHECKED = 'Building heights were checked against laser returns for the area as a whole, not for this roof\. A survey or a drone pass would check this roof\. '/);
   assert.match(app, /getAttribute\('data-heights-badge'\) === 'Checked' \? SURE_HEIGHT_CHECKED : SURE_HEIGHT_DEFAULT/);
   const astro = readFileSync('src/components/ClimateEngine/v2/BuildingCardV2.astro', 'utf8');
   assert.ok(astro.includes('<li data-limit="height">Building height unverified for this roof. A survey or a drone pass fixes it. <button'), 'the markup (Kolkata) is untouched');
@@ -110,7 +111,8 @@ test('Hyderabad\'s credits name NASA POWER and the Global Solar Atlas (CC BY 4.0
   assert.equal(gsa.licence.text, 'CC BY 4.0');
   assert.ok(gsa.modified && gsa.modified.length > 0, 'CC BY asks for a statement of changes');
   const canopy = CITY_CREDITS.hyderabad.find((e) => e.kind === 'line' && e.parts.some((p) => typeof p === 'string' && p.startsWith('Canopy height:')));
-  assert.match(canopy.modified, /The same canopy map is also used to work out the shading on roofs in the rooftop-solar screen/);
+  assert.match(canopy.modified, /The rooftop-solar screen also uses this canopy map, at 0\.5 m, to work out the shading on roofs\./);
+  assert.doesNotMatch(canopy.modified, /10 m[^.]*roofs/, 'the 10 m grid places trees; it does not shade roofs');
   assert.doesNotMatch(text(CITY_CREDITS.kolkata), /NASA|Global Solar Atlas|shading on roofs/);
   assert.ok(!CITY_CREDITS.kolkata.some((e) => e.kind === 'line' && /shading on roofs/.test(e.modified ?? '')));
 });

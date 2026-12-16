@@ -94,7 +94,19 @@ test.describe('phone 390x844', () => {
     return vis(document.querySelector('#bcSol')) || vis(document.querySelector('#bcSolKwp'));
   });
 
-  test('@v2 a roof card on an area with no solar file shows no solar block on a phone, on a direct load', async ({ page }) => {
+  test('@v2 a roof card on a Hyderabad area whose solar file is missing shows no solar block on a phone, on a direct load', async ({ page }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(30_000);
+    await quiet(page);
+    await page.route('**/heat-map/data/pv-gachibowli-iiit.json', (r) => r.fulfill({ status: 404, body: 'no' }));
+    await openV2(page, '/heat-map/in/hyderabad/gachibowli-iiit/');
+    await pickAnyRoof(page, 100);
+    await expect(page.locator('#bcard')).toHaveAttribute('data-peek', '1');
+    await expect(page.locator('#bcSol')).toBeHidden();
+    expect(await solarVisible(page)).toBe(false);
+  });
+
+  test('@v2 a roof card on Bengaluru, which ships no solar file, shows no solar block on a phone, on a direct load', async ({ page }) => {
     test.setTimeout(180_000);
     page.setDefaultTimeout(30_000);
     await quiet(page);
@@ -148,7 +160,7 @@ test.describe('phone 390x844', () => {
     await page.locator('#bcSure summary').click();
     const step = page.locator('#bcSure [data-limit="height"]').first();
     if (checked) {
-      await expect(step).toContainText('Building heights were checked against laser returns for the area as a whole, not for this roof.');
+      await expect(step).toContainText('Building heights were checked against laser returns for the area as a whole, not for this roof. A survey or a drone pass would check this roof.');
       await expect(step).not.toContainText('Building height unverified');
     } else {
       await expect(step).toContainText('Building height unverified for this roof.');

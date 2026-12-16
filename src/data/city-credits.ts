@@ -174,7 +174,7 @@ const HYDERABAD_STACK: readonly CreditEntry[] = Object.freeze([
   line(['Water, green and roads © OpenStreetMap contributors via ', link('Overture Maps', 'https://overturemaps.org')], ODBL),
   /* The canopy map is also what shades the roofs in the rooftop-solar screen, not only where trees are drawn: said in the statement of changes (the line's own text is pinned by hyderabad-credits.test.mjs). */
   line(['Canopy height: Meta and World Resources Institute, CHMv2 (2026); source imagery © 2016 Vantor'], CC_BY_4,
-    'tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area. The same canopy map is also used to work out the shading on roofs in the rooftop-solar screen'),
+    'tree positions and crowns placed from the 10 m canopy-height grid, clipped to the study area. The rooftop-solar screen also uses this canopy map, at 0.5 m, to work out the shading on roofs.'),
   /* SUNLIGHT AND YIELD, for the rooftop-solar screen (listed for the city: it ships in every area once the eight are in). NASA POWER's own requested wording
      (power.larc.nasa.gov/docs/referencing, read 2026-12-16) is its general reference, below; NASA asks the service version and access date too, which
      the pv files do not record, so they are not invented here. The Global Solar Atlas is CC BY 4.0, credited in the words its operator gives. */

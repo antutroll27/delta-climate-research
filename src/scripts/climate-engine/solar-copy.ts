@@ -274,8 +274,9 @@ export function mappedRoofsText(n: number, left: number): string {
 export function hyderabadBasis(pv: Pick<PvFile, 'packing_factor' | 'tiers'>, areaId: string): string {
   const [lo, hi] = pv.tiers.yield_bracket_kwh_per_kwp;
   const dated = canopyDateSentence(areaId);
-  return 'Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024. Shading comes from the Meta and World Resources Institute canopy-height map '
-    + '(0.5 m grid), with tree crowns treated as 70% opaque; its tree heights are typically about 3 m out, and that error is not carried into the figures. '
+  return 'Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024. '
+    + 'Shade from trees comes from the Meta and World Resources Institute canopy-height map (0.5 m grid); shade from buildings comes from the mapped building heights. '
+    + 'Tree crowns are treated as 70% opaque. The map\'s tree heights are typically about 3 m out, and that error is not carried into the figures. '
     + `The share of each roof that can take panels (${Math.round(pv.packing_factor * 100)}%) comes from a published study of Mumbai buildings. `
     + `The yearly yield of ${lo.toLocaleString('en-US')} to ${hi.toLocaleString('en-US')} kWh per kWp rests on the Global Solar Atlas alone: no measured rooftop in or near this city backs it. `
     + (dated === null ? '' : `${dated} `)

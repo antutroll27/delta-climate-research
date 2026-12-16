@@ -1053,7 +1053,7 @@ export function mountHeatMap(): () => void {
   const SOL_NOTE_DEFAULT = el('bcSolNote')?.textContent ?? '';
   /* the height step's two sentences (BuildingCardV2.astro carries the first; the second is for an area whose heights were checked). Both end in the space before the button. */
   const SURE_HEIGHT_DEFAULT = el('bcSure')?.querySelector('[data-limit="height"]')?.firstChild?.textContent ?? '';
-  const SURE_HEIGHT_CHECKED = 'Building heights were checked against laser returns for the area as a whole, not for this roof. A survey or a drone pass fixes it. ';
+  const SURE_HEIGHT_CHECKED = 'Building heights were checked against laser returns for the area as a whole, not for this roof. A survey or a drone pass would check this roof. ';
   /* The ladder's two "narrows to" sentences, as the markup wrote them (Kolkata's). A city whose
      bands nobody measured gets the same fix without the figure (`ladderFix`). */
   const FIX_DEFAULT = {
