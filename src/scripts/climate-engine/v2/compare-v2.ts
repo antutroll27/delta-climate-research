@@ -75,12 +75,13 @@ const RAIL_FOLLOWS_A: readonly string[] = ['in/hyderabad/'];
 export interface RailTarget { readonly href: string | null; readonly title: string }
 
 /** Where menu item `id` leads for a pair whose area A is `areaKey` (pure): null leaves the item as rendered. `href: null` is an item that is not available. */
-export function compareRailTarget(areaKey: string, id: SectionId): RailTarget | null {
+/** `declares` is the shipping declaration (scope/paths.ts); it is a parameter only so a test can stand for an area that ships no solar file, now that every real Hyderabad area does. */
+export function compareRailTarget(areaKey: string, id: SectionId, declares: typeof declaresOptional = declaresOptional): RailTarget | null {
   if (!RAIL_FOLLOWS_A.some((c) => areaKey.startsWith(c)) || !isAreaKey(areaKey)) return null;
   const section = sectionOf(id);
   const scope = resolve(areaKey);
   if (section.needsData && !scope.area.hasData) return { href: null, title: `Nothing ships for ${scope.area.name}` };
-  if (id === 'solar' && !declaresOptional(areaKey, 'pv')) return { href: null, title: NO_SOLAR_REASON };
+  if (id === 'solar' && !declares(areaKey, 'pv')) return { href: null, title: NO_SOLAR_REASON };
   return { href: id === 'overview' ? areaPath(areaKey) : `${areaPath(areaKey)}#${id}`, title: section.label };
 }
 

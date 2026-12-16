@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { compareRailTarget } from '../../src/scripts/climate-engine/v2/compare-v2.ts';
-import { DEFAULT_AREA_PATH, HYDERABAD_OPTIONAL_ARTEFACTS, areaPath } from '../../src/scripts/climate-engine/scope/paths.ts';
+import { DEFAULT_AREA_PATH, HYDERABAD_OPTIONAL_ARTEFACTS, areaPath, declaresOptional } from '../../src/scripts/climate-engine/scope/paths.ts';
 import { RAIL_ORDER, NO_SOLAR_REASON, sectionFromHash, sectionOf } from '../../src/scripts/climate-engine/v2/sections.ts';
 import { capitalOrNone, costsOrNull, resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
 import { areaPageDescription } from '../../src/scripts/climate-engine/scope/page-meta.ts';
@@ -15,10 +15,13 @@ import { fmtMoneyOrNone, noCostBasisLine, NO_LOCAL_COST_BASIS_LINE } from '../..
 const SECTION_IDS = RAIL_ORDER.filter((id) => id !== 'compare');
 const HYD = Object.keys(HYDERABAD_OPTIONAL_ARTEFACTS).map((a) => `in/hyderabad/${a}`);
 const WITH_PV = HYD.filter((k) => HYDERABAD_OPTIONAL_ARTEFACTS[k.split('/')[2]].includes('pv'));
-const WITHOUT_PV = HYD.filter((k) => !WITH_PV.includes(k));
+/** SYNTHETIC: with every Hyderabad area now shipping a solar file, an area with none is stood for by a declaration that says no 'pv' for it
+    (compareRailTarget's third parameter), so the withdrawn branch stays covered whatever ships. */
+const noPv = (key, a) => (a === 'pv' ? false : declaresOptional(key, a));
+const WITHOUT_PV = HYD;
 
 test('1: for a Hyderabad pair every menu item opens area A\'s own page and screen, never Kolkata', () => {
-  assert.ok(WITH_PV.length > 0 && WITHOUT_PV.length > 0, 'the fixtures cover an area with and one without a solar file');
+  assert.ok(WITH_PV.length > 0, 'the fixtures cover an area with a solar file; the withdrawn case is the synthetic declaration below');
   for (const key of HYD) {
     for (const id of SECTION_IDS) {
       const t = compareRailTarget(key, id);
@@ -35,8 +38,8 @@ test('1: for a Hyderabad pair every menu item opens area A\'s own page and scree
 
 test('1: Solar is withdrawn, with the usual reason, where area A declares no rooftop-solar file; every other item stays a link', () => {
   for (const key of WITHOUT_PV) {
-    assert.deepEqual(compareRailTarget(key, 'solar'), { href: null, title: NO_SOLAR_REASON }, key);
-    for (const id of SECTION_IDS.filter((x) => x !== 'solar')) assert.notEqual(compareRailTarget(key, id).href, null, `${key} ${id}`);
+    assert.deepEqual(compareRailTarget(key, 'solar', noPv), { href: null, title: NO_SOLAR_REASON }, `${key} (synthetic: no pv declared)`);
+    for (const id of SECTION_IDS.filter((x) => x !== 'solar')) assert.notEqual(compareRailTarget(key, id, noPv).href, null, `${key} ${id}`);
   }
   for (const key of WITH_PV) assert.equal(compareRailTarget(key, 'solar').href, `${areaPath(key)}#solar`, key);
 });

@@ -291,12 +291,12 @@ test.describe('@v2 compare', () => {
   });
 
   test('@v2 on a Hyderabad pair the menu follows area A: Solar never leads to Kolkata, and no rupee figure is printed', async ({ page }) => {
-    /* HITEC Madhapur ships no rooftop-solar file: the Solar item is withdrawn with the usual reason, and no item leads to Kolkata */
+    /* every Hyderabad area ships a rooftop-solar file, so HITEC's Solar item leads to HITEC's own Solar screen, and no item leads to Kolkata
+       (the withdrawn case, an area that declares no pv, is the synthetic one in tests/unit/hyderabad-compare-rail-and-cost.test.mjs) */
     await openCompare(page, '?a=in%2Fhyderabad%2Fhitec-madhapur&b=in%2Fhyderabad%2Fgachibowli-iiit');   // B is not Jubilee Hills, so A can be switched to it below
     const solar = page.locator('a.nav-item[data-rail-to="solar"]');
-    expect(await solar.getAttribute('href'), 'no destination for an area with no solar screen').toBeNull();
-    await expect(solar).toHaveAttribute('aria-disabled', 'true');
-    await expect(solar).toHaveAttribute('title', 'No rooftop-solar screen for this area yet');
+    await expect(solar).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/#solar');
+    await expect(solar).not.toHaveAttribute('aria-disabled', /.*/);
     const hrefs = await page.locator('a.nav-item[data-rail-to]').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
     for (const h of hrefs) expect(h ?? '', 'a menu item that leads to Kolkata').not.toMatch(/kolkata/);
     await expect(page.locator('a.nav-item[data-rail-to="overview"]')).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/');
@@ -306,7 +306,7 @@ test.describe('@v2 compare', () => {
     await expect(page.locator('[data-value="b-cost"]').first()).toHaveText('No local cost basis yet');
     expect(await page.locator('main.obos-v2').evaluate((el) => (el as HTMLElement).innerText)).not.toContain('₹');
 
-    /* switching A to Jubilee Hills (it ships a solar file) turns Solar into a link to Jubilee Hills' own Solar screen, and following it stays in Hyderabad */
+    /* switching A to Jubilee Hills re-points Solar at Jubilee Hills' own Solar screen, and following it stays in Hyderabad */
     await page.locator('.side-panel [data-input="ward-a"]').selectOption('in/hyderabad/jubilee-hills');
     await expect(solar).toHaveAttribute('href', '/heat-map/in/hyderabad/jubilee-hills/#solar');
     await expect(solar).not.toHaveAttribute('aria-disabled', /.*/);
@@ -318,7 +318,8 @@ test.describe('@v2 compare', () => {
     /* the paired brief has the same menu and the same capital row */
     await page.goto('/heat-map/brief/?a=in%2Fhyderabad%2Fhitec-madhapur&b=in%2Fhyderabad%2Fgachibowli-iiit');
     await expect(page.locator('main.obos-v2[data-brief-root]')).toHaveAttribute('aria-busy', 'false', { timeout: 120_000 });
-    await expect(page.locator('a.nav-item[data-rail-to="solar"]')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('a.nav-item[data-rail-to="solar"]')).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/#solar');
+    await expect(page.locator('a.nav-item[data-rail-to="solar"]')).not.toHaveAttribute('aria-disabled', /.*/);
     await expect(page.locator('a.nav-item[data-rail-to="heat"]')).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/#heat');
     await expect(page.locator('[data-value="a-cost"]').first()).toHaveText('No local cost basis yet');
     expect(await page.locator('main.obos-v2').evaluate((el) => (el as HTMLElement).innerText)).not.toContain('₹');
