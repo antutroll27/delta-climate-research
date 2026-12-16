@@ -157,6 +157,9 @@ export function noCostBasisLine(countryName: string): string {
   return `No cost basis for ${countryName} yet`;
 }
 
+/** What stands in for a capital figure in a city whose country has a cost basis but whose own prices are not sourced (scope/resolve.ts CITIES_WITHOUT_COST_BASIS). */
+export const NO_LOCAL_COST_BASIS_LINE = 'No local cost basis yet';
+
 /**
  * `fmtMoney` for a readout that may be in a country without a cost basis.
  * `costs === null` (or no amount) gives `noCostBasisLine`, never a zero.

@@ -25,7 +25,7 @@ html[data-ui="v2"] .obos-v2 .nav-item[aria-current="true"]::before, html[data-ui
 html[data-ui="v2"] .obos-v2[data-menu-eff="labels"] .nav-item[aria-current="true"]::after, html[data-ui="v2"] .obos-v2[data-menu-eff="labels"] .nav-item[aria-current="page"]::after { opacity: 1; }
 html[data-ui="v2"] .obos-v2 .rail-pin { margin-top: 4px; border-top: 1px solid var(--line) !important; border-radius: 0 0 14px 14px !important; }
 html[data-ui="v2"] .obos-v2 .nav-item:focus-visible { outline-offset: -2px; }
-html[data-ui="v2"] .obos-v2 .nav-item[disabled] { opacity: 0.4; cursor: not-allowed; }
+html[data-ui="v2"] .obos-v2 .nav-item:is([disabled], [aria-disabled="true"]) { opacity: 0.4; cursor: not-allowed; }
 
 /* ── the side panel beside the rail (twin's Sensors panel; sys.css :332–343). Both menu and panel may be open. ── */
 html[data-ui="v2"] .obos-v2 .side-panel[hidden] { display: none !important; }

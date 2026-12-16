@@ -5,7 +5,11 @@
  * nodes) puts the address bar's own query on the link after a phase change, and mirrors the link onto the phone's copy: on a phone the workspace is a collapsed bottom sheet, so the stage
  * carries a second "Open brief" (`[data-v2-brief-link]`, drawn on a phone only) that always has the same destination.
  */
-import { $, observe, on } from './dom.ts';
+import { $, $$, observe, on } from './dom.ts';
+import { areaPath, declaresOptional } from '../scope/paths.ts';
+import { isAreaKey } from '../scope/registry.ts';
+import { resolve } from '../scope/resolve.ts';
+import { NO_SOLAR_REASON, sectionOf, type SectionId } from './sections.ts';
 import type { ShellCtx } from './shell-ctx.ts';
 
 export function bindCompareLinks(ctx: ShellCtx): void {
@@ -52,6 +56,49 @@ export function bindCompareIntro(ctx: ShellCtx): void {
   const sync = (): void => {
     const key = select?.value ?? '';
     paras.forEach((p, i) => { const want = compareIntro(originals[i] ?? '', key); if (p.textContent !== want) p.textContent = want; });
+  };
+  /* the controller fills the select (replaceChildren) on every state change, and a pick fires `change` */
+  observe(cleanup, select, { childList: true }, sync);
+  on(cleanup, select, 'change', sync);
+  sync();
+}
+
+/**
+ * THE MENU'S LINKS FOLLOW AREA A (Hyderabad pairs). RailV2.astro renders every item but Compare as a link to the default area's page (Ballygunge), whatever pair is
+ * open, so a Hyderabad presenter who pressed Solar landed on Kolkata. For a pair in a city listed in `RAIL_FOLLOWS_A` each item opens area A's own page, on that
+ * screen (`#solar`, read by shell-v2.ts), or is withdrawn with its reason where A has none: Solar where A declares no rooftop-solar file (the area page's own
+ * rule, scope/paths.ts `declaresOptional`), and any screen that needs data where A ships none. Kolkata's pairs are not listed and keep the rendered links;
+ * Bengaluru's and Amsterdam's are frozen (see above) and keep them too.
+ */
+const RAIL_FOLLOWS_A: readonly string[] = ['in/hyderabad/'];
+
+export interface RailTarget { readonly href: string | null; readonly title: string }
+
+/** Where menu item `id` leads for a pair whose area A is `areaKey` (pure): null leaves the item as rendered. `href: null` is an item that is not available. */
+export function compareRailTarget(areaKey: string, id: SectionId): RailTarget | null {
+  if (!RAIL_FOLLOWS_A.some((c) => areaKey.startsWith(c)) || !isAreaKey(areaKey)) return null;
+  const section = sectionOf(id);
+  const scope = resolve(areaKey);
+  if (section.needsData && !scope.area.hasData) return { href: null, title: `Nothing ships for ${scope.area.name}` };
+  if (id === 'solar' && !declaresOptional(areaKey, 'pv')) return { href: null, title: NO_SOLAR_REASON };
+  return { href: id === 'overview' ? areaPath(areaKey) : `${areaPath(areaKey)}#${id}`, title: section.label };
+}
+
+export function bindCompareRail(ctx: ShellCtx): void {
+  const { root, cleanup } = ctx;
+  const select = $<HTMLSelectElement>(root, '[data-input="ward-a"]');
+  const items = $$<HTMLAnchorElement>(root, 'a.nav-item[data-rail-to]');
+  const rendered = items.map((a) => ({ a, href: a.getAttribute('href'), title: a.getAttribute('title') }));
+  const sync = (): void => {
+    /* Compare: the A select. The brief has none, so its own address names area A (`a`). */
+    const key = select ? select.value : new URLSearchParams(window.location.search).get('a') ?? '';
+    for (const { a, href, title } of rendered) {
+      const t = compareRailTarget(key, a.dataset.railTo as SectionId);
+      const wantHref = t === null ? href : t.href;
+      if (wantHref === null) a.removeAttribute('href'); else a.setAttribute('href', wantHref);
+      a.setAttribute('title', t === null ? title ?? '' : t.title);
+      if (t !== null && t.href === null) a.setAttribute('aria-disabled', 'true'); else a.removeAttribute('aria-disabled');
+    }
   };
   /* the controller fills the select (replaceChildren) on every state change, and a pick fires `change` */
   observe(cleanup, select, { childList: true }, sync);

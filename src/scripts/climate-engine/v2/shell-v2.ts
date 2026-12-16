@@ -9,14 +9,14 @@ import { bindSunCard } from './sun-card.ts';
 import { bindWeather } from './weather-v2.ts';
 import { bindSolar } from './solar-v2.ts';
 import { bindCard } from './card-v2.ts';
-import { bindCompareIntro, bindCompareLinks } from './compare-v2.ts';
+import { bindCompareIntro, bindCompareLinks, bindCompareRail } from './compare-v2.ts';
 import { bindPhone } from './phone-v2.ts';
 import { bindModals } from './modals.ts';
 import type { LayerStack, Sections, ShellCtx } from './shell-ctx.ts';
 
 export type { ShellCtx, Sections, LayerStack } from './shell-ctx.ts';
 import { $, $$, observe, on, store, type Cleanup } from './dom.ts';
-import { onMenuClick, sectionOf, type NavState, type SectionId } from './sections.ts';
+import { onMenuClick, sectionFromHash, sectionOf, type NavState, type SectionId } from './sections.ts';
 import { effectiveMenu, V2_KEYS, type MenuState } from './ui-flag.ts';
 import { ICON } from '../../../components/ClimateEngine/v2/icons.ts';
 
@@ -264,6 +264,14 @@ export function bindSections(ctx: ShellCtx): Sections {
   return { go, paint };
 }
 
+/** A link that names a screen ("/heat-map/in/hyderabad/jubilee-hills/#solar") opens it once the instrument is up, as the menu item would; an item that is disabled for this area opens nothing. */
+export function openSectionFromHash(ctx: ShellCtx): void {
+  const id = sectionFromHash(window.location.hash);
+  const item = id === null ? null : $<HTMLButtonElement>(ctx.root, `.nav-item[data-section="${id}"]`);
+  if (id === null || !item || item.disabled) return;
+  whenInstrumentReady(ctx, () => ctx.sections?.go(id));
+}
+
 export function mountShellV2(): (() => void) | null {
   const root = document.querySelector<HTMLElement>('main.obos-v2');
   /* ONE BINDING PER ROOT. Under the ClientRouter every page script's astro:page-load listener outlives its page, so the area
@@ -283,6 +291,7 @@ export function mountShellV2(): (() => void) | null {
   ctx.layers = bindLayers(ctx);
   bindPhone(root, cleanup, ctx.layers);          // S8
   if (root.matches('[data-compare-root]')) { bindCompareLinks(ctx); bindCompareIntro(ctx); }   // FINAL visual V3 + the phase-follows link fix (compare-v2.ts)
+  if (compare) bindCompareRail(ctx);              // the menu's links follow area A, on Compare and on its brief (compare-v2.ts)
   if (!compare) {
     bindFlash(ctx);
     bindModals(root, cleanup);                   // S8: focus stays inside the app's modals (B audit C3)
@@ -292,6 +301,7 @@ export function mountShellV2(): (() => void) | null {
     bindWeather(ctx);                            // Track B, S7.2 (weather-v2.ts)
     bindSolar(ctx);                              // Track B (solar-v2.ts)
     bindCard(ctx);                               // brainstorm 04: the building card on the map (card-v2.ts)
+    openSectionFromHash(ctx);                    // Compare's menu links here with "#solar" etc. (compare-v2.ts)
   }
   /* bindGlass is async: if the page was left before it resolved, undo what it registered. */
   void bindGlass(root, cleanup).then((g) => { ctx.glassRefresh = g.refresh; if (disposed) dispose(); });

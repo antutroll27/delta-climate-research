@@ -292,8 +292,12 @@ test.describe('Hyderabad, every drawable area', () => {
       /* A 2.8 km square is no ward: the general interface says "area" (data/cities.ts `calledWard`; Kolkata's and Bengaluru's text is unchanged). */
       await expect(page.locator('[data-side-pane="explore"] h2')).toHaveText('Explore the area');
       await expect(page.locator('[data-v2-card="record"] > .row .micro')).toHaveText('Area record');
-      await expect(page.locator('[data-v2-card="brief"] .micro')).toHaveText('Area brief');
-      await expect(page.locator('[data-v2-card="brief"] a.cta')).toHaveText('Open the area brief →');
+      /* No area record here (src: publishes false), so no "prototype" chip, no brief button, and the sentence says so without saying nothing is measured. */
+      await expect(page.locator('[data-v2-card="record"] .chip')).toHaveCount(0);
+      await expect(page.locator(`[data-v2-for="${key}"][data-v2-record]`)).toHaveText(`There is no downloadable area record for ${name} yet. How sure the heat colours are, and the source and licence of every dataset OBOS uses, are listed below.`);
+      await expect(page.locator('[data-v2-card="brief"]')).toHaveCount(0);
+      await expect(page.locator('[data-v2-card="how-sure"]')).toHaveCount(1);
+      await expect(page.locator('[data-v2-card="licences"]')).toHaveCount(1);
       await expect(page.locator('#v2ReadingsPill')).toContainText('Area readings');
       await expect(page.locator('[data-v2-more]')).toHaveAttribute('aria-label', /about this area$/);
       await expect(page.locator('[data-v2-crumb]')).toHaveAttribute('title', 'Switch city or area');
