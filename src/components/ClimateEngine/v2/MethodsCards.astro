@@ -30,7 +30,8 @@ const shareAlike = sibs.find((s) => s.rec?.boundary)?.rec?.boundary?.shareAlike 
   <div class="srcpanel" id="srcPanel" role="dialog" aria-label="Per-layer data provenance" hidden></div>
 </article>}
 <article class="card" data-v2-card="record" data-sections="methods">
-  <div class="row"><span class="micro">{Unit} record</span><span class="chip line">prototype</span></div>
+  {/* the "prototype" chip belongs to a record that exists: an area with none says so below instead (per sibling, in a bare span: .chip's own display would beat [hidden]) */}
+  <div class="row"><span class="micro">{Unit} record</span>{sibs.map((s) => s.publishes && s.rec && <span data-v2-for={s.key} hidden={s.key !== scope.key}><span class="chip line">prototype</span></span>)}</div>
   {sibs.map((s) => (
     <div data-v2-for={s.key} data-v2-record hidden={s.key !== scope.key}>
       {s.publishes && s.rec ? (
@@ -44,15 +45,16 @@ const shareAlike = sibs.find((s) => s.rec?.boundary)?.rec?.boundary?.shareAlike 
             <div><dt class="micro">Analysis CRS</dt><dd>{s.rec.analysisCrs}</dd></div>
           </dl>
         </Fragment>
-      ) : <p class="pane-note">No record ships for {s.name}. The {unit} record states what was measured, with what error, from which datasets — and there is no measurement here to state.</p>}
+      ) : <p class="pane-note">There is no downloadable {unit} record for {s.name} yet. How sure the heat colours are, and the source and licence of every dataset OBOS uses, are listed below.</p>}
     </div>))}
   {scope.area.publishes && <a class="cta" id="report-link" href={`/api/wards/${scope.area.id}/metadata.json`} download>Download {unit} record ↓</a>}
 </article>
-<article class="card" data-v2-card="brief" data-sections="methods">
+{/* the brief button sits with the area record: a city whose areas have no record (Hyderabad) offers none. Compare itself stays in the menu. */}
+{sibs.some((s) => s.publishes && s.rec) && <article class="card" data-v2-card="brief" data-sections="methods">
   <span class="micro">{Unit} brief</span>
   <p class="body-s">The paired scenario brief OBOS prints from Compare.</p>
   <a class="cta" data-v2-brief href="/heat-map/brief/">Open the {unit} brief →</a>
-</article>
+</article>}
 {first && claim.kind === 'band' && (
 <article class="card" data-v2-card="how-sure" data-sections="methods">
   <span class="micro">How sure</span>
