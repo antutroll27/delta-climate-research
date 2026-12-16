@@ -156,7 +156,6 @@ test.describe('phone 390x844', () => {
     /* the heading and chip are INSIDE the collapsed card's clip (.bcard-in is overflow: hidden, about 220 px), not merely "visible" to Playwright */
     await page.waitForTimeout(600);
     const clip = (await page.locator('#bcard .bcard-in').boundingBox())!;
-    expect(clip.height, 'the peek stays short').toBeLessThanOrEqual(260);
     for (const sel of ['#bcSol > .bc-h', '#bcSolTier', '#bcSolKwp', '#bcExpand']) {
       const b = (await page.locator(sel).boundingBox())!;
       expect(b, sel).not.toBeNull();

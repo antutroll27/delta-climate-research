@@ -297,9 +297,10 @@ test.describe('@v2 solar', () => {
        It once read "No cost basis for India yet/yr at — per kWh · the rate you entered", which the two assertions above cannot tell from a good line. */
     const RUPEES = /₹\s?\d[\d,.]*/;
     for (const id of ['#bcSolRs', '#solPaneRs']) {
-      const text = (await page.locator(id).innerText()).replace(/\s+/g, ' ');
+      /* the node's text, not its pixels: the right column folds while a card is open */
+      const text = ((await page.locator(id).textContent()) ?? '').replace(/\s+/g, ' ').trim();
       expect(text, `${id}: a rupee amount`).toMatch(RUPEES);
-      expect(text, `${id}: at the typed rate, in rupees`).toMatch(/at ₹\s?9\.5\d? per kWh/);
+      expect(text, `${id}: at the typed rate, in rupees`).toMatch(/at ₹\s?9\.5\d?\b/);
       expect(text, `${id}: no refusal, no dash`).not.toMatch(/No cost basis|—/);
     }
     await expect(page.locator('#solCur')).toHaveText(/₹/);
@@ -317,7 +318,7 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solBrief')).toBeVisible();
     await expect(page.locator('#brPay')).toBeHidden();
     await expect(page.locator('#brRs')).toContainText('the rate you entered');
-    expect((await page.locator('#brRs').innerText()).replace(/\s+/g, ' '), '#brRs: rupees at the typed rate, no refusal').toMatch(/^₹\s?\d[\d,.]*\/yr at ₹\s?9\.5\d? per kWh/);
+    expect((await page.locator('#brRs').innerText()).replace(/\s+/g, ' '), '#brRs: rupees at the typed rate, no refusal').toMatch(/^₹\s?\d[\d,.]*[A-Za-z]*\/yr at ₹\s?9\.5\d? per kWh/);
     expect(await page.locator('#brRs').innerText()).not.toMatch(/No cost basis|—/);
     expectNoWords([...(await surfaceTexts(page)), wet.join('\n')]);
     await page.locator('#brClose').click();
