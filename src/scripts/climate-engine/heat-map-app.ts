@@ -1655,12 +1655,71 @@ export function mountHeatMap(): () => void {
        Ease there at the current zoom, pitch and bearing; instant under reduced
        motion. */
     const ll = wardLatLon(wardOf(state.ward), b.cx, b.cz);
+    if (solarRelief.tourActive()) {
+      flyToSolarRoof(b, ll);
+      return;
+    }
     /* A row click is an interaction, so it pauses the idle orbit like a touch of the
        map does; the orbit also yields while this ease runs (advanceOrbit). */
     if (cardSink.current) { easeRowToFreeGround(b, ll); return; }
     nudgeOrbit();
     map.easeTo({ center: [ll.lon, ll.lat], duration: reduceMotion ? 0 : 700, essential: true });
   };
+  // The tour owns the camera only while playing. A gesture hands the map
+  // back at its current position. A completed tour returns to its starting view.
+  function captureTourView() {
+    return { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+  }
+  let tourStart: ReturnType<typeof captureTourView> | null = null;
+  let tourArc = 0;
+  function finishSolarTour(interrupted: boolean) {
+    clearTimeout(tourArc);
+    const start = tourStart;
+    tourStart = null;
+    if (!start) return;
+    map.stop();
+    if (interrupted) return;
+    select(null);
+    map.flyTo({ ...start, duration: reduceMotion ? 0 : 1900 });
+    nudgeOrbit();
+  }
+
+  function flyToSolarRoof(b: BuildingMeta, ll: { lat: number; lon: number }) {
+    tourStart ??= captureTourView();
+    orbit = false;
+    clearTimeout(orbitResume);
+    clearTimeout(tourArc);
+    const width = cv.clientWidth, height = cv.clientHeight;
+    const target = cardSink.current?.target(width, height, !!relief);
+    // Fit the footprint around the same centroid used for the building card.
+    let radius = 0;
+    for (let i = 0; i < b.ring.length; i += 2) {
+      radius = Math.max(radius, Math.hypot(b.ring[i] - b.cx, b.ring[i + 1] - b.cz));
+    }
+    const extent = Math.max(35, radius * 2, b.h * 1.6);
+    const sideEdge = stage.querySelector('#v2Side')?.getBoundingClientRect().right ?? 0;
+    const freeWidth = width >= 1100 ? width - sideEdge - 336 : width * .56;
+    const span = Math.min(freeWidth * .84, height * .56);
+    const metresPerPixel = 1 / (512 * maplibregl.MercatorCoordinate.fromLngLat([ll.lon, ll.lat]).meterInMercatorCoordinateUnits());
+    const zoom = Math.min(19.6, Math.log2(metresPerPixel * span / extent));
+    const oblique = mode === 'relief' && !!relief;
+    const pitch = oblique ? 46 : 0;
+    const lift = b.h * Math.sin(pitch * Math.PI / 180) * (2 ** zoom / metresPerPixel);
+    const center: [number, number] = [ll.lon, ll.lat];
+    const bearing = map.getBearing() + (oblique && !reduceMotion ? 22 : 0);
+    const offset: [number, number] = target
+      ? [target.x - width / 2, target.y + lift - height / 2]
+      : [0, lift];
+    map.flyTo({ center, zoom, pitch, bearing, offset, duration: reduceMotion ? 0 : 2100 });
+    if (oblique && !reduceMotion) {
+      tourArc = window.setTimeout(() => {
+        if (selected === b && tourStart) {
+          map.easeTo({ around: center, bearing: bearing + 13, duration: 5200 });
+        }
+      }, 2200);
+    }
+  }
+
   /* v2: land a roof picked from the list where its card has room and no chrome covers it (the bottom-left stack sits on the canvas centre).
      `offset` puts the ground point at that spot; the apex stands above the ground by its own height on screen, which is added back. */
   function easeRowToFreeGround(b: BuildingMeta, ll: { lat: number; lon: number }): void {
@@ -2389,7 +2448,7 @@ export function mountHeatMap(): () => void {
     map.triggerRepaint();
   }, () => {
     if (pvCache[state.ward]) paintSolarPane(pvCache[state.ward]);
-  });
+  }, finishSolarTour);
   function solarReliefActive(): boolean {
     return solarRelief.isSolarSection() && !!reliefWard?.solarUV && !CLASSIC;
   }
@@ -2876,6 +2935,7 @@ export function mountHeatMap(): () => void {
     /* Rebuild the pick registry from the SAME rows the extrusions come from, and
        drop any selection: building #1759 in Ballygunge is a different building in
        Baruipur, so carrying the index across a ward switch would lie. */
+    solarRelief.stopTour();
     select(null);
     closeStreetView();
     /* A malformed provenance block is a data defect the artefact test refuses; at runtime it must not take the ward down. */

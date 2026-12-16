@@ -18,7 +18,12 @@ export function filterRoofs(pv: Pick<PvFile, 'kwp' | 'loss'>, rows: readonly num
   return rows.filter(i => pv.kwp[i] >= minKw && pv.loss[i] <= maxLoss);
 }
 
-export function bindSolarRelief(root: HTMLElement, cleanup: Cleanup, repaint: () => void, rank: () => void) {
+const TOUR_STOP_DURATION_MS = 8_000;
+
+export function bindSolarRelief(
+  root: HTMLElement, cleanup: Cleanup, repaint: () => void, rank: () => void,
+  onTourEnd?: (interrupted: boolean) => void,
+) {
   let layer: RoofLayer = 'output';
   const isSolarSection = () => root.dataset.section === 'solar';
   const buttons = root.querySelectorAll<HTMLButtonElement>('[data-roof-layer]');
@@ -26,11 +31,22 @@ export function bindSolarRelief(root: HTMLElement, cleanup: Cleanup, repaint: ()
   const capacity = root.querySelector<HTMLSelectElement>('[data-roof-capacity]');
   const loss = root.querySelector<HTMLSelectElement>('[data-roof-limit]');
   const tour = root.querySelector<HTMLButtonElement>('[data-roof-tour]');
-  let timer = 0;
-  function stop() {
-    window.clearInterval(timer);
-    timer = 0;
-    if (tour) tour.textContent = 'Roof tour';
+  const tourStatus = root.querySelector<HTMLElement>('[data-tour-status]');
+  let timer: number | null = null;
+  let selectingTourRoof = false;
+
+  function stopTour(interrupted = true) {
+    if (timer === null) return;
+    window.clearTimeout(timer);
+    timer = null;
+    root.removeAttribute('data-roof-tour-running');
+    repaint();
+    if (tour) tour.textContent = 'Play roof tour';
+    if (tourStatus) {
+      tourStatus.hidden = true;
+      tourStatus.textContent = '';
+    }
+    onTourEnd?.(interrupted);
   }
   function sync() {
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.roofLayer === layer));
@@ -44,30 +60,49 @@ export function bindSolarRelief(root: HTMLElement, cleanup: Cleanup, repaint: ()
     sync();
   });
   on(cleanup, tour, 'click', () => {
-    if (timer) { stop(); return; }
-    const roofs = [...root.querySelectorAll<HTMLElement>('#solList tr[data-idx]')].slice(0, 3);
-    if (!tour || !roofs.length) return;
+    if (timer !== null) { stopTour(); return; }
+    const roofs = [...root.querySelectorAll<HTMLTableRowElement>('#solList tr[data-idx]')].slice(0, 3);
+    if (!tour || !roofs.length || !isSolarSection() || document.hidden) return;
     let index = 0;
-    const next = () => {
+    root.setAttribute('data-roof-tour-running', '');
+    tour.textContent = 'Stop roof tour';
+    function showNextRoof() {
+      if (index === roofs.length) { stopTour(false); return; }
       const row = roofs[index];
-      if (!isSolarSection() || !row?.isConnected || document.hidden) { stop(); return; }
-      row.click();
-      tour.textContent = `Stop · ${++index}/${roofs.length}`;
-    };
-    timer = window.setInterval(next, 6500);
-    next();
+      if (!isSolarSection() || !row.isConnected || document.hidden) { stopTour(); return; }
+      index++;
+      if (tourStatus) {
+        const roofId = row.cells[0]?.textContent?.trim();
+        const yieldKwh = row.cells[2]?.textContent?.trim();
+        tourStatus.hidden = false;
+        tourStatus.textContent = `${index} of ${roofs.length} · Roof ${roofId} · ${yieldKwh} kWh/yr`;
+      }
+      timer = window.setTimeout(showNextRoof, TOUR_STOP_DURATION_MS);
+      selectingTourRoof = true;
+      try {
+        row.click();
+      } finally {
+        selectingTourRoof = false;
+      }
+    }
+    showNextRoof();
   });
-  on(cleanup, root, 'pointerdown', e => { if (e.target !== tour) stop(); }, { capture: true });
-  on(cleanup, root, 'keydown', e => { if (e.target !== tour || (e as KeyboardEvent).key === 'Escape') stop(); });
-  on(cleanup, document, 'visibilitychange', stop);
-  for (const control of [capacity, loss]) on(cleanup, control, 'change', () => { stop(); rank(); });
+  on(cleanup, root, 'pointerdown', e => { if (e.target !== tour) stopTour(); }, { capture: true });
+  on(cleanup, root, 'wheel', () => stopTour(), { capture: true, passive: true });
+  on(cleanup, root, 'keydown', e => {
+    if ((e as KeyboardEvent).key === 'Escape' || e.target !== tour) stopTour();
+  }, { capture: true });
+  on(cleanup, document, 'visibilitychange', () => { if (document.hidden) stopTour(); });
+  for (const control of [capacity, loss]) on(cleanup, control, 'change', () => { stopTour(); rank(); });
   observe(cleanup, root, { attributes: true, attributeFilter: ['data-section', 'data-area'] }, () => {
-    stop();
+    stopTour();
     sync();
   });
-  cleanup.push(stop);
+  cleanup.push(stopTour);
   return {
     isSolarSection, layer: () => layer,
+    tourActive: () => selectingTourRoof,
+    stopTour,
     setMapAvailable(available: boolean) {
       for (const button of buttons) {
         if (button.disabled === available) button.disabled = !available;

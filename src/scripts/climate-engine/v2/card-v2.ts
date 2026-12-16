@@ -80,13 +80,20 @@ export function bindCard(ctx: ShellCtx): void {
     if (v !== lastVis) { card.style.visibility = v; lastVis = v; }
   };
 
+  // A travelling camera needs the whole footprint clear, including the
+  // space normally used by the leader and the floating building card.
+  const tourDocked = () => view.w >= 1100 && root.hasAttribute('data-roof-tour-running');
+
   const place = (apex: { readonly x: number; readonly y: number } | null, relief: boolean): void => {
     if (card.hidden) { placed = leadBox = null; return; }
     if (mq.matches) { placed = leadBox = null; return; }   // a phone has no floating card: CSS stands it above the sheet
     if (!apex && relief) { setVisible(false); placed = leadBox = null; return; }   // behind the camera, as in v1
     const id = idEl?.textContent ?? '';
     if (sizeDirty || id !== lastId || size.h === 0) { lastId = id; measure(); }
-    const p = solveCard({ apex, canvas: { l: 0, t: 0, r: view.w, b: view.h }, avoid: readHud(), card: size, prev: side });
+    const tourHeight = Math.min(size.h, view.h - 142);
+    const p = tourDocked()
+      ? { side: null, left: view.w - size.w - 16, top: 98, height: tourHeight, capped: tourHeight < size.h, fits: true }
+      : solveCard({ apex, canvas: { l: 0, t: 0, r: view.w, b: view.h }, avoid: readHud(), card: size, prev: side });
     side = p.side;
     if (!p.fits) { setVisible(false); placed = leadBox = null; return; }   // no usable spot (audit F2): hidden, never a sliver; a roof off the canvas has no card (F3)
     setVisible(true);
@@ -114,6 +121,11 @@ export function bindCard(ctx: ShellCtx): void {
       const title = $(root, '#v2Title')?.getBoundingClientRect(), top = (title ? title.bottom : 80) + 12;
       const bottom = (card.hidden ? ch - (sheet ? sheet.offsetHeight : 250) : card.getBoundingClientRect().top) - 12;
       return { x: cw / 2, y: Math.max(top + 30, (top + bottom) / 2) };
+    }
+    if (tourDocked()) {
+      measure();
+      const left = $(root, '#v2Side')?.getBoundingClientRect().right ?? 0;
+      return { x: (left + cw - size.w - 16) / 2, y: ch * .46 };
     }
     const avoid = readHud(true);
     measure();

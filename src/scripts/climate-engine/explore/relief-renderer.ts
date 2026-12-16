@@ -31,6 +31,7 @@ import { decodeBuildingModel, fetchBuildingModelBytes, hasBuildingModel, type La
 import { releaseCpuCopyAfterUpload } from './gpu-resident.ts';
 import { G_RANGE_M, H_RANGE_M } from '../streaming/prism-mesh.ts';
 import { buildRegistry, pickBuilding, projectWard, type BuildingMeta } from './building-pick.ts';
+import { SOLAR_ROOF_GLSL } from './solar-roof-material.ts';
 import {
   createLandmarkLayer,
   type LandmarkLabel, type LandmarkLayer, type LandmarkPick,
@@ -169,6 +170,12 @@ export class ThreeReliefRenderer implements ReliefRenderer {
   private tint = { value: 1 };
   private heatMin = { value: M.RAMP_MIN };
   private heatMax = { value: M.RAMP_MAX };
+  private solarRoofId: number | null = null;
+  private roofAxis = { value: new THREE.Vector2(1, 0) };
+  private roofSweep = { value: new THREE.Vector2(-1, .5) };
+  private roofReveal = { value: 1 };
+  private roofRevealStart: number | null = null;
+  private roofRevealTimer: ReturnType<typeof setTimeout> | null = null;
   private selected = { value: new THREE.Vector2(1e9, 1e9) };
   private selRadius = { value: 0 };
   private cooling = { value: 0 };
@@ -248,6 +255,8 @@ export class ThreeReliefRenderer implements ReliefRenderer {
 
   setWard(bundle: ReliefWardBundle): void {
     this.ward = bundle;
+    this.solarRoofId = null;
+    this.resetRoofReveal();
     this.registry = buildRegistry(bundle.wardData.b);
     this.modelTransform = { ...bundle.mercatorOrigin, frame: bundle.frame };
     this.size.value = bundle.wardData.sizeM;
@@ -322,7 +331,9 @@ export class ThreeReliefRenderer implements ReliefRenderer {
 
   setVisualState(state: ReliefVisualState): void {
     const environmentChanged = state.environment !== this.visual.environment;
+    const previousSolar = this.solarRoofsVisible();
     this.visual = state;
+    if (previousSolar !== this.solarRoofsVisible()) this.resetRoofReveal();
     this.grow.value = state.grow;
     this.tint.value = state.tintMode;
     this.atlas.value = state.atlas === 'heat' ? 1 : state.atlas === 'output' ? 2 : state.atlas === 'shade' ? 3 : state.atlas === 'neutral' ? 4 : 0;
@@ -382,8 +393,61 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     this.modelExtrude.value = this.layers.extruded ? 1 : FLAT_BUILDING_SCALE;
   }
 
+  private solarRoofsVisible(): boolean {
+    return this.visual.atlas === 'output' || this.visual.atlas === 'shade';
+  }
+
+  private resetRoofReveal(): void {
+    if (this.roofRevealTimer !== null) clearTimeout(this.roofRevealTimer);
+    this.roofRevealTimer = null;
+    this.roofRevealStart = null;
+    this.roofReveal.value = 1;
+    if (this.disposed || !this.solarRoofsVisible() || this.solarRoofId === null || this.options.reducedMotion) return;
+    // The panel pattern appears immediately. Wait for the 2.1 s roof flight
+    // before the glint, with no extra frames requested during that wait.
+    this.roofRevealTimer = setTimeout(() => {
+      this.roofRevealTimer = null;
+      this.roofRevealStart = performance.now();
+      this.roofReveal.value = 0;
+      this.options.map.triggerRepaint();
+    }, 2150);
+  }
+
+  /** Align the modules with the building's longest footprint edge. */
+  private alignSolarRoof(building: BuildingMeta): void {
+    const { ring, cx, cz } = building;
+    const axis = this.roofAxis.value.set(1, 0);
+    let longest = 0;
+    for (let i = 0; i < ring.length; i += 2) {
+      const next = (i + 2) % ring.length;
+      const dx = ring[next] - ring[i];
+      const dz = ring[next + 1] - ring[i + 1];
+      const length = Math.hypot(dx, dz);
+      if (length > longest) {
+        axis.set(dx / length, dz / length);
+        longest = length;
+      }
+    }
+    let low = 0;
+    let high = 0;
+    for (let i = 0; i < ring.length; i += 2) {
+      const along = (ring[i] - cx) * axis.x + (ring[i + 1] - cz) * axis.y;
+      low = Math.min(low, along);
+      high = Math.max(high, along);
+    }
+    this.roofSweep.value.set(low, 1 / Math.max(1, high - low));
+  }
+
   setSelection(selection: ReliefSelection): void {
     const building = selection.building;
+    const solar = this.ward?.solarUV;
+    const hasSolar = building && solar && solar[building.idx * 2] >= 0;
+    const roofId = hasSolar ? building.idx : null;
+    if (roofId !== this.solarRoofId) {
+      this.solarRoofId = roofId;
+      if (hasSolar) this.alignSolarRoof(building);
+      this.resetRoofReveal();
+    }
     this.selected.value.set(building?.cx ?? 1e9, building?.cz ?? 1e9);
     /* The merged glTF carries no per-building id, so the model facade highlights
        a disc of the picked building's own footprint area. The extrusion path
@@ -437,6 +501,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.resetRoofReveal();
     this.unwatchPhone();
     this.glCanvas?.removeEventListener('webglcontextlost', this.onGlLost);
     this.glCanvas?.removeEventListener('webglcontextrestored', this.onGlRestored);
@@ -554,11 +619,15 @@ export class ThreeReliefRenderer implements ReliefRenderer {
          phase lit by a sun that had set. */
       this.key.intensity = this.keyLevel * this.clouds.sunFactor(this.visual.live);
     }
+    if (this.roofRevealStart !== null) {
+      this.roofReveal.value = Math.min(1, (performance.now() - this.roofRevealStart) / 1100);
+      if (this.roofReveal.value === 1) this.roofRevealStart = null;
+    }
     this.renderer.resetState();
     this.consumePendingSky();
     this.renderer.render(this.scene, this.camera);
     if (!this.firstPaint) { this.firstPaint = true; this.ensureEnvironment(); }
-    if (this.grow.value < 1 || this.fieldDirty) { this.fieldDirty = false; this.options.map.triggerRepaint(); }
+    if (this.grow.value < 1 || this.fieldDirty || this.roofRevealStart !== null) { this.fieldDirty = false; this.options.map.triggerRepaint(); }
   }
 
   private rebuildWard(bundle: ReliefWardBundle): void {
@@ -1242,6 +1311,9 @@ export class ThreeReliefRenderer implements ReliefRenderer {
       shader.uniforms.tAO = this.aoTex; shader.uniforms.uHaze = this.haze; shader.uniforms.uHazeCol = this.hazeCol;
       shader.uniforms.uClayK = this.clayK;
       shader.uniforms.uAtlas = this.atlas;
+      shader.uniforms.uRoofAxis = this.roofAxis;
+      shader.uniforms.uRoofSweep = this.roofSweep;
+      shader.uniforms.uRoofReveal = this.roofReveal;
       if (kind === 'model') { shader.uniforms.uSelR = this.selRadius; shader.uniforms.uExtrude = this.modelExtrude; }
       const varyings = 'varying vec2 vSolar; varying vec3 vFp; varying vec3 vFn; varying float vTop; varying float vT; varying float vSel; varying float vH; varying float vRnd; varying float vIn;\n';
       const declare = kind === 'model'
@@ -1270,7 +1342,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
           vT=texture2D(tField,clamp(aCtr/uSize+.5,0.,1.)).g;vSel=1.-step(.5,distance(aCtr,uSelCtr));`;
       shader.vertexShader = declare + shader.vertexShader.replace('#include <begin_vertex>', place +
         (kind === 'extruded' && !packed ? '\n vSolar=uv;' : '\n vSolar=vec2(-1.);'));
-      shader.fragmentShader = varyings + 'uniform float uAtlas,uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
+      shader.fragmentShader = varyings + SOLAR_ROOF_GLSL + 'uniform float uAtlas,uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
         + 'vec3 rampc(float t){vec3 c0=vec3(.435,.792,.839),c1=vec3(.624,.725,.541),c2=vec3(.690,.553,.341),c3=vec3(.831,.420,.290),c4=vec3(.898,.282,.302);return t<.35?mix(c0,c1,t/.35):t<.6?mix(c1,c2,(t-.35)/.25):t<.8?mix(c2,c3,(t-.6)/.2):mix(c3,c4,min((t-.8)/.2,1.));}\n'
         + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
@@ -1301,7 +1373,12 @@ export class ThreeReliefRenderer implements ReliefRenderer {
             }else{body=mix(clay,rampc(t),.94);}
           }
           if(vIn<.5){body=mix(body,vec3(dot(body,vec3(.299,.587,.114))),${WARD.buildingDesat.toFixed(3)});body=stu?mix(body,uHazeCol,${WARD.buildingFadeClay.toFixed(3)}):body*${WARD.buildingDimDark.toFixed(3)};}
-          if(vSel>.5){body=mix(body,vec3(.027,.788,.992),.42);body+=vec3(.10,.16,.18)*smoothstep(.90,.99,vTop);}diffuseColor.rgb=body;`)
+          if(vSel>.5){
+            bool solarCap=uAtlas>1.5&&uAtlas<3.5&&vSolar.x>=0.&&vIn>.5&&fn.y>.5;
+            if(solarCap){body=solarRoofDetail(body,vFp,fn);}
+            else{body=mix(body,vec3(.027,.788,.992),.42);body+=vec3(.10,.16,.18)*smoothstep(.90,.99,vTop);}
+          }
+          diffuseColor.rgb=body;`)
           .replace('#include <opaque_fragment>', `
             if(uAtlas>.5&&!wall) outgoingLight=mix(outgoingLight,body,uAtlas>1.5?.88:.52);
             #include <opaque_fragment>`)

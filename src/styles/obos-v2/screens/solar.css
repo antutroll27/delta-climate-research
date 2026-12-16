@@ -165,10 +165,19 @@ html[data-ui="v2"] .obos-v2 #solBrief :focus-visible { outline-color: var(--prin
     display: block; width: 100%; min-height: 28px; margin-top: 3px; padding-inline: 5px;
     color: var(--ink-1); background: var(--well); border: 1px solid var(--line); border-radius: 8px; font: inherit;
   }
-  html[data-ui="v2"] .obos-v2 .sl-roof-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 8px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-match { margin-block: 8px 4px; }
   html[data-ui="v2"] .obos-v2 .atlas-solar button:disabled { opacity: .55; cursor: default; }
 }
 
 @media print {
   html[data-ui="v2"] .obos-v2 .atlas-solar { display: none; }
+}
+
+/* Keep the camera path clear during the opt-in rooftop tour. */
+@media screen {
+  html[data-ui="v2"] .obos-v2[data-roof-tour-running] :is(#coolTag, #ringNear, #ringFar) { display: none; }
+}
+@media screen and (min-width: 1100px) {
+  html[data-ui="v2"] .obos-v2[data-roof-tour-running] :is(#v2SunCard, #v2WardCard) { visibility: hidden; }
 }

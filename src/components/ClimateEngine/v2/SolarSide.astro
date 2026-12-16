@@ -27,9 +27,14 @@ const hasBasis = costBasisFor(scope.city.id) !== null;   // no basis: no assumed
           <button type="button" data-roof-layer="output" aria-pressed="true">Annual output</button>
           <button type="button" data-roof-layer="shade" aria-pressed="false">Shade loss</button>
         </div>
-        <p class="foot" data-roof-scale>0–200+ MWh per roof per year · orange marks higher output · square-root scale</p>
+        <p class="foot" data-roof-scale>0 to 200+ MWh per roof per year · orange is higher output · square-root scale</p>
+        <div class="sl-roof-actions">
+          <button class="pill" type="button" data-roof-tour>Play roof tour</button>
+          <span class="foot">Panel layout is illustrative.</span>
+        </div>
+        <p class="foot" data-tour-status aria-live="polite" hidden></p>
         <details class="sl-roof-tools">
-          <summary>Roof filters and tour</summary>
+          <summary>Roof filters</summary>
           <div class="sl-roof-filters">
             <label>Min. capacity
               <select data-roof-capacity>
@@ -44,10 +49,7 @@ const hasBasis = costBasisFor(scope.city.id) !== null;   // no basis: no assumed
               </select>
             </label>
           </div>
-          <div class="sl-roof-actions">
-            <strong data-roof-total aria-live="polite"></strong>
-            <button class="pill" type="button" data-roof-tour>Roof tour</button>
-          </div>
+          <p class="sl-roof-match"><strong data-roof-total aria-live="polite"></strong></p>
           <p class="foot">Filters apply to the ranked list. The area totals and CSV cover all roofs.</p>
         </details>
       </div>
