@@ -111,10 +111,10 @@ test('Hyderabad\'s credits name NASA POWER and the Global Solar Atlas (CC BY 4.0
   assert.equal(gsa.licence.text, 'CC BY 4.0');
   assert.ok(gsa.modified && gsa.modified.length > 0, 'CC BY asks for a statement of changes');
   const canopy = CITY_CREDITS.hyderabad.find((e) => e.kind === 'line' && e.parts.some((p) => typeof p === 'string' && p.startsWith('Canopy height:')));
-  assert.match(canopy.modified, /The rooftop-solar screen also uses this canopy map, at 0\.5 m, to work out the shading on roofs\./);
+  assert.match(canopy.modified, /The rooftop-solar screen also uses this canopy map, at 0\.5 m, to work out the tree shading on roofs\./);
   assert.doesNotMatch(canopy.modified, /10 m[^.]*roofs/, 'the 10 m grid places trees; it does not shade roofs');
-  assert.doesNotMatch(text(CITY_CREDITS.kolkata), /NASA|Global Solar Atlas|shading on roofs/);
-  assert.ok(!CITY_CREDITS.kolkata.some((e) => e.kind === 'line' && /shading on roofs/.test(e.modified ?? '')));
+  assert.doesNotMatch(text(CITY_CREDITS.kolkata), /NASA|Global Solar Atlas|tree shading on roofs/);
+  assert.ok(!CITY_CREDITS.kolkata.some((e) => e.kind === 'line' && /tree shading on roofs/.test(e.modified ?? '')));
 });
 
 test('every one of the eight Hyderabad areas has a canopy-image date, and the sentence says it (card note, brief and download)', () => {

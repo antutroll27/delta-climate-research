@@ -173,7 +173,8 @@ export function fmtMoneyOrNone(amount: number | null, costs: Costs | null, count
  * test can render it for Kolkata (rupees) and for a country with no cost basis.
  */
 export function planScoreLine(
-  points: number, cost: number | null, costs: Costs | null, countryName: string, guidance: string,
+  points: number, cost: number | null, costs: Costs | null, countryName: string, guidance: string, capital?: string,
 ): string {
-  return `${points.toFixed(1)} pts from this plan · ${fmtMoneyOrNone(cost, costs, countryName)}<br>${guidance}`;
+  /* `capital` is the phrase for the money, when the caller knows a better one than "No cost basis for <country> yet" (Hyderabad: "No local cost basis yet"). */
+  return `${points.toFixed(1)} pts from this plan · ${capital ?? fmtMoneyOrNone(cost, costs, countryName)}<br>${guidance}`;
 }

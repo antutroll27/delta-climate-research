@@ -293,17 +293,32 @@ test.describe('@v2 solar', () => {
     expect(await page.locator('#solPaneRs').evaluate((e) => !e.parentElement!.hidden), 'the ward block shows its worth row').toBe(true);
     await expect(page.locator('#solPaneRs')).toContainText('the rate you entered');
     await expect(page.locator('#bcSolRs')).toContainText('the rate you entered');
+    /* THE WORTH LINE IS IN RUPEES (release blocker, 16 Dec): the city has no prices of its own, but the country's rupees still format the reader's own rate.
+       It once read "No cost basis for India yet/yr at — per kWh · the rate you entered", which the two assertions above cannot tell from a good line. */
+    const RUPEES = /₹\s?\d[\d,.]*/;
+    for (const id of ['#bcSolRs', '#solPaneRs']) {
+      const text = (await page.locator(id).innerText()).replace(/\s+/g, ' ');
+      expect(text, `${id}: a rupee amount`).toMatch(RUPEES);
+      expect(text, `${id}: at the typed rate, in rupees`).toMatch(/at ₹\s?9\.5\d? per kWh/);
+      expect(text, `${id}: no refusal, no dash`).not.toMatch(/No cost basis|—/);
+    }
+    await expect(page.locator('#solCur')).toHaveText(/₹/);
+    expect(await page.locator('#solTariff').getAttribute('aria-label')).toMatch(/Tariff, ₹ per kilowatt-hour, your own rate/);
     expect(await page.evaluate(() => [localStorage.getItem('delta:hm-tariff:hyderabad'), localStorage.getItem('delta:hm-tariff')])).toEqual(['9.5', '9.99']);
     const wet = (await csvOf(page)).trim().split('\n');
     const r2 = wet[1].split(',');
     expect(r2[wet[0].split(',').indexOf('tariff_per_kwh')]).toBe('9.50');
     expect(r2[wet[0].split(',').indexOf('worth_per_yr')]).not.toBe('');
+    expect(r2[wet[0].split(',').indexOf('currency')], 'the download names the currency').not.toBe('n/a');
+    expect(r2[wet[0].split(',').indexOf('currency')]).toBe('INR');
 
     /* item 2, every surface at once: pane, card, legend block, brief (and the CSV) */
     await page.locator('#bcBrief').click();
     await expect(page.locator('#solBrief')).toBeVisible();
     await expect(page.locator('#brPay')).toBeHidden();
     await expect(page.locator('#brRs')).toContainText('the rate you entered');
+    expect((await page.locator('#brRs').innerText()).replace(/\s+/g, ' '), '#brRs: rupees at the typed rate, no refusal').toMatch(/^₹\s?\d[\d,.]*\/yr at ₹\s?9\.5\d? per kWh/);
+    expect(await page.locator('#brRs').innerText()).not.toMatch(/No cost basis|—/);
     expectNoWords([...(await surfaceTexts(page)), wet.join('\n')]);
     await page.locator('#brClose').click();
     await expect(page.locator('#solBrief')).toBeHidden();

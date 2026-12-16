@@ -153,6 +153,21 @@ test.describe('phone 390x844', () => {
     await expect(page.locator('#bcSol > .bc-h')).toContainText('Rooftop solar');
     await expect(page.locator('#bcSolTier')).toBeVisible();
     await expect(page.locator('#bcSolTier')).toHaveText('screened');
+    /* the heading and chip are INSIDE the collapsed card's clip (.bcard-in is overflow: hidden, about 220 px), not merely "visible" to Playwright */
+    await page.waitForTimeout(600);
+    const clip = (await page.locator('#bcard .bcard-in').boundingBox())!;
+    expect(clip.height, 'the peek stays short').toBeLessThanOrEqual(260);
+    for (const sel of ['#bcSol > .bc-h', '#bcSolTier', '#bcSolKwp', '#bcExpand']) {
+      const b = (await page.locator(sel).boundingBox())!;
+      expect(b, sel).not.toBeNull();
+      expect(b.y, `${sel} top inside the clip`).toBeGreaterThanOrEqual(clip.y - 0.5);
+      expect(b.y + b.height, `${sel} bottom inside the clip (${b.y + b.height} against ${clip.y + clip.height})`).toBeLessThanOrEqual(clip.y + clip.height + 0.5);
+      expect(b.x, `${sel} left`).toBeGreaterThanOrEqual(clip.x - 0.5);
+      expect(b.x + b.width, `${sel} right`).toBeLessThanOrEqual(clip.x + clip.width + 0.5);
+      /* and it is what the eye meets at its centre, not something laid over it */
+      const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e === null ? null : (e.closest('#bcard') !== null); }, [b.x + b.width / 2, b.y + b.height / 2]);
+      expect(hit, `${sel}: the card is what is at its centre`).toBe(true);
+    }
     /* nothing runs off the card: the peek's width holds */
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const checked = (await page.locator('#bcH').getAttribute('data-heights-badge')) === 'Checked';

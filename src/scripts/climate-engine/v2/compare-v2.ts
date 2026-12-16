@@ -92,7 +92,9 @@ export function bindCompareRail(ctx: ShellCtx): void {
   const rendered = items.map((a) => ({ a, href: a.getAttribute('href'), title: a.getAttribute('title') }));
   const sync = (): void => {
     /* Compare: the A select. The brief has none, so its own address names area A (`a`). */
-    const key = select ? select.value : new URLSearchParams(window.location.search).get('a') ?? '';
+    /* The select is filled by the controller AFTER this binds, so its value is empty at first: the address names area A until it is not. */
+    const fromAddress = new URLSearchParams(window.location.search).get('a') ?? '';
+    const key = select && select.value !== '' ? select.value : fromAddress;
     for (const { a, href, title } of rendered) {
       const t = compareRailTarget(key, a.dataset.railTo as SectionId);
       const wantHref = t === null ? href : t.href;

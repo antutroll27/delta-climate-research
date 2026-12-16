@@ -438,6 +438,16 @@ export function costsOrNull(scope: ResolvedScope): Costs | null {
 }
 
 /**
+ * THE COUNTRY'S OWN CURRENCY, for formatting an amount a reader typed a rate for (the solar worth line): the country's cost entry even where the
+ * CITY has no prices of its own (Hyderabad, CITIES_WITHOUT_COST_BASIS makes `climate.costs` null). It exists so the rupee symbol and the rate format
+ * come from the country and never from a template, WITHOUT handing a Hyderabad page a price: only the symbol and the formatting are read from it,
+ * `costsOrNull` stays the one that feeds computeCost and the plan score, and the Netherlands, which has none, is still null here.
+ */
+export function currencyCostsOrNull(scope: ResolvedScope): Costs | null {
+  return COUNTRIES[scope.country.id].costs;
+}
+
+/**
  * A capital figure for the readout of the scope's OWN area, or the sentence that stands in for it. A country with no cost basis says so by name (the Netherlands:
  * "No cost basis for Netherlands yet"); a city with none inside a country that has one (Hyderabad, CITIES_WITHOUT_COST_BASIS) says "No local cost basis yet", because
  * naming the country there would be false. Kolkata, with prices, formats the figure exactly as `fmtMoneyOrNone` does.

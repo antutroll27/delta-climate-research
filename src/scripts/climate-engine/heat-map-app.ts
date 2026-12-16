@@ -76,7 +76,7 @@ import { nearestImage } from './streetview/nearest-image';
 import { OPEN_AREA_EVENT, type OpenAreaDetail } from './shell/console-shell.ts';
 import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
-import { resolve, costsOrNull } from './scope/resolve.ts';
+import { resolve, costsOrNull, currencyCostsOrNull, capitalOrNone } from './scope/resolve.ts';
 import { titleFit } from './v2/area-facts.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
 import { floorsApproximate, floorsHeader, heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
@@ -285,11 +285,13 @@ export function mountHeatMap(): () => void {
    * would read as a budget of nothing; a euro figure borrowed from India as an answer.
    */
   const COSTS = costsOrNull(SCOPE);
+  /* The country's own currency, for the solar worth line only (a rate the reader typed): Hyderabad has no prices of its own (COSTS is null) but its rupees are still rupees. Never an input to computeCost or the plan score. */
+  const CURRENCY = currencyCostsOrNull(SCOPE);
   /* The solar pane and its sheet are India-only (`costBasisFor` is keyed by city and
      the pv artefacts exist for Kolkata alone), so these are reached only with prices;
      they still branch, so a null can never print a figure. */
-  const solarMoney = (n: number): string => (COSTS ? fmtMoney(n, COSTS) : noCostBasisLine(SCOPE.country.name));
-  const solarRate = (n: number): string => (COSTS ? fmtRate(n, COSTS) : '—');
+  const solarMoney = (n: number): string => (CURRENCY ? fmtMoney(n, CURRENCY) : noCostBasisLine(SCOPE.country.name));
+  const solarRate = (n: number): string => (CURRENCY ? fmtRate(n, CURRENCY) : '—');
   /* "ward" for Kolkata, whose areas are wards; "area" for a city whose areas are squares of our own choosing (solar-copy.ts `areaNoun`). */
   const NOUN = areaNoun(SCOPE.city.id);
   const el = (id: string) => document.getElementById(id);
@@ -1612,7 +1614,7 @@ export function mountHeatMap(): () => void {
         /* the columns stay; the cells are empty until there is a rate (no cost basis, nothing typed) */
         ['worth_per_yr', tariff === null ? '' : Math.round(pv.kwh[i] * tariff)],
         ['tariff_per_kwh', tariff === null ? '' : tariff.toFixed(2)],
-        ['currency', COSTS?.currency ?? 'n/a'],
+        ['currency', CURRENCY?.currency ?? 'n/a'],
         ['tier', tier],
         /* Only where a polygon exists: there the square holds context roofs, and a
            sheet that cannot tell them apart from the ward's would let the ward's
@@ -1666,8 +1668,8 @@ export function mountHeatMap(): () => void {
   }
   const tariffInput = el('solTariff') as HTMLInputElement | null;
   if (tariffInput) tariffInput.value = tariff === null ? '' : tariff.toFixed(2);
-  setText('solCur', COSTS ? currencyMark(COSTS) : '');   // the country names the currency; never typed into a template
-  tariffInput?.setAttribute('aria-label', `Tariff, ${COSTS ? currencyMark(COSTS) : 'currency not set'} per kilowatt-hour, ${SOLAR_BASIS ? 'assumed' : 'your own rate'}`);
+  setText('solCur', CURRENCY ? currencyMark(CURRENCY) : '');   // the country names the currency; never typed into a template
+  tariffInput?.setAttribute('aria-label', `Tariff, ${CURRENCY ? currencyMark(CURRENCY) : 'currency not set'} per kilowatt-hour, ${SOLAR_BASIS ? 'assumed' : 'your own rate'}`);
   const onTariff = () => {
     /* An emptied box in a city with no basis is "no rate": the worth figures go and the saved rate is forgotten. */
     if (!SOLAR_BASIS && (tariffInput?.value ?? '').trim() === '') {
@@ -3820,7 +3822,7 @@ export function mountHeatMap(): () => void {
         /* The symbol comes from COSTS, not from this template. It used to be a ₹
            typed in beside the number, which meant the country half of the scope
            knew the currency and the readout ignored it. */
-        ? planScoreLine(now - U.dcUrs(base), cost, COSTS, SCOPE.country.name, tier.guidance)
+        ? planScoreLine(now - U.dcUrs(base), cost, COSTS, SCOPE.country.name, tier.guidance, capitalOrNone(cost, SCOPE))
         // `headroom` is exactly invariant to the missing input — it shifts ceiling
         // and current equally — so it needs no hedge. `withheld` only ever RISES,
         // so one word makes it true instead of understated by a quarter.
