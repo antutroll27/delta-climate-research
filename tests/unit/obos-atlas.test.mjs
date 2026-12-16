@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { PUBLIC_AREA_KEYS } from "../../src/scripts/climate-engine/scope/registry.ts";
+import { PUBLIC_AREA_KEYS } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { filterRoofs, solarCoordinates } from '../../src/scripts/climate-engine/v2/atlas.ts';
 import { roofRows } from '../../src/scripts/climate-engine/pv-file.ts';
 
@@ -31,18 +31,14 @@ for (const name of readdirSync(dir).filter(n => /^pv-.*\.json$/.test(n))) {
   });
 }
 
-test('every public area ships one Atlas switch and the two map views, scoped to area routes', () => {
+test('public area routes keep the original map controls without an Atlas layout switch', () => {
   for (const key of PUBLIC_AREA_KEYS) {
     const html = readFileSync(`dist/heat-map/${key}/index.html`, 'utf8');
-    assert.match(html, /<main [^>]*data-atlas="on"/, key);
-    assert.equal(html.match(/<button [^>]*data-atlas-switch/g)?.length, 1, key);
+    assert.doesNotMatch(html, /data-atlas-switch|data-atlas-view|data-atlas="(?:on|off)"/, key);
     if (html.includes('id="mlmap"')) {
-      for (const view of ['relief', 'iso']) {
-        assert.equal(html.split(`data-atlas-view="${view}"`).length, 2, key);
-      }
+      assert.match(html, /id="modechip"/, key);
+      assert.match(html, /data-m="relief"/, key);
+      assert.match(html, /data-m="iso"/, key);
     }
-  }
-  for (const page of ['brief', 'compare']) {
-    assert.doesNotMatch(readFileSync(`dist/heat-map/${page}/index.html`, 'utf8'), /data-atlas-switch/);
   }
 });

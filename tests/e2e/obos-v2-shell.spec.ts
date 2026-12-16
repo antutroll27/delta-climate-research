@@ -2,11 +2,6 @@
 import { expect, test } from '@playwright/test';
 import { openV2, stubWeather } from './obos-v2-helpers';
 
-// The pin and the original rail geometry belong to the optional vertical layout.
-async function useVerticalRail(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => localStorage.setItem('obos:v2:atlas', 'off'));
-}
-
 test.describe('@v2 shell', () => {
   test.setTimeout(180_000);
 
@@ -28,7 +23,6 @@ test.describe('@v2 shell', () => {
   });
 
   test('@v2 c-03: the frame is bound once per root (a second mountShellV2 on the same root is refused, and the pin flips once)', async ({ page }) => {
-    await useVerticalRail(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openV2(page);
     const root = page.locator('main.obos-v2');
@@ -47,7 +41,6 @@ test.describe('@v2 shell', () => {
   });
 
   test('@v2 menu labels and side panel are independent: all four combinations', async ({ page }) => {
-    await useVerticalRail(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openV2(page);
     const root = page.locator('main.obos-v2');
@@ -66,7 +59,6 @@ test.describe('@v2 shell', () => {
   });
 
   test('@v2 menu and side preferences survive a reload, applied before paint', async ({ page }) => {
-    await useVerticalRail(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openV2(page);
     await page.locator('[data-menu-pin]').click({ position: { x: 30, y: 22 } });
@@ -449,8 +441,6 @@ test.describe('@v2 shell', () => {
   }
   /* rc3: the expanded menu rail is THINNER (founder, 19 Oct): about 184 px, down from 220. Every label still fits on one line at the same font size; targets stay 40 px. */
   test('@v2 [rc3] the expanded rail is 176-184 px wide, every label fits on one line, and icons mode is unchanged', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await useVerticalRail(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openV2(page);
     const m = await page.evaluate(() => {
@@ -485,7 +475,6 @@ test.describe('@v2 shell', () => {
   /* founder, 20 Oct: the rail's menu items sat too tight; +6 px between them (3 -> 9), pills, alignment and 40 px targets untouched, and it still fits without scrolling */
   for (const [w, h] of [[1440, 900], [1280, 720]] as const) {
     test(`@v2 [rail-gap] at ${w} x ${h} the menu items are 9 px apart (was 3), 40 px tall, and the rail fits without scrolling`, async ({ page }) => {
-      await useVerticalRail(page);
       await page.setViewportSize({ width: w, height: h });
       await openV2(page);
       const m = await page.evaluate(() => {
@@ -506,8 +495,6 @@ test.describe('@v2 shell', () => {
      and the first column starts 12 px (icons) or 16 px (labels) right of the rail's visible edge. */
   for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [1420, 900], [1430, 900]] as const) {
     test(`@v2 [rc3] rail reflow at ${w} x ${h}: panel, title, stack, toasts and dock keep clear of the rail and each other, panel open and closed`, async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await useVerticalRail(page);
       await page.setViewportSize({ width: w, height: h });
       await stubWeather(page, '2026-10-07T06:05:00Z');
       await openV2(page);

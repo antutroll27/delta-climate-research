@@ -151,3 +151,24 @@ html[data-ui="v2"] .obos-v2 #solBrief :focus-visible { outline-color: var(--prin
 @media (max-width: 700px) {
   html[data-ui="v2"] .obos-v2 #solBrief { inset: 0; left: 0; top: 0; transform: none; width: auto; max-height: none; border-radius: 0; }
 }
+
+/* Solar render controls sit inside the existing rooftop panel. */
+@media screen {
+  html[data-ui="v2"] .obos-v2 .atlas-solar:not([hidden]) { display: grid; gap: 6px; margin-top: 12px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-layers { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-layers button { min-height: 28px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-tools { padding: 0 10px; border-radius: 13px; background: var(--tile); font-size: 12px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-tools summary { padding: 7px 0; color: var(--ink-1); cursor: pointer; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-tools[open] { padding-bottom: 10px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; color: var(--ink-2); }
+  html[data-ui="v2"] .obos-v2 .sl-roof-filters select {
+    display: block; width: 100%; min-height: 28px; margin-top: 3px; padding-inline: 5px;
+    color: var(--ink-1); background: var(--well); border: 1px solid var(--line); border-radius: 8px; font: inherit;
+  }
+  html[data-ui="v2"] .obos-v2 .sl-roof-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 8px; }
+  html[data-ui="v2"] .obos-v2 .atlas-solar button:disabled { opacity: .55; cursor: default; }
+}
+
+@media print {
+  html[data-ui="v2"] .obos-v2 .atlas-solar { display: none; }
+}

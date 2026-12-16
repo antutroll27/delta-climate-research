@@ -18,10 +18,9 @@ export function filterRoofs(pv: Pick<PvFile, 'kwp' | 'loss'>, rows: readonly num
   return rows.filter(i => pv.kwp[i] >= minKw && pv.loss[i] <= maxLoss);
 }
 
-export function bindAtlas(root: HTMLElement, cleanup: Cleanup, repaint: () => void, rank: () => void) {
+export function bindSolarRelief(root: HTMLElement, cleanup: Cleanup, repaint: () => void, rank: () => void) {
   let layer: RoofLayer = 'output';
-  const active = () => root.dataset.atlas === 'on';
-  const solar = () => active() && root.dataset.section === 'solar';
+  const isSolarSection = () => root.dataset.section === 'solar';
   const buttons = root.querySelectorAll<HTMLButtonElement>('[data-roof-layer]');
   const legend = root.querySelector<HTMLElement>('[data-roof-scale]');
   const capacity = root.querySelector<HTMLSelectElement>('[data-roof-capacity]');
@@ -51,7 +50,7 @@ export function bindAtlas(root: HTMLElement, cleanup: Cleanup, repaint: () => vo
     let index = 0;
     const next = () => {
       const row = roofs[index];
-      if (!solar() || !row?.isConnected || document.hidden) { stop(); return; }
+      if (!isSolarSection() || !row?.isConnected || document.hidden) { stop(); return; }
       row.click();
       tour.textContent = `Stop · ${++index}/${roofs.length}`;
     };
@@ -62,23 +61,20 @@ export function bindAtlas(root: HTMLElement, cleanup: Cleanup, repaint: () => vo
   on(cleanup, root, 'keydown', e => { if (e.target !== tour || (e as KeyboardEvent).key === 'Escape') stop(); });
   on(cleanup, document, 'visibilitychange', stop);
   for (const control of [capacity, loss]) on(cleanup, control, 'change', () => { stop(); rank(); });
-  observe(cleanup, root, { attributes: true, attributeFilter: ['data-section', 'data-area', 'data-atlas'] }, recordsChanged);
-  let wasActive = active();
-  function recordsChanged() {
+  observe(cleanup, root, { attributes: true, attributeFilter: ['data-section', 'data-area'] }, () => {
     stop();
     sync();
-    if (active() !== wasActive) { wasActive = active(); rank(); }
-  }
+  });
   cleanup.push(stop);
   return {
-    active, solar, layer: () => layer,
+    isSolarSection, layer: () => layer,
     setMapAvailable(available: boolean) {
       for (const button of buttons) {
         if (button.disabled === available) button.disabled = !available;
       }
       if (legend && legend.hidden === available) legend.hidden = !available;
     },
-    limits: () => active() ? [Number(capacity?.value ?? 0), Number(loss?.value ?? 1)] as const : [0, 1] as const,
+    limits: () => [Number(capacity?.value ?? 0), Number(loss?.value ?? 1)] as const,
     summary(count: number, kwh: number) {
       const text = root.querySelector<HTMLElement>('[data-roof-total]');
       if (text) text.textContent = count

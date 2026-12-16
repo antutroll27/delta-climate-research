@@ -58,7 +58,7 @@ import {
   dayOfYearUtc, maplibreSky, representativeSolarHour, skyElevationStep, sunPlacement, wardMonthHour,
 } from './explore/sun-lighting';
 import { createCoreFieldLayer, CORE_FIELD_SOURCE, WARD_OUTLINE_SOURCE } from './explore/core-field-layer';
-import { bindAtlas, filterRoofs, solarCoordinates } from './v2/atlas.ts';
+import { bindSolarRelief, filterRoofs, solarCoordinates } from './v2/atlas.ts';
 import { CLASSIC, LAB_HOOK } from './explore/look';
 import { paperStyle } from './explore/look-paper';
 import {
@@ -1566,8 +1566,8 @@ export function mountHeatMap(): () => void {
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The ward's ten best, never a neighbour's: the list is "this ward's roofs". */
     const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]);
-    const ranked = filterRoofs(pv, order, ...atlas.limits());
-    atlas.summary(ranked.length, ranked.reduce((sum, i) => sum + pv.kwh[i], 0));
+    const ranked = filterRoofs(pv, order, ...solarRelief.limits());
+    solarRelief.summary(ranked.length, ranked.reduce((sum, i) => sum + pv.kwh[i], 0));
     /* Hyderabad's prereg (2026-12-15, "What the screen may say"): the strict-mask floor appears wherever the headline loss appears. Kolkata's rows are as they were. */
     const strictFloor = splitKey(state.ward).city === 'hyderabad';
     list.innerHTML = ranked.slice(0, 10).map((i) => {
@@ -2383,19 +2383,23 @@ export function mountHeatMap(): () => void {
   const surfaceCache: Record<string, WardSurface> = {};
   let growStart = 0; const GROW_MS = 1900; let opBase = 0.5;
 
-  const atlasRoot = document.querySelector<HTMLElement>('.stage')!;
-  const atlas = bindAtlas(atlasRoot, cleanup, () => {
+  const stage = document.querySelector<HTMLElement>('.stage')!;
+  const solarRelief = bindSolarRelief(stage, cleanup, () => {
     syncReliefVisual();
     map.triggerRepaint();
   }, () => {
     if (pvCache[state.ward]) paintSolarPane(pvCache[state.ward]);
   });
+  function solarReliefActive(): boolean {
+    return solarRelief.isSolarSection() && !!reliefWard?.solarUV && !CLASSIC;
+  }
+
   function reliefVisualState(): ReliefVisualState {
-    const solar = atlas.solar() && !!reliefWard?.solarUV && !CLASSIC;
+    const solar = solarReliefActive();
 
     return {
       mode, environment: env, tintMode, grow: growProgress,
-      atlas: !atlas.active() ? undefined : solar ? atlas.layer() : surfaceOn && fieldOnGrid() ? 'heat' : 'neutral',
+      atlas: solar ? solarRelief.layer() : surfaceOn && fieldOnGrid() ? 'heat' : 'neutral',
       /* THE SURFACE LAYER'S OFF STATE, expressed through the knob that was already
          here rather than through a second one beside it. `uOp` is the overlay
          shader's only alpha term, so zero is genuinely nothing drawn — and the
@@ -2416,12 +2420,12 @@ export function mountHeatMap(): () => void {
     };
   }
 
-  const fieldLabel = atlasRoot.querySelector('[data-field-label]');
+  const fieldLabel = stage.querySelector('[data-field-label]');
   function syncFieldLabel() {
-    const roofs = atlas.solar() && !!reliefWard?.solarUV && !CLASSIC && reliefIsAttached();
-    atlas.setMapAvailable(roofs);
+    const roofs = solarReliefActive() && reliefIsAttached();
+    solarRelief.setMapAvailable(roofs);
     if (!fieldLabel) return;
-    const label = roofs ? (atlas.layer() === 'output' ? 'Annual solar output' : 'Annual shade loss') : 'Heat field';
+    const label = roofs ? (solarRelief.layer() === 'output' ? 'Annual solar output' : 'Annual shade loss') : 'Heat field';
     const text = label + ' · modelled';
     if (fieldLabel.textContent !== text) fieldLabel.textContent = text;
   }

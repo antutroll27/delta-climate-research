@@ -1,11 +1,8 @@
 ---
 // src/components/ClimateEngine/v2/ToolbarV2.astro — OBOS v2 spec §3.5. Owner: frozen. A1 S2.9 (cut verbatim from HeatMapStageV2; zero DOM change).
 import Sym from './Sym.astro';
-interface Props { atlas?: boolean }
-const { atlas = false } = Astro.props;
 ---
 <div class="toolbar" role="toolbar" aria-label="Display" data-hud>
-  {atlas && <button type="button" class="atlas-switch" data-atlas-switch aria-pressed="true" title="Toggle Atlas layout">Atlas</button>}
   <div class="seg" role="group" aria-label="Theme">
     <button type="button" data-pref="theme" data-v="light">Light</button><button type="button" data-pref="theme" data-v="dark">Dark</button>
   </div>
