@@ -31,9 +31,15 @@ test('H23: every accuracy figure the card prints is read from accuracy.ts, none 
   }
 });
 
-test('the ward record sentence and the empty sentence are v1\'s, word for word', () => {
+test('the ward record sentence is v1\'s, word for word; the empty sentence, the chip and the brief card follow the record', () => {
   assert.ok(/What is measured, the out-of-sample error and sample size, every source dataset with its licence, and the analysis CRS and bounding box\./.test(CODE.replace(/\s+/g, ' ')));
-  assert.ok(/No record ships for \{s\.name\}\. The \{unit\} record states what was measured, with what error, from which datasets — and there is no measurement here to state\./.test(CODE.replace(/\s+/g, ' ')));
+  /* an area with no record: no "prototype" chip, and no sentence that reads as "nothing here is measured"; the sentence points at what IS below (How sure, every licence) */
+  assert.ok(/There is no downloadable \{unit\} record for \{s\.name\} yet\. How sure the heat colours are, and the source and licence of every dataset OBOS uses, are listed below\./.test(CODE.replace(/\s+/g, ' ')));
+  assert.ok(!/No record ships|no measurement here to state/.test(CODE), 'the old sentence is gone');
+  assert.match(CODE, /\{sibs\.map\(\(s\) => s\.publishes && s\.rec && <span data-v2-for=\{s\.key\} hidden=\{s\.key !== scope\.key\}><span class="chip line">prototype<\/span><\/span>\)\}/, 'the chip is drawn only for an area with a record, in a bare span');
+  assert.ok(!/<span class="micro">\{Unit\} record<\/span><span class="chip line">prototype<\/span>/.test(CODE), 'no chip for every area');
+  assert.match(CODE, /\{sibs\.some\(\(s\) => s\.publishes && s\.rec\) && <article class="card" data-v2-card="brief"/, 'the brief button needs an area record');
+  assert.ok(/data-v2-card="brief"[\s\S]*Open the \{unit\} brief →<\/a>\s*<\/article>\}/.test(CODE), 'the brief card closes with its condition');
 });
 
 test('#report-link: exactly one, outside the per-sibling blocks, with v1\'s download attribute and href pattern', () => {
