@@ -245,7 +245,7 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solPaneFloor')).toContainText('strict roof mask');
     await expect(page.locator('#solPaneTier')).toHaveText('screened');
     await expect(page.locator('#solPaneHead')).toHaveText('Rooftop solar · installable, whole area');
-    await expect(page.locator('#solHeightNote')).toHaveText('Building heights mostly come from satellite data, and tall buildings can read low, so shading may be understated.');
+    await expect(page.locator('#solHeightNote')).toHaveText('Building heights mostly come from satellite data. Tall buildings can read low, which understates shading; buildings with no height data are set to 2.5 m, which can overstate it.');
     /* item 4: the box starts empty (a Kolkata rate is not Hyderabad's) and no figure is worth anything yet */
     await expect(page.locator('#solTariff')).toHaveValue('');
     await expect(page.locator('#solTariffNote')).toContainText('No local tariff is sourced for this city yet');

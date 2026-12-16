@@ -53,6 +53,13 @@ export const CANOPY_IMAGE_DATES: Readonly<Record<HyderabadAreaId, string>> = Obj
   'financial-district': 'June 2019',
 });
 
+/**
+ * HOW MANY SUN POSITIONS THE SHADING WAS WORKED OUT FOR: every daylight hour with the sun above 5 degrees on the 21st of each month
+ * (scripts/measure-pv-shading.py SAMPLE_DAY and MIN_ALT_DEG). 134 in all eight areas (their `sun_hours_sampled` in
+ * data/calibration/pv-shading-trees-*.json), which tests/unit/hyderabad-solar-text.test.mjs re-reads; one number because the eight agree.
+ */
+export const SUN_POSITIONS = 134;
+
 /** "Trees are as seen in satellite images from June 2019; trees cut or planted since are not counted." for a Hyderabad area id; null for an unknown id. */
 export function canopyDateSentence(areaId: string): string | null {
   const d = (CANOPY_IMAGE_DATES as Readonly<Record<string, string | undefined>>)[areaId];

@@ -116,7 +116,7 @@ test('an area that lists a solar file but cannot load it says so, and never blam
 });
 
 test('the Hyderabad pane carries the heights caveat, in the words of the prereg (item 6)', () => {
-  assert.equal(HEIGHT_CAVEAT, 'Building heights mostly come from satellite data, and tall buildings can read low, so shading may be understated.');
+  assert.equal(HEIGHT_CAVEAT, 'Building heights mostly come from satellite data. Tall buildings can read low, which understates shading; buildings with no height data are set to 2.5 m, which can overstate it.');
   assert.match(read('src/components/ClimateEngine/v2/SolarSide.astro'), /scope\.city\.id === 'hyderabad' && <p class="foot sl-note" id="solHeightNote">\{HEIGHT_CAVEAT\}<\/p>/);
   assert.doesNotMatch(HEIGHT_CAVEAT, /checked|validated|calibrated/i);
 });

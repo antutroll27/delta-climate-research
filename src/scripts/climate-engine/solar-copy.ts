@@ -2,7 +2,7 @@ import type { PvFile } from './types';
 import type { Owner, RoiResult } from './solar-roi.ts';
 import { citedLeaves, type SolarCostBasis } from './solar-cost.ts';
 import type { CityKey } from './scope/registry.ts';
-import { canopyDateSentence } from '../../data/hyderabad-copy.ts';
+import { canopyDateSentence, SUN_POSITIONS } from '../../data/hyderabad-copy.ts';
 
 type Validated = NonNullable<PvFile['tiers']['validated']>;
 
@@ -80,7 +80,7 @@ export const areaNoun = (cityId: CityKey): 'ward' | 'area' => (BAND_CITIES.has(c
 
 /** The one caveat on heights that bears on shading (prereg 2026-12-15, "Heights and canopy": towers read low, and low casters understate
     shading). Shown on the pane of a city whose heights come from a satellite layer. */
-export const HEIGHT_CAVEAT = 'Building heights mostly come from satellite data, and tall buildings can read low, so shading may be understated.';
+export const HEIGHT_CAVEAT = 'Building heights mostly come from satellite data. Tall buildings can read low, which understates shading; buildings with no height data are set to 2.5 m, which can overstate it.';
 
 /** What the pane says when it has no screen to show. `undeclared`: the area is listed without a solar file; `unloaded`: the area is listed
     WITH one and it is missing, malformed or the wrong length (the footprints are fine, so nothing is said about them); `none`: the area was
@@ -271,14 +271,16 @@ export function mappedRoofsText(n: number, left: number): string {
  * "the shading record") and stays as it is; the app prints this instead, built from the file's own numbers where it has them. Every fact in it is
  * the file's (tests/unit/hyderabad-solar-text.test.mjs pins each against the shipped basis text, so a changed file cannot drift from this unseen).
  */
-export function hyderabadBasis(pv: Pick<PvFile, 'packing_factor' | 'tiers'>, areaId: string): string {
+export function hyderabadBasis(pv: Pick<PvFile, 'packing_factor' | 'specific_yield' | 'tiers'>, areaId: string): string {
   const [lo, hi] = pv.tiers.yield_bracket_kwh_per_kwp;
   const dated = canopyDateSentence(areaId);
   return 'Screening estimate. Sunlight is NASA POWER satellite data for 2020 to 2024. '
-    + 'Shade from trees comes from the Meta and World Resources Institute canopy-height map (0.5 m grid); shade from buildings comes from the mapped building heights. '
+    + 'Shade from trees comes from the Meta and World Resources Institute canopy-height map (about 1 m detail); shade from buildings comes from the mapped building heights. '
+    + `Shading is worked out on a 0.5 m grid, for ${SUN_POSITIONS} sun positions: every daylight hour (sun above 5 degrees) on the 21st of each month. `
     + 'Tree crowns are treated as 70% opaque. The map\'s tree heights are typically about 3 m out, and that error is not carried into the figures. '
     + `The share of each roof that can take panels (${Math.round(pv.packing_factor * 100)}%) comes from a published study of Mumbai buildings. `
-    + `The yearly yield of ${lo.toLocaleString('en-US')} to ${hi.toLocaleString('en-US')} kWh per kWp rests on the Global Solar Atlas alone: no measured rooftop in or near this city backs it. `
+    + `The yearly yield used is ${Math.round(pv.specific_yield).toLocaleString('en-US')} kWh per kWp. `
+    + `The ${lo.toLocaleString('en-US')} to ${hi.toLocaleString('en-US')} range around it comes from the Global Solar Atlas alone: no measured rooftop in or near this city backs it. `
     + (dated === null ? '' : `${dated} `)
     + 'Shading is worked out on flat ground. There is no model of site-level uncertainty.';
 }
