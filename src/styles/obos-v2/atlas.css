@@ -1,0 +1,141 @@
+/* Atlas uses the existing stage, map and panel nodes. Keep the canvas full size
+   so the renderer, pointer coordinates and building-card placement agree. */
+html[data-ui="v2"] #main[data-atlas] .atlas-views {display:none}
+html[data-ui="v2"] #main[data-atlas] .atlas-switch {
+  font:600 12px var(--sans);padding:7px 10px;border-radius:7px;cursor:pointer;
+  color:var(--ink-1);background:var(--well);border:1px solid var(--line)
+}
+html[data-ui="v2"] #main[data-atlas] .atlas-switch[aria-pressed="true"] {
+  color:var(--atlas-ink);background:var(--atlas-sun)
+}
+@media screen {
+  html[data-ui="v2"] #main[data-atlas="on"][data-theme="dark"] {
+    --plate:var(--atlas-ocean);--card:var(--atlas-ocean);
+    --glass-fill-strong:var(--atlas-glass)
+  }
+  html[data-ui="v2"] #main[data-atlas="on"][data-theme="light"] {
+    --plate:var(--atlas-paper);--card:var(--atlas-paper)
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] :is(.card,.bar,.place,.toolbar,.toast,.seg,.sel-trigger,#legend.heat-panel){
+    border-radius:10px
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] :is(.seg button,.tab,.nav-item){border-radius:6px}
+  html[data-ui="v2"] #main[data-atlas="on"] :is(.nav-item[aria-current="true"],.tab[aria-pressed="true"]){
+    color:var(--atlas-ink);background:var(--atlas-sun)
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-item::before,
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-item::after{display:none}
+  html[data-ui="v2"] #main[data-atlas="on"] .side-panel .sp-head h2 {font-weight:630;letter-spacing:-.035em;font-size:21px}
+  html[data-ui="v2"] #main[data-atlas="on"] .side-panel .sp-sub {font-size:13px}
+  html[data-ui="v2"] #main[data-atlas="on"] .side-panel .ov-hero .hero {font-weight:400}
+  html[data-ui="v2"] #main[data-atlas="on"] .roofs tbody tr:is(:hover,:focus-visible){background:var(--atlas-sun);color:var(--atlas-ink)}
+}
+/* On phones the rail, side panel and toolbar move into the native OBOS drawer. */
+@media screen and (min-width:700px) {
+  html[data-ui="v2"] #main[data-atlas="on"] :is(.side-panel,.rail,.toolbar) {
+    color-scheme:light;--ink-1:var(--atlas-ink);--ink-2:var(--atlas-secondary);--ink-3:var(--atlas-muted);
+    --unit:var(--atlas-muted);--line:var(--atlas-rule);--on-ink:var(--atlas-paper);--focus-accent:var(--atlas-teal);
+    --card:var(--atlas-paper);--well:var(--atlas-foam);--well-2:var(--atlas-mist);
+    --glass-fill-strong:var(--atlas-paper);--tile:var(--well);--glass-border:var(--atlas-rule);
+    color:var(--ink-1);background:var(--card);border-radius:10px;box-shadow:none
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .toolbar .place {background:transparent}
+  html[data-ui="v2"] #main[data-atlas="on"] .rail-brand b {font-size:21px;letter-spacing:-.05em}
+  html[data-ui="v2"] #main[data-atlas="on"] .side-panel :is(.sp-head,.sp-scroll){padding-inline:20px}
+  html[data-ui="v2"] #main[data-atlas="on"] .side-panel .sp-head {padding-block:20px 15px}
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-item:hover {background:var(--well-2)}
+}
+@media screen and (min-width:1100px) {
+  html[data-ui="v2"] #main[data-atlas="on"] {
+    --rail-x:16px;--col-icons:16px;--col-labels:16px;
+    --panel-w:clamp(310px,25vw,398px);--panel-gap:0px;
+    --atlas-head:64px;--atlas-top:calc(var(--atlas-head) + 16px)
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .rail {
+    inset:0 0 auto;width:100%;height:var(--atlas-head);flex-direction:row;align-items:center;gap:20px;
+    padding:0 370px 0 22px;clip-path:none;transition:none;border:0;border-bottom:1px solid var(--line);border-radius:0
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .rail-brand {padding:0 20px 0 0;gap:10px;margin:0;border-right:1px solid var(--line)}
+  html[data-ui="v2"] #main[data-atlas="on"] .rail-brand .wm {opacity:1}
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-list {flex-direction:row;align-items:center;gap:3px;min-width:0}
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-item {width:auto;flex:none;gap:6px;padding:0 10px;font-weight:600;height:37px}
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-item svg {width:17px;height:17px}
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-label {opacity:1}
+  html[data-ui="v2"] #main[data-atlas="on"] .rail-pin {display:none}
+  html[data-ui="v2"] #main[data-atlas="on"] .toolbar {top:12px;right:14px;border:none;padding:3px;gap:8px}
+  html[data-ui="v2"] #main[data-atlas="on"] .side-panel {inset:var(--atlas-head) auto 0 0;border-radius:0;border:0;border-right:1px solid var(--line)}
+  html[data-ui="v2"] #main[data-atlas="on"] .side-panel .sp-scroll {padding-bottom:52px}
+  html[data-ui="v2"] #main[data-atlas="on"] #legend.heat-panel,
+  html[data-ui="v2"] #main[data-atlas="on"] .readings-pill,
+  html[data-ui="v2"] #main[data-atlas="on"] .st-title,
+  html[data-ui="v2"] #main[data-atlas="on"] .toasts {top:var(--atlas-top)}
+  html[data-ui="v2"] #main[data-atlas="on"]:is([data-section="overview"],[data-section="heat"],[data-section="scenarios"]) .atlas-views {
+    display:flex;position:absolute;top:var(--atlas-top);left:var(--lead);z-index:22;
+    background:var(--atlas-ocean);border:1px solid var(--atlas-dim);border-radius:10px;padding:4px;gap:3px
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-views button {
+    border:0;background:none;color:var(--atlas-paper);border-radius:6px;padding:9px 13px;cursor:pointer;font:600 13px var(--sans)
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-views button[aria-pressed="true"] {background:var(--atlas-paper);color:var(--atlas-ink)}
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-views button:focus-visible {outline:2px solid var(--atlas-sun)}
+  html[data-ui="v2"] #main[data-atlas="on"]:is([data-section="overview"],[data-section="heat"],[data-section="scenarios"]) .st-title {
+    top:calc(var(--atlas-top) + 54px)
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .st-title .tc {aspect-ratio:auto;height:106px}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc :is(.tc-legend,.tc-park,.tc-grade) {display:none}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc .tc-brand {font-size:17px;max-width:94%;top:12px;line-height:1.13}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc .tc-brand[data-fit] {font-size:14px}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc .tc-brand ~ .tc-tag {top:36px;max-width:90%;font-size:12px}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc .tc-coord {top:auto;bottom:14px;font-size:11px}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc .tc-area {inset:auto 15px 11px auto;display:flex;align-items:baseline;gap:3px}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc .tc-area .tc-n {font-size:22px}
+  html[data-ui="v2"] #main[data-atlas="on"] .tc .tc-area .tc-u {font-size:12px}
+  html[data-ui="v2"] #main[data-atlas="on"] .st-title .compass {width:44px;height:44px}
+  html[data-ui="v2"] #main[data-atlas="on"] .st-title .compass svg {width:40px;height:40px}
+}
+@media screen and (min-width:1100px) and (max-width:1449px) {
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-list svg {display:none}
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-list .nav-item {padding:0 8px}
+}
+@media screen and (min-width:1100px) and (max-width:1239px) {
+  html[data-ui="v2"] #main[data-atlas="on"] .rail {gap:6px;padding-left:12px}
+  html[data-ui="v2"] #main[data-atlas="on"] .nav-list .nav-item {padding:0 5px;font-size:12px}
+  html[data-ui="v2"] #main[data-atlas="on"] .rail-brand {padding-right:10px}
+}
+html[data-ui="v2"] #main[data-atlas] .atlas-solar {display:none}
+@media screen {
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-solar:not([hidden]) {
+    display:grid;gap:10px;padding:4px 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line);font-size:13px
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-layers,
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-solar :is(button,select){
+    font:600 12px var(--sans);color:var(--ink-1);padding:9px 7px;border:1px solid var(--line);border-radius:6px;
+    background:var(--well);cursor:pointer
+  }
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-solar select{display:block;width:100%;margin-top:5px}
+  html[data-ui="v2"] #main[data-atlas="on"] .atlas-solar [aria-pressed="true"] {background:var(--ink-1);color:var(--on-ink)}
+  html[data-ui="v2"] #main[data-atlas="on"] [data-roof-tour]{background:var(--atlas-sun);color:var(--atlas-ink);flex:none}
+  html[data-ui="v2"] #main[data-atlas="on"] [data-roof-scale]::before {
+    content:"";display:block;height:7px;margin-bottom:6px;border-radius:4px;
+    background:linear-gradient(90deg,var(--atlas-deep),var(--atlas-mint) 36%,var(--atlas-gold) 68%,var(--atlas-orange))
+  }
+}
+
+/* Keep the original toolbar footprint clear of the city announcements. */
+@media screen and (min-width: 700px) {
+  html[data-ui="v2"] #main[data-atlas="off"] .toolbar {gap:3px}
+  html[data-ui="v2"] #main[data-atlas="off"] .toolbar .seg button {padding-inline:4px}
+  html[data-ui="v2"] #main[data-atlas="off"] .toolbar .key-btn {padding-inline:4px;gap:3px}
+  html[data-ui="v2"] #main[data-atlas="off"] .atlas-switch {padding-inline:5px}
+}
+
+/* Below the title and beside the sun card when the open panel narrows the map. */
+@media screen and (min-width:1100px) and (max-width:1436px) {
+  html[data-ui="v2"] #main[data-atlas="on"][data-side-shown="1"] .toasts {
+    left:calc(var(--lead) + 218px);top:312px
+  }
+}
+@media screen and (min-width:1100px) and (max-width:1149px) {
+  html[data-ui="v2"] #main[data-atlas="on"][data-side-shown="1"] .toasts {display:none}
+}

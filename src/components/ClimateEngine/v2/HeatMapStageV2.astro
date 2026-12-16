@@ -5,6 +5,7 @@
 // is:global but only bundled onto the heat-map routes (the sole pages importing
 // this). Brand tokens are scoped to .stage so nothing leaks to :root; Mona Sans /
 // Noplato Mono come from global.css.
+import '../../../styles/obos-v2/atlas.css';
 import RailV2 from './RailV2.astro';
 import { declaresOptional } from '../../../scripts/climate-engine/scope/paths.ts';
 import { NO_SOLAR_REASON } from '../../../scripts/climate-engine/v2/sections.ts';
@@ -160,13 +161,19 @@ const newCity = scope.area.hasData
   ? newCityToAnnounce(scope.city.id, new Date(), null)
   : null;
 ---
-<main id="main" class="stage obos-v2" data-console data-area={scope.key} style={symbolCssVars()} data-theme="dark" data-cards="plates" data-glass="flat" data-section="overview" data-side="open" data-side-current="explore" data-side-shown="1" data-menu="labels" data-menu-eff="labels">
+<main id="main" class="stage obos-v2" data-atlas="on" data-console data-area={scope.key} style={symbolCssVars()} data-theme="dark" data-cards="plates" data-glass="flat" data-section="overview" data-side="open" data-side-current="explore" data-side-shown="1" data-menu="labels" data-menu-eff="labels">
   <V2Prefs />
   {scope.area.hasData && <div id="mlmap"></div>}
   {scope.area.hasData && <MapChips scope={scope} />}
   <PhoneChrome sheet={scope.area.hasData} />
   <RailV2 current="overview" hasData={scope.area.hasData} areaName={scope.area.name} unavailable={declaresOptional(scope.key, 'pv') ? undefined : { solar: NO_SOLAR_REASON }} />
-  <ToolbarV2 />
+  <ToolbarV2 atlas />
+  {scope.area.hasData && (
+    <div class="atlas-views" role="group" aria-label="Heat map view" data-hud>
+      <button type="button" data-atlas-view="relief" aria-pressed="true">3D relief</button>
+      <button type="button" data-atlas-view="iso" aria-pressed="false">2D isotherm</button>
+    </div>
+  )}
   <aside class="side-panel" id="v2Side" data-hud aria-label="Section panel">
     <ExploreSide scope={scope} />
     <SolarSide scope={scope} />

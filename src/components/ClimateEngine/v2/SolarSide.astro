@@ -21,6 +21,25 @@ const hasBasis = costBasisFor(scope.city.id) !== null;   // no basis: no assumed
   <div class="sp-scroll">
     {scope.area.hasData ? (
     <Fragment>
+      <div class="atlas-solar" hidden>
+        <div class="atlas-layers" role="group" aria-label="Solar roof colours">
+          <button type="button" data-roof-layer="output" aria-pressed="true">Annual output</button>
+          <button type="button" data-roof-layer="shade" aria-pressed="false">Shade loss</button>
+        </div>
+        <p class="foot" data-roof-scale>0 to 200+ MWh per roof per year · orange is higher output · square-root scale</p>
+        <div class="atlas-filters">
+          <label>Min. capacity<select data-roof-capacity>
+            <option value="0">Any size</option>
+            {[3, 25, 50, 100, 250, 500].map(k => <option value={k}>{k} kWp</option>)}
+          </select></label>
+          <label>Max. shade loss<select data-roof-limit>
+            <option value="1">Any loss</option>
+            {[2, 5, 10, 20].map(k => <option value={k / 100}>{k}%</option>)}
+          </select></label>
+        </div>
+        <div class="row"><strong data-roof-total aria-live="polite"></strong><button type="button" data-roof-tour>Roof tour</button></div>
+        <p class="foot">Filters narrow the ranked list. Area totals and the full CSV stay unchanged.</p>
+      </div>
       <p class="sl-sum" id="solPaneSum">Loading the rooftop-solar screen…</p>
       <div class="sl-tariff">
         {hasBasis

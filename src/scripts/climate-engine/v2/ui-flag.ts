@@ -9,6 +9,7 @@
 export const UI_ATTR = 'data-ui';
 
 export const V2_KEYS = Object.freeze({
+  atlas: 'obos:v2:atlas',
   theme: 'obos:v2:theme',
   cards: 'obos:v2:cards',
   menu: 'obos:v2:menu',
@@ -54,6 +55,7 @@ const J = (v: string): string => JSON.stringify(v);
 export const V2_PREFS_JS = `(function(){
 var s=document.currentScript;var root=s&&s.parentElement;if(!root)return;
 function g(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+if(root.hasAttribute && root.hasAttribute('data-atlas') && g(${J(V2_KEYS.atlas)})==='off')root.setAttribute('data-atlas','off');
 var w=window.innerWidth||1440;
 var th=g(${J(V2_KEYS.theme)}),cd=g(${J(V2_KEYS.cards)}),mn=g(${J(V2_KEYS.menu)}),sd=g(${J(V2_KEYS.side)});
 var menu=mn==='labels'||mn==='icons'?mn:(w>=${DESKTOP_MIN_PX}?'labels':'icons');

@@ -58,6 +58,7 @@ import {
   dayOfYearUtc, maplibreSky, representativeSolarHour, skyElevationStep, sunPlacement, wardMonthHour,
 } from './explore/sun-lighting';
 import { createCoreFieldLayer, CORE_FIELD_SOURCE, WARD_OUTLINE_SOURCE } from './explore/core-field-layer';
+import { bindAtlas, filterRoofs, solarCoordinates } from './v2/atlas.ts';
 import { CLASSIC, LAB_HOOK } from './explore/look';
 import { paperStyle } from './explore/look-paper';
 import {
@@ -1537,6 +1538,8 @@ export function mountHeatMap(): () => void {
   function paintSolarPane(pv: PvFile | null) {
     dropCsv();
     setText('solPaneArea', areaName());
+    const controls = document.querySelector<HTMLElement>('.atlas-solar');
+    if (controls) controls.hidden = !pv || CLASSIC;
     const sum = el('solPaneSum'), list = el('solList'), link = el('solCsv') as HTMLAnchorElement | null;
     if (!sum || !list || !link) return;
     if (!pv) {
@@ -1562,10 +1565,12 @@ export function mountHeatMap(): () => void {
       + (wardMask ? ` The ${(pv.kwp.length - (pv.not_roof?.length ?? 0) - n).toLocaleString()} roofs outside the boundary are drawn as context and counted in none of this; the best-roofs list is the ward's, and the download marks every roof <code>in_ward</code>.` : '');
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The ward's ten best, never a neighbour's: the list is "this ward's roofs". */
-    const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]).slice(0, 10);
+    const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]);
+    const ranked = filterRoofs(pv, order, ...atlas.limits());
+    atlas.summary(ranked.length, ranked.reduce((sum, i) => sum + pv.kwh[i], 0));
     /* Hyderabad's prereg (2026-12-15, "What the screen may say"): the strict-mask floor appears wherever the headline loss appears. Kolkata's rows are as they were. */
     const strictFloor = splitKey(state.ward).city === 'hyderabad';
-    list.innerHTML = order.map((i) => {
+    list.innerHTML = ranked.slice(0, 10).map((i) => {
       const meta = byIdx.get(i);
       const area = meta ? Math.round(meta.areaM2) : 0;
       const L = pv.loss[i];
@@ -2378,9 +2383,19 @@ export function mountHeatMap(): () => void {
   const surfaceCache: Record<string, WardSurface> = {};
   let growStart = 0; const GROW_MS = 1900; let opBase = 0.5;
 
+  const atlasRoot = document.querySelector<HTMLElement>('.stage')!;
+  const atlas = bindAtlas(atlasRoot, cleanup, () => {
+    syncReliefVisual();
+    map.triggerRepaint();
+  }, () => {
+    if (pvCache[state.ward]) paintSolarPane(pvCache[state.ward]);
+  });
   function reliefVisualState(): ReliefVisualState {
+    const solar = atlas.solar() && !!reliefWard?.solarUV && !CLASSIC;
+
     return {
       mode, environment: env, tintMode, grow: growProgress,
+      atlas: !atlas.active() ? undefined : solar ? atlas.layer() : surfaceOn && fieldOnGrid() ? 'heat' : 'neutral',
       /* THE SURFACE LAYER'S OFF STATE, expressed through the knob that was already
          here rather than through a second one beside it. `uOp` is the overlay
          shader's only alpha term, so zero is genuinely nothing drawn — and the
@@ -2390,7 +2405,7 @@ export function mountHeatMap(): () => void {
       /* …and zero until THIS ward's first snapshot: between a commit and its first
          solve the renderer holds no field for the ward on screen (`setWard` clears
          it), and an overlay over an empty field would draw the cold end of the ramp. */
-      overlayOpacity: surfaceOn && fieldOnGrid() ? opBase * Math.min(1, growProgress * 1.6) : 0,
+      overlayOpacity: !solar && surfaceOn && fieldOnGrid() ? opBase * Math.min(1, growProgress * 1.6) : 0,
       /* The deck dims the key light with the physics' own transmission, so it must be
          handed the reading as THIS view uses it: scenarios run the calibrated physics. */
       live: state.sunNow != null ? state.live : M.asScenarioAmbient(state.live), phase: state.phase,
@@ -2401,7 +2416,17 @@ export function mountHeatMap(): () => void {
     };
   }
 
+  const fieldLabel = atlasRoot.querySelector('[data-field-label]');
+  function syncFieldLabel() {
+    const roofs = atlas.solar() && !!reliefWard?.solarUV && !CLASSIC && reliefIsAttached();
+    atlas.setMapAvailable(roofs);
+    if (!fieldLabel) return;
+    const label = roofs ? (atlas.layer() === 'output' ? 'Annual solar output' : 'Annual shade loss') : 'Heat field';
+    const text = label + ' · modelled';
+    if (fieldLabel.textContent !== text) fieldLabel.textContent = text;
+  }
   function syncReliefVisual(): void {
+    syncFieldLabel();
     relief?.setVisualState(reliefVisualState());
   }
 
@@ -2422,6 +2447,7 @@ export function mountHeatMap(): () => void {
   }
 
   function syncRendererVisibility(): void {
+    syncFieldLabel();
     const showRelief = shouldShowRelief(reliefIsAttached());
     /* Two conditions, and they answer different questions: `showRelief` decides
        WHICH renderer draws the thermal field, `surfaceOn` decides WHETHER it is
@@ -2860,7 +2886,9 @@ export function mountHeatMap(): () => void {
        metres. Using it for both axes stretched north by 0.593 % — ~4 m at the rim,
        growing with |y|. Only the ALTITUDE term is still MapLibre's own, because
        building heights never pass through the ward frame. */
+    const solarFile = pvCache[name];
     reliefWard = {
+      solarUV: solarFile ? solarCoordinates(solarFile, pvScope(solarFile).rows) : undefined,
       wardId: w.id,
       wardData: d, roads: b.roads, water: b.water, terrain: b.terrain,
       mercatorOrigin: { x: mc.x, y: mc.y, z: mc.z ?? 0 },
@@ -4350,8 +4378,8 @@ export function mountHeatMap(): () => void {
     document.querySelectorAll('#modechip button').forEach(x => x.classList.toggle('on', x === b));
     if (mode === 'relief') void ensureRelief();
     syncReliefVisual(); syncRendererVisibility();
-    if (mode === 'iso') { orbit = false; map.easeTo({ pitch: 0, bearing: 0, duration: 900 }); }
-    else { map.easeTo({ pitch: 60, duration: 900 }); clearTimeout(orbitResume); if (!reduceMotion) orbitResume = window.setTimeout(() => { orbit = true; requestRuntimeFrame('orbit'); }, 1100); }
+    if (mode === 'iso') { orbit = false; clearTimeout(orbitResume); map.easeTo({ pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 900 }); }
+    else { map.easeTo({ pitch: 60, duration: reduceMotion ? 0 : 900 }); clearTimeout(orbitResume); if (!reduceMotion) orbitResume = window.setTimeout(() => { orbit = true; requestRuntimeFrame('orbit'); }, 1100); }
   }));
   document.querySelectorAll('#tintchip button').forEach(b => onEl(b, 'click', () => { tintMode = +((b as HTMLElement).dataset.t!); document.querySelectorAll('#tintchip button').forEach(x => x.classList.toggle('on', x === b)); syncReliefVisual(); map.triggerRepaint(); }));
   function setEnv(e: string) {

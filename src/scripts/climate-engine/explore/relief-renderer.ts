@@ -165,6 +165,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
   private grow = { value: 1 };
   private studio = { value: 0 };
   private size = { value: 1400 };
+  private atlas = { value: 0 };
   private tint = { value: 1 };
   private heatMin = { value: M.RAMP_MIN };
   private heatMax = { value: M.RAMP_MAX };
@@ -324,6 +325,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     this.visual = state;
     this.grow.value = state.grow;
     this.tint.value = state.tintMode;
+    this.atlas.value = state.atlas === 'heat' ? 1 : state.atlas === 'output' ? 2 : state.atlas === 'shade' ? 3 : state.atlas === 'neutral' ? 4 : 0;
     /* With the heat surface off (uOp 0) the editorial overlay still draws its contact AO: that is ground shading only, never the tint (heat-overlay.ts). */
     if (this.overlay) (this.overlay.material as THREE.ShaderMaterial).uniforms.uOp.value = state.overlayOpacity;
     if (environmentChanged || this.studio.value !== (state.environment === 'studio' ? 1 : 0)) this.applyEnvironment(state.environment);
@@ -842,6 +844,13 @@ export class ThreeReliefRenderer implements ReliefRenderer {
       geometry.setAttribute('aDelay', new THREE.BufferAttribute(delays, 1));
       geometry.setAttribute('aH', new THREE.BufferAttribute(heights, 1));
       geometry.setAttribute('aCtr', new THREE.BufferAttribute(centres, 2));
+      // These untextured extrusions already allocate UVs. Carry the row's two
+      // solar values there, keeping the vertex count and upload size unchanged.
+      if (bundle.solarUV) {
+        const uv = geometry.attributes.uv;
+        const x = bundle.solarUV[row * 2], y = bundle.solarUV[row * 2 + 1];
+        for (let j = 0; j < vertices; j++) uv.setXY(j, x, y);
+      }
       /* Editorial look: the ground under the block, so contact shading is height
          ABOVE GROUND rather than above sea level — on relief those differ by metres. */
       if (!CLASSIC) geometry.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(vertices).fill(elevation), 1));
@@ -1232,8 +1241,9 @@ export class ThreeReliefRenderer implements ReliefRenderer {
       shader.uniforms.tField = this.heatUniform; shader.uniforms.uHeatMin = this.heatMin; shader.uniforms.uHeatMax = this.heatMax; shader.uniforms.uSelCtr = this.selected;
       shader.uniforms.tAO = this.aoTex; shader.uniforms.uHaze = this.haze; shader.uniforms.uHazeCol = this.hazeCol;
       shader.uniforms.uClayK = this.clayK;
+      shader.uniforms.uAtlas = this.atlas;
       if (kind === 'model') { shader.uniforms.uSelR = this.selRadius; shader.uniforms.uExtrude = this.modelExtrude; }
-      const varyings = 'varying vec3 vFp; varying vec3 vFn; varying float vTop; varying float vT; varying float vSel; varying float vH; varying float vRnd; varying float vIn;\n';
+      const varyings = 'varying vec2 vSolar; varying vec3 vFp; varying vec3 vFn; varying float vTop; varying float vT; varying float vSel; varying float vH; varying float vRnd; varying float vIn;\n';
       const declare = kind === 'model'
         ? varyings + 'uniform float uGrow; uniform float uSize; uniform sampler2D tField; uniform vec2 uSelCtr; uniform float uSelR; attribute float aGround; uniform float uExtrude;\nfloat mdh(vec2 p){float h=sin(p.x*127.1+p.y*311.7)*43758.5453;return h-floor(h);}\n'
         : (packed
@@ -1258,8 +1268,9 @@ export class ThreeReliefRenderer implements ReliefRenderer {
           transformed.y*=gE;vFp=transformed;vFn=normal;vTop=position.y/max(aH,.001);vH=(position.y-aG)*gE;vIn=aIn;
           vRnd=fract(sin(dot(aCtr,vec2(12.9898,78.233)))*43758.5453);
           vT=texture2D(tField,clamp(aCtr/uSize+.5,0.,1.)).g;vSel=1.-step(.5,distance(aCtr,uSelCtr));`;
-      shader.vertexShader = declare + shader.vertexShader.replace('#include <begin_vertex>', place);
-      shader.fragmentShader = varyings + 'uniform float uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
+      shader.vertexShader = declare + shader.vertexShader.replace('#include <begin_vertex>', place +
+        (kind === 'extruded' && !packed ? '\n vSolar=uv;' : '\n vSolar=vec2(-1.);'));
+      shader.fragmentShader = varyings + 'uniform float uAtlas,uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
         + 'vec3 rampc(float t){vec3 c0=vec3(.435,.792,.839),c1=vec3(.624,.725,.541),c2=vec3(.690,.553,.341),c3=vec3(.831,.420,.290),c4=vec3(.898,.282,.302);return t<.35?mix(c0,c1,t/.35):t<.6?mix(c1,c2,(t-.35)/.25):t<.8?mix(c2,c3,(t-.6)/.2):mix(c3,c4,min((t-.8)/.2,1.));}\n'
         + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
@@ -1275,8 +1286,25 @@ export class ThreeReliefRenderer implements ReliefRenderer {
             body*=mix(stu?uClayK.w:.50,1.,1.-exp(-hgt/(stu?4.:5.)));
             float nb=texture2D(tAO,clamp((vFp.xz+fn.xz*3.)/uSize+.5,0.,1.)).g;body*=1.-nb*(stu?.30:.38)*(1.-smoothstep(0.,24.,hgt));}
           else{body=stu?mix(body,${v3(roof)}*tone,${CLAY.roofMix.toFixed(3)}*(1.-heatW)):body*.90;}
+          // Neutral walls separate the surface reading from the building height.
+          // Solar never borrows the thermal texture, including at the ward edge.
+          if(uAtlas>.5){
+            if(wall){
+              vec3 stone=stu?vec3(.53,.58,.57):vec3(.065,.148,.17);
+              body=stone*tone*mix(.55,1.,smoothstep(0.,12.,hgt));
+            }else if(uAtlas>3.5){body=clay;}
+            else if(uAtlas>1.5){
+              float q=uAtlas<2.5?vSolar.x:vSolar.y;
+              vec3 lo=mix(vec3(.035,.205,.23),vec3(.28,.57,.42),smoothstep(0.,.36,q));
+              vec3 hi=mix(vec3(.98,.71,.15),vec3(1.,.22,.035),smoothstep(.68,1.,q));
+              body=q<0.?vec3(.10,.16,.17):mix(lo,hi,smoothstep(.34,.69,q));
+            }else{body=mix(clay,rampc(t),.94);}
+          }
           if(vIn<.5){body=mix(body,vec3(dot(body,vec3(.299,.587,.114))),${WARD.buildingDesat.toFixed(3)});body=stu?mix(body,uHazeCol,${WARD.buildingFadeClay.toFixed(3)}):body*${WARD.buildingDimDark.toFixed(3)};}
           if(vSel>.5){body=mix(body,vec3(.027,.788,.992),.42);body+=vec3(.10,.16,.18)*smoothstep(.90,.99,vTop);}diffuseColor.rgb=body;`)
+          .replace('#include <opaque_fragment>', `
+            if(uAtlas>.5&&!wall) outgoingLight=mix(outgoingLight,body,uAtlas>1.5?.88:.52);
+            #include <opaque_fragment>`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=mix(.86,1.08,vRnd);')
           .replace('#include <dithering_fragment>', 'gl_FragColor.rgb=mix(gl_FragColor.rgb,uHazeCol,lookHaze()*uHaze);\n#include <dithering_fragment>');
     };

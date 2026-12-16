@@ -35,6 +35,8 @@ export interface ReliefWardBundle {
    */
   wardId: string;
   wardData: WardData;
+  /** Per-footprint display coordinates only, separate from the thermal grid. */
+  solarUV?: Float32Array;
   roads: RoadsData;
   water: WaterData;
   terrain: TerrainField | null;
@@ -67,6 +69,7 @@ export interface ReliefVisualState {
   mode: 'relief' | 'iso';
   environment: 'dark' | 'studio';
   tintMode: number;
+  atlas?: 'heat' | 'output' | 'shade' | 'neutral';
   grow: number;
   overlayOpacity: number;
   live: Ambient | null;

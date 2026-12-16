@@ -126,3 +126,23 @@ html[data-ui="v2"] .obos-v2[data-cards="plates"] :is(.card, .side-panel, .compas
 }
 /* v1's --ink meant MUTED text: the reused components get that meaning back */
 html[data-ui="v2"] .obos-v2 .v1-bridge { --ink: var(--ink-2); }
+
+/* Area atlas */
+html[data-ui="v2"] .obos-v2[data-atlas] {
+  --atlas-glass:oklch(25% .032 216 / .96);
+  --atlas-ocean:oklch(25% .032 216);
+  --atlas-ink:oklch(27% .036 217);
+  --atlas-secondary:oklch(36% .033 204);
+  --atlas-teal:oklch(41% .09 208);
+  --atlas-muted:oklch(43% .035 205);
+  --atlas-dim:oklch(55% .03 210);
+  --atlas-rule:oklch(86% .016 177);
+  --atlas-sun:oklch(87% .15 86);
+  --atlas-mist:oklch(88% .015 164);
+  --atlas-foam:oklch(93% .011 164);
+  --atlas-paper:oklch(97.4% .01 100);
+  --atlas-mint:rgb(145 199 173);
+  --atlas-gold:rgb(249 218 108);
+  --atlas-orange:rgb(255 132 53);
+  --atlas-deep:rgb(53 125 131);
+}

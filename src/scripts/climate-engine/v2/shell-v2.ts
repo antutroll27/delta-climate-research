@@ -181,6 +181,29 @@ export function bindPrefs(ctx: ShellCtx): void {
       b.setAttribute('aria-pressed', String(k === b.dataset.v));
     }
   };
+  const atlas = $<HTMLButtonElement>(root, '[data-atlas-switch]');
+  if (atlas) {
+    const syncLayout = () => atlas.setAttribute('aria-pressed', String(root.dataset.atlas === 'on'));
+    on(cleanup, atlas, 'click', () => {
+      root.dataset.atlas = root.dataset.atlas === 'on' ? 'off' : 'on';
+      store.set(V2_KEYS.atlas, root.dataset.atlas);
+      syncLayout();
+    });
+    syncLayout();
+    // Keep the original Layers controls authoritative, including programmatic changes.
+    const chip = $(root, '#modechip');
+    for (const proxy of $$<HTMLButtonElement>(root, '[data-atlas-view]')) {
+      const source = $<HTMLButtonElement>(root, `#modechip [data-m="${proxy.dataset.atlasView}"]`);
+      if (!source) continue;
+      const syncMode = () => {
+        proxy.setAttribute('aria-pressed', String(source.classList.contains('on')));
+        proxy.disabled = source.disabled;
+      };
+      on(cleanup, proxy, 'click', () => source.click());
+      observe(cleanup, chip, { attributes: true, subtree: true, attributeFilter: ['class', 'disabled'] }, syncMode);
+      syncMode();
+    }
+  }
   let programmatic = false;
   const lookChosen = (): boolean => store.get(V2_KEYS.lookChosen) === '1';
   const pairLook = (theme: string): void => {
