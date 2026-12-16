@@ -21,6 +21,9 @@ html[data-ui="v2"] .obos-v2 #bcard .bc-expand { display: none; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-part { position: relative; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-sol { border-top: 1px solid var(--line); padding-top: 10px; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-sol[hidden] { display: none; }
+/* a polygon the solar file lists as not a roof: the heading and one plain line, and no figure, tier chip, ladder or button */
+html[data-ui="v2"] .obos-v2 #bcard .bc-sol[data-notroof] > :not(.bc-h):not(.bc-sol-notroof), html[data-ui="v2"] .obos-v2 #bcard .bc-sol[data-notroof] .bc-tier { display: none; }
+html[data-ui="v2"] .obos-v2 #bcard .bc-sol-notroof { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
 /* the solar section's mark: an OUTLINED solar square (modelled), drawn inline before the title as in the approved preview */
 html[data-ui="v2"] .obos-v2 #bcard .bc-sol .bleed { position: static; flex: none; width: 14px; height: 14px; pointer-events: none; }
 html[data-ui="v2"] .obos-v2 #bcard .bleed svg { display: block; width: 100%; height: 100%; }
@@ -51,8 +54,8 @@ html[data-ui="v2"] .obos-v2 #bcard dd small { display: block; font: 400 10px/1.3
 html[data-ui="v2"] .obos-v2 #bcard #bcH { cursor: help; }
 /* Hyderabad only: the number and its unit never part ("13.5" / "m", QA M2); the app joins them with a no-break space too */
 html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hv { white-space: nowrap; }
-/* Hyderabad only: the heights badge (Checked | Not yet checked) after the number, set in the card's own label type; printed, never boxed; nowrap so "Not yet checked" never splits on a phone (it drops to its own line as a unit) */
-html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hbadge { margin-left: 6px; font: 600 10px/1.35 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+/* Hyderabad only: the heights badge (Checked | Not yet checked) after the number, set in the card's own label type; printed, never boxed; nowrap so "Not yet checked" never splits on a phone (it drops to its own line as a unit); inline-block, because the value and the badge are adjacent spans with no space between them, and only an atomic inline gives the line a place to break (without it the badge ran on over the Footprint column at 1440x900) */
+html[data-ui="v2"] .obos-v2 #bcard #bcH .bc-hbadge { display: inline-block; margin-left: 6px; font: 600 10px/1.35 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats dd { text-align: left; font-size: 15px; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats dd small { margin-top: 1px; }
 /* the rooftop solar block: one column of rows; Raised and Worth side by side; the capacity floor is the chip inside Installable's own small line */

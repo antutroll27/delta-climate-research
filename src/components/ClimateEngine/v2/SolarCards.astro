@@ -8,12 +8,18 @@
 // queries them, and a later v2 rule on .conf, .big, .k or .val (Track A's temp card) could not catch these cards by accident.
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import Sym from './Sym.astro';
+import { areaNoun } from '../../../scripts/climate-engine/solar-copy.ts';
+import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
+const { scope } = Astro.props;
+/* "ward" is Kolkata's word for its areas; every other city's are "areas" (solar-copy.ts `areaNoun`). */
+const noun = areaNoun(scope.city.id);
+const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
 ---
 <section class="card sl-ward" id="solPaneBlock" data-sections="solar" aria-labelledby="solPaneHead">
   <span class="bleed" aria-hidden="true"><Sym shape="ward" c="solar" kind="modelled" size={88} /></span>
   <div class="bleed-room">
-    <span class="micro" id="solPaneHead">Rooftop solar · installable, whole ward</span>
+    <span class="micro" id="solPaneHead">Rooftop solar · installable, whole {noun}</span>
     <h3 class="name-xl"><b>Installable</b><span> capacity</span></h3>
     <span id="solPaneTier" class="kind modelled">screened</span>
   </div>
@@ -30,7 +36,9 @@ interface Props { scope: ResolvedScope }
     <div><dt class="micro">Losing ≥ 5 %, of those</dt><dd id="solPaneSh">—</dd></div>
   </dl>
 </section>
-<section class="card" data-v2-card="ward-payback" data-sections="solar" aria-label="Ward payback estimate">
-  <div class="row"><span class="micro">Ward estimate</span><span class="kind modelled">estimate</span></div>
+{costBasisFor(scope.city.id) !== null && (
+<section class="card" data-v2-card="ward-payback" data-sections="solar" aria-label={`${Noun} payback estimate`}>
+  <div class="row"><span class="micro">{Noun} estimate</span><span class="kind modelled">estimate</span></div>
   <p class="foot sl-assume" id="solPanePay" hidden></p>
 </section>
+)}

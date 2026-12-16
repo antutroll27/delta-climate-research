@@ -2,6 +2,7 @@
 """Per-building rooftop PV yield for a Kolkata ward -> data/calibration/pv-yield-<ward>.json
 
     python3 scripts/build-pv-yield.py --ward ballygunge
+    python3 scripts/build-pv-yield.py --ward gachibowli-iiit      # a Hyderabad area (spec 2026-12-15)
     python3 scripts/build-pv-yield.py --check    # re-derive and assert, no write
 
 SCREENING, NOT BANKABLE, AND THE DISTINCTION IS NOT COSMETIC. A bankable yield needs a
@@ -50,6 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 import _types  # noqa: E402
+from _pvcity import KOLKATA, PvCity, resolve  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "_shadowsig", os.path.join(HERE, "measure-shadow-signtest.py"))
@@ -59,8 +61,9 @@ sys.modules["_shadowsig"] = _shadowsig
 _spec.loader.exec_module(_shadowsig)
 solar_altaz = _shadowsig.solar_altaz
 
-SOLAR_CACHE = os.path.expanduser("~/.cache/delta-climate/power-solar-hourly.json")
-MET_CACHE = os.path.expanduser("~/.cache/delta-climate/power-hourly.json")
+#: Kolkata's, by name: other modules import these. Another city's values are in `_pvcity` and are passed in.
+SOLAR_CACHE = KOLKATA.solar_cache
+MET_CACHE = KOLKATA.met_cache
 def shading_path(ward: str) -> str:
     """The TREE-INCLUSIVE artefact (2026-09-05). The registered building-only artefact
     pv-shading-<ward>.json is kept as the record of that test and is no longer read here."""
@@ -104,7 +107,7 @@ M2_PER_KWP = 10.0
 
 #: Optimum fixed tilt for Kolkata, from the Global Solar Atlas (Solargis) at
 #: 22.5726 N: 22 deg, facing due south.
-TILT_DEG, AZIMUTH_DEG = 22.0, 180.0
+TILT_DEG, AZIMUTH_DEG = KOLKATA.tilt_deg, KOLKATA.azimuth_deg
 
 #: Global Solar Atlas 2.0 technical report, SMALL RESIDENTIAL rooftop configuration:
 #: 12.9% total losses, against 8.9% for the "theoretical" map layer everyone quotes.
@@ -141,7 +144,7 @@ POWER_FILL_BELOW = -900.0
 #: independently MEASURED 11.2 kWp rooftop at Bhubaneswar (same eastern-India monsoon
 #: climate, ~370 km) recorded ~1340 with PR 0.78. Two independent routes landing
 #: together is the strongest evidence available without a Kolkata ground station.
-YIELD_MIN, YIELD_MAX = 1200.0, 1450.0
+YIELD_MIN, YIELD_MAX = KOLKATA.yield_min, KOLKATA.yield_max
 
 
 def step_poa_dc(ghi: float, zen: float, az: float, t_air: float, doy: int,
@@ -182,7 +185,7 @@ def step_dc(ghi: float, zen: float, az: float, t_air: float, doy: int,
     return step_poa_dc(ghi, zen, az, t_air, doy, tilt, azimuth)[1]
 
 
-def tiers_block(existing: dict[str, Any] | None = None) -> dict[str, Any]:
+def tiers_block(existing: dict[str, Any] | None = None, city: PvCity = KOLKATA) -> dict[str, Any]:
     """The card's tier chip and how-sure ladder read this, not the raw constants —
     so the bracket, the packing range and the shading band the browser shows are
     always the ones this chain actually used, never a copy that can drift from them.
@@ -204,7 +207,7 @@ def tiers_block(existing: dict[str, Any] | None = None) -> dict[str, Any]:
                  else None)
     return {
         "screened": True,
-        "yield_bracket_kwh_per_kwp": [YIELD_MIN, YIELD_MAX],
+        "yield_bracket_kwh_per_kwp": [city.yield_min, city.yield_max],
         "packing_range": list(PACKING_RANGE),
         "shading_band": "loss_strict .. loss",
         "validated": validated,
@@ -263,6 +266,97 @@ def write_validated(result_path: str, ward: str) -> None:
     print(f"  {os.path.relpath(web, ROOT)}: tiers.validated = {block}")
 
 
+def forcing_gate(city: PvCity) -> dict[str, Any]:
+    """The Hyderabad forcing checks, REFUSING (SystemExit) unless every one passes: POWER's annual GHI and diffuse fraction inside the
+    city's bounds in every year, and the peak-irradiance hour label at 11-13. It is fetch-solar-forcing.py's own `check`, not a copy.
+    Returns the values, for the artefact."""
+    spec = importlib.util.spec_from_file_location("_fsf", os.path.join(HERE, "fetch-solar-forcing.py"))
+    assert spec and spec.loader
+    fsf = importlib.util.module_from_spec(spec)
+    sys.modules["_fsf"] = fsf
+    spec.loader.exec_module(fsf)
+    data = fsf.fetch(city=city)
+    return forcing_gate_from(fsf.summarise(data, city), data, city, fsf)
+
+
+def forcing_gate_from(summary: dict[str, Any], data: dict[str, Any], city: PvCity, fsf: Any) -> dict[str, Any]:
+    bad = int(fsf.check(summary, data, city))
+    if bad:
+        sys.exit(f"  {bad} forcing check(s) failed for {city.id}: refusing to write a yield on this irradiance")
+    return {"checked_by": "fetch-solar-forcing.py check(): the same function the --check flag runs",
+            "ghi_kwh_m2_by_year": {str(int(r["year"])): r["ghi"] for r in summary["years"]},
+            "ghi_bounds": list(city.ghi_bounds),
+            "diffuse_fraction_by_year": {str(int(r["year"])): r["diffuse_fraction"] for r in summary["years"]},
+            "diffuse_fraction_bounds": list(city.diffuse_bounds),
+            "peak_hour_label_by_year": {str(y): int(fsf.peak_hour(data[str(y)]["ALLSKY_SFC_SW_DWN"])) for y in fsf.YEARS},
+            "peak_hour_bounds": [11, 13], "passed": True}
+
+
+NOT_ROOFS_PATH = os.path.join(ROOT, "data", "cities", "hyderabad", "solar-not-roofs.json")
+AMENDMENT = "docs/superpowers/specs/2026-12-16-hyderabad-solar-amendment-1.md"
+#: A footprint area in the building file is rounded to 0.1 m2; the list carries the same rounding. 0.06 absorbs it and nothing else.
+AREA_MATCH_TOL_M2 = 0.06
+
+
+def load_not_roofs() -> dict[str, Any]:
+    with open(NOT_ROOFS_PATH) as fh:
+        doc: dict[str, Any] = json.load(fh)
+    return doc
+
+
+def not_roof_indices(doc: dict[str, Any], ward: str, area_m2: npt.NDArray[np.float64]) -> list[int]:
+    """The polygons of `ward` that Amendment 1 excludes. REFUSES (SystemExit) when an index is out of range or the footprint at that
+    index no longer has the area the list recorded, so a rebuilt building file cannot silently exclude the wrong roof."""
+    out: list[int] = []
+    for e in doc["not_roofs"]:
+        if e["area"] != ward:
+            continue
+        i = int(e["idx"])
+        if not 0 <= i < len(area_m2):
+            sys.exit(f"  not-roofs: {ward} idx {i} is outside the {len(area_m2)} buildings")
+        if abs(float(area_m2[i]) - float(e["footprint_m2"])) > AREA_MATCH_TOL_M2:
+            sys.exit(f"  not-roofs: {ward} idx {i} has footprint {area_m2[i]:.1f} m2, the list says {e['footprint_m2']} m2 -- "
+                     f"the building file changed; refusing to exclude whatever is there now")
+        out.append(i)
+    return sorted(out)
+
+
+def limitation_lines(doc: dict[str, Any], ward: str) -> list[str]:
+    """Known limitations recorded in the list for `ward` (uncertain or under-construction polygons, and the overlap note)."""
+    lines = [f"Kept in the figures, not excluded ({e['kind'].replace('_', ' ')}) idx {', '.join(str(i) for i in e['idx'])}: {e['note']}."
+             for e in doc["known_limitations"] if e["area"] == ward]
+    return lines + [str(doc["overlap_limitation"])]
+
+
+def gates_without(loss_raster: npt.NDArray[np.float64], loss_polygon: npt.NDArray[np.float64], no_pixels: list[int],
+                  incl: npt.NDArray[np.bool_]) -> dict[str, Any]:
+    """The raster-against-polygon cross-check (gate 1) with the excluded roofs left out. Same definition as the shading run's: the
+    buildings that have raster pixels, mean loss and the share losing >= 5 %; tolerances 1.0 pp and 3.0 pp."""
+    has = np.ones(len(loss_raster), dtype=np.bool_)
+    has[no_pixels] = False
+    sel = has & incl
+    d_mean = abs(float(loss_raster[sel].mean()) - float(loss_polygon[sel].mean())) * 100.0
+    d_share = abs(float((loss_raster[sel] >= 0.05).mean()) - float((loss_polygon[sel] >= 0.05).mean())) * 100.0
+    return {"mean_diff_pp": round(d_mean, 3), "mean_margin_pp": round(1.0 - d_mean, 3),
+            "share_diff_pp": round(d_share, 3), "share_margin_pp": round(3.0 - d_share, 3),
+            "pass": bool(d_mean <= 1.0 and d_share <= 3.0), "buildings": int(sel.sum())}
+
+
+def flat_ground_note_pp(delta_pp: float) -> float | None:
+    """The browser file's optional `flat_ground_note_pp`: the signed change in mean total loss (real ground minus flat), in pp,
+    when its MAGNITUDE exceeds 1.0 pp on the UNROUNDED value, else None (the key is then left out). Rounded to 2 decimals, and to as
+    many more as it takes to keep the magnitude above 1 (1.004 must not become 1.0). Always finite."""
+    if not math.isfinite(delta_pp):
+        raise ValueError(f"flat-ground change is not finite: {delta_pp}")
+    if not abs(delta_pp) > 1.0:
+        return None
+    for dp in range(2, 16):
+        v = round(delta_pp, dp)
+        if abs(v) > 1.0:
+            return v
+    return delta_pp
+
+
 def _self_check() -> None:
     t = tiers_block()
     assert t["screened"] is True, "tiers.screened must be True until the study runs"
@@ -274,6 +368,12 @@ def _self_check() -> None:
         "packing range pin does not match PACKING_RANGE — move both together"
     assert t["validated"] is None, \
         "with no existing file, validated must start null — only measure-pv-validation.py sets it"
+    # Hyderabad's record: its own bracket (spec 2026-12-15), the same packing range, and the same
+    # carry-forward rule. Kolkata's defaults above are unchanged by it.
+    from _pvcity import HYDERABAD
+    th = tiers_block(None, HYDERABAD)
+    assert th["yield_bracket_kwh_per_kwp"] == [1355.0, 1640.0] and th["packing_range"] == [0.28, 0.40] and th["validated"] is None
+    assert HYDERABAD.bracket_basis and "alone" in HYDERABAD.bracket_basis
 
     # Carry-forward: a rebuild must not erase a validation result that measure-pv-
     # validation.py already wrote. Offline — this passes an "existing" dict
@@ -319,15 +419,63 @@ def _self_check() -> None:
     # Hotter air must derate: gamma is negative and the NOCT model is monotonic in it.
     assert step_dc(800.0, 30.0, 180.0, 40.0, 100, TILT_DEG, AZIMUTH_DEG) < dcw
 
+    # The forcing gate refuses what fetch-solar-forcing's check refuses, and passes what it passes.
+    spec = importlib.util.spec_from_file_location("_fsf_t", os.path.join(HERE, "fetch-solar-forcing.py"))
+    assert spec and spec.loader
+    fsf = importlib.util.module_from_spec(spec)
+    sys.modules["_fsf_t"] = fsf
+    spec.loader.exec_module(fsf)
+    from _pvcity import HYDERABAD as _H
+    def fake(ghi: float, frac: float, peak: int) -> tuple[dict[str, Any], dict[str, Any]]:
+        d = {str(y): {"ALLSKY_SFC_SW_DWN": {f"{y}0101{peak:02d}": 800.0, f"{y}010108": 100.0}} for y in fsf.YEARS}
+        return {"years": [{"year": float(y), "ghi": ghi, "diffuse_fraction": frac} for y in fsf.YEARS]}, d
+    sm, dd = fake(1830.0, 0.48, 12)
+    assert forcing_gate_from(sm, dd, _H, fsf)["passed"] is True
+    for args in ((1500.0, 0.48, 12), (1830.0, 0.60, 12), (1830.0, 0.48, 6)):
+        sm, dd = fake(*args)
+        try:
+            forcing_gate_from(sm, dd, _H, fsf)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError(f"a forcing check that fails must refuse the run: {args}")
+    # Amendment 1: the exclusion list is read against the footprint areas and refuses a mismatch.
+    doc = {"not_roofs": [{"area": "a", "idx": 1, "footprint_m2": 50.0}, {"area": "b", "idx": 0, "footprint_m2": 9.0}],
+           "known_limitations": [{"area": "a", "idx": [0], "kind": "uncertain", "note": "n"}], "overlap_limitation": "o"}
+    areas = np.array([10.0, 50.04, 70.0])
+    assert not_roof_indices(doc, "a", areas) == [1] and not_roof_indices(doc, "c", areas) == []
+    for bad_area in (np.array([10.0, 51.0, 70.0]), np.array([10.0])):
+        try:
+            not_roof_indices(doc, "a", bad_area)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError("a changed footprint, or an index out of range, must refuse")
+    assert limitation_lines(doc, "a")[-1] == "o" and len(limitation_lines(doc, "a")) == 2
+    real = load_not_roofs()
+    assert sorted((e["area"], e["idx"]) for e in real["not_roofs"]) == [("gachibowli-iiit", 2038), ("hussain-sagar", 1694), ("jubilee-hills", 2708)]
+    g = gates_without(np.array([0.10, 0.02, 0.50]), np.array([0.11, 0.02, 0.0]), [], np.array([True, True, False]))
+    assert g["buildings"] == 2 and g["pass"] and abs(g["mean_diff_pp"] - 0.5) < 1e-9
+    # The flat-ground note: absent at or below 1 pp, signed above it, never rounded down onto 1.0.
+    assert flat_ground_note_pp(1.0) is None and flat_ground_note_pp(-0.999) is None and flat_ground_note_pp(0.0) is None
+    assert flat_ground_note_pp(1.234) == 1.23 and flat_ground_note_pp(-2.0) == -2.0
+    assert flat_ground_note_pp(1.004) == 1.004 and flat_ground_note_pp(-1.0041) == -1.004 and flat_ground_note_pp(1.0000001) == 1.0000001
+    try:
+        flat_ground_note_pp(float("nan"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a non-finite change must be refused")
+
     print("  self-check: ok")
 
 
-def specific_yield(lat: float) -> tuple[float, dict[str, Any]]:
+def specific_yield(lat: float, city: PvCity = KOLKATA) -> tuple[float, dict[str, Any]]:
     """Annual kWh per kWp for a fixed tilted array, from five years of POWER GHI."""
-    with open(SOLAR_CACHE) as fh:
+    with open(city.solar_cache) as fh:
         cache = json.load(fh)
 
-    with open(MET_CACHE) as fh:
+    with open(city.met_cache) as fh:
         met = json.load(fh)["properties"]["parameter"]["T2M"]
     # VERIFIED ALIGNED, not assumed: T2M peaks at hour 13 and GHI at hour 11, the
     # two-hour thermal lag that says both are on the same local-solar clock. Joining
@@ -356,7 +504,7 @@ def specific_yield(lat: float) -> tuple[float, dict[str, Any]]:
                 t_air = T_AIR_FALLBACK_C
             # The four steps live in step_poa_dc, which the validation laboratory calls
             # too — one copy of the physics, not two.
-            g_poa, g_dc = step_poa_dc(ghi, zen, az, t_air, doy, TILT_DEG, AZIMUTH_DEG)
+            g_poa, g_dc = step_poa_dc(ghi, zen, az, t_air, doy, city.tilt_deg, city.azimuth_deg)
             poa += g_poa
             dc += g_dc
         poa_by_year.append(poa / 1000.0)          # Wh/m2 -> kWh/m2
@@ -371,7 +519,7 @@ def specific_yield(lat: float) -> tuple[float, dict[str, Any]]:
         "temp_derate_pct": round((1 - dc_mean / poa_mean) * 100, 2),
         "noct_c": NOCT_C, "gamma_per_c": GAMMA_PER_C,
         "system_loss": SYSTEM_LOSS,
-        "tilt_deg": TILT_DEG, "azimuth_deg": AZIMUTH_DEG,
+        "tilt_deg": city.tilt_deg, "azimuth_deg": city.azimuth_deg,
     }
 
 
@@ -414,19 +562,20 @@ def main() -> None:
     if not (sh["cross_check"]["pass"] and sh["sanity"]["loss_rises_as_sun_falls"]["pass"]):
         sys.exit("  shading artefact failed its own sanity checks — refusing to build yield on it")
 
-    lat = _types.WARDS[args.ward].centre.lat
-    y, meta = specific_yield(lat)
+    site = resolve(args.ward)
+    city = site.city
+    forcing = forcing_gate(city) if city is not KOLKATA else None
+    y, meta = specific_yield(site.lat, city)
     print(f"  specific yield: {y:.0f} kWh/kWp/yr  (POA {meta['poa_kwh_m2_yr']} kWh/m2, "
           f"temp -{meta['temp_derate_pct']}%, other losses -{SYSTEM_LOSS*100:.1f}%)")
 
     # THE GATE. Two independent references bracket this; if the chain lands outside,
     # something in decomposition, transposition or losses is wrong and no per-building
     # number should be written.
-    if not (YIELD_MIN <= y <= YIELD_MAX):
+    if not (city.yield_min <= y <= city.yield_max):
         sys.exit(f"  specific yield {y:.0f} is outside the sanity bracket "
-                 f"{YIELD_MIN:.0f}-{YIELD_MAX:.0f} kWh/kWp/yr — the chain is wrong, refusing to write")
-    print(f"  within the {YIELD_MIN:.0f}-{YIELD_MAX:.0f} bracket (GSA loss-scaled ~1346, "
-          f"Bhubaneswar measured ~1340)")
+                 f"{city.yield_min:.0f}-{city.yield_max:.0f} kWh/kWp/yr — the chain is wrong, refusing to write")
+    print(f"  within the {city.yield_min:.0f}-{city.yield_max:.0f} bracket ({city.yield_reference})")
 
     area = np.asarray(sh["per_building_area_m2"], dtype=float)
     loss = np.asarray(sh["per_building_loss_total"], dtype=float)
@@ -438,7 +587,23 @@ def main() -> None:
     kwp = usable / M2_PER_KWP
     kwh = kwp * y * (1.0 - loss)
 
-    print(f"\n  {len(area)} buildings · gross roof {area.sum()/1e4:.1f} ha "
+    # AMENDMENT 1 (Hyderabad only): polygons that are not roofs have kWp and kWh of 0, keep their measured shading, and are out of every
+    # total, mean, share and stratum. The arrays keep one entry per building.
+    n_buildings = len(area)
+    incl: npt.NDArray[np.bool_] = np.ones(n_buildings, dtype=np.bool_)
+    not_roofs_doc: dict[str, Any] | None = None
+    excl_idx: list[int] = []
+    before: dict[str, Any] = {}
+    if city is not KOLKATA:
+        not_roofs_doc = load_not_roofs()
+        excl_idx = not_roof_indices(not_roofs_doc, args.ward, area)
+    if excl_idx:
+        before = {"capacity_mwp": round(float(kwp.sum()) / 1000, 3), "generation_gwh_yr": round(float(kwh.sum()) / 1e6, 3),
+                  "roofs": [{"idx": i, "kwp": round(float(kwp[i]), 3), "kwh_yr": round(float(kwh[i]), 0)} for i in excl_idx]}
+        incl[excl_idx] = False
+        area, usable, kwp, kwh = (np.where(incl, v, 0.0) for v in (area, usable, kwp, kwh))
+
+    print(f"\n  {n_buildings} buildings · gross roof {area.sum()/1e4:.1f} ha "
           f"· usable {usable.sum()/1e4:.1f} ha at packing {PACKING_FACTOR}")
     print(f"  installable capacity : {kwp.sum()/1000:.2f} MWp")
     print(f"  annual generation    : {kwh.sum()/1e6:.2f} GWh/yr")
@@ -446,7 +611,7 @@ def main() -> None:
     print(f"  ...at packing {lo}-{hi}  : {kwp.sum()/1000:.2f}-{kwp.sum()/1000/lo*hi:.2f} MWp, "
           f"{kwh.sum()/1e6:.2f}-{kwh.sum()/1e6/lo*hi:.2f} GWh/yr  (we quote the floor)")
     print(f"  lost to shading      : {(kwp*y).sum()/1e6 - kwh.sum()/1e6:.2f} GWh/yr "
-          f"({loss.mean()*100:.2f}% mean)")
+          f"({loss[incl].mean()*100:.2f}% mean)")
 
     def web_totals(sel: npt.NDArray[np.bool_]) -> dict[str, Any]:
         """The ward panel's totals over the roofs in `sel` — ONE definition, so the
@@ -468,7 +633,18 @@ def main() -> None:
                 "share_losing_5pct": round(float((loss[big] >= 0.05).mean()), 4),
                 "mean_loss": round(float(loss[big].mean()), 4)}
 
-    every_roof: npt.NDArray[np.bool_] = np.ones(len(area), dtype=np.bool_)
+    note_pp: float | None = None
+    limitations: list[str] = []
+    if city is not KOLKATA:
+        limitations = list(sh.get("notes", {}).get("known_limitations", []))
+        if not limitations:
+            sys.exit("  the shading artefact carries no known_limitations -- it was written by an older measure-pv-tree-shading.py; rerun it")
+        ground = sh.get("flat_ground_sensitivity")
+        if ground is None or "delta_mean_total_pp_unrounded" not in ground:
+            sys.exit("  the shading artefact has no flat_ground_sensitivity block -- rerun measure-pv-tree-shading.py")
+        note_pp = flat_ground_note_pp(float(ground["delta_mean_total_pp_unrounded"]))
+
+    every_roof: npt.NDArray[np.bool_] = incl
     in_ward_sel: npt.NDArray[np.bool_] | None = None
 
     # WARD 68 (2026-10-02): for a ward with an administrative polygon the per-building
@@ -476,9 +652,11 @@ def main() -> None:
     # shaded), but the WARD total is over the roofs that touch the polygon -- the
     # `inWard` flag fetch-buildings.py writes, row-aligned with these arrays.
     in_ward_block: dict[str, Any] = {}
-    fp_path = os.path.join(ROOT, "data", "geometry", f"{args.ward}-footprints.json")
-    with open(fp_path) as fh:
-        fp_rows = json.load(fh)["b"]
+    fp_rows: list[dict[str, Any]] = []
+    if city.has_ward_polygon:                 # Hyderabad has no ward polygon and no footprints file
+        fp_path = os.path.join(ROOT, "data", "geometry", f"{args.ward}-footprints.json")
+        with open(fp_path) as fh:
+            fp_rows = json.load(fh)["b"]
     if fp_rows and "inWard" in fp_rows[0]:
         if len(fp_rows) != len(area):
             sys.exit(f"  {len(fp_rows)} footprints vs {len(area)} shaded roofs — the inWard "
@@ -494,6 +672,32 @@ def main() -> None:
         print(f"  in the ward polygon  : {int(sel.sum())} roofs · "
               f"{kwp[sel].sum()/1000:.2f} MWp · {kwh[sel].sum()/1e6:.2f} GWh/yr")
 
+    extra_cal: dict[str, Any] = {}
+    if city is not KOLKATA:
+        assert not_roofs_doc is not None
+        cw = float((kwp * loss).sum() / kwp.sum())
+        pr = float(loss[incl].mean())
+        limitations = limitations + limitation_lines(not_roofs_doc, args.ward) + [
+            f"Capacity-weighted mean shading loss {cw*100:.2f} % beside the per-roof mean {pr*100:.2f} %: the per-roof mean counts a shed "
+            f"and a tower alike, the capacity-weighted one counts a roof by the power it would carry."]
+        extra_cal["capacity_weighted_shading_loss"] = {"capacity_weighted": round(cw, 4), "per_roof_mean": round(pr, 4),
+                                                       "basis": "sum(kWp x total loss) / sum(kWp), and the plain mean, over the counted roofs"}
+        if excl_idx:
+            with open(os.path.join(ROOT, "data", "calibration", f"pv-shading-{args.ward}.json")) as fh:
+                poly_art = json.load(fh)
+            extra_cal["not_roofs"] = {
+                "amendment": AMENDMENT,
+                "excluded": [{**e, **{"idx": int(e["idx"])}} for e in not_roofs_doc["not_roofs"] if e["area"] == args.ward],
+                "before_exclusion": before,
+                "note": "kWp and kWh are 0 for these polygons and they are out of every total, mean, share and stratum; their shading values are as "
+                        "measured. The shading gates are evaluated on ALL polygons as registered (see the shading record); "
+                        "gates_without_excluded repeats the raster-against-polygon cross-check without them so any change is visible. "
+                        "The sun-fall gate is a property of the whole scene and is not repeated.",
+                "gates_without_excluded": gates_without(loss_b, np.asarray(poly_art["per_building_loss"], dtype=float),
+                                                        [int(i) for i in sh["buildings_without_pixels_idx"]], incl),
+                "gates_on_all_polygons": {"mean_diff_pp": sh["cross_check"]["abs_diff_pp"], "share_diff_pp": sh["cross_check"]["abs_diff_share_pp"]}}
+            print(f"  not roofs excluded   : {excl_idx} (before: {before['capacity_mwp']} MWp, {before['generation_gwh_yr']} GWh/yr)")
+
     if args.check:
         print("\n  --check: not written")
         return
@@ -505,18 +709,22 @@ def main() -> None:
                      "P50/P90 pair can be derived and none is offered. Ranks roofs; does not "
                      "size debt.",
             "measured": {"shading": sh["prereg"],
-                         "shading_buildings_registered": "docs/superpowers/specs/2026-08-21-pv-shading-signtest-PREREG.md",
+                         "shading_buildings_registered": ("docs/superpowers/specs/2026-08-21-pv-shading-signtest-PREREG.md"
+                                                          if city is KOLKATA else city.prereg),
                          "canopy": "Meta/WRI CHM v2, 1 m, MAE 3.0 m, CC BY 4.0 — A1 connectedness mask, 0.5 m grid (A4)",
                          "ghi": "NASA POWER, 5 y hourly, LST"},
             "assumed": {"packing_factor": PACKING_FACTOR,
-                        "packing_source": "Singh & Banerjee 2015 (Solar Energy), sample Mumbai "
-                                          "buildings, PVA 0.28-0.40, conservative end adopted. "
-                                          "NOT a Kolkata measurement; no Kolkata study exists. "
-                                          "EVERY yield scales linearly with this.",
+                        "packing_source": city.packing_source,
                         "m2_per_kwp": M2_PER_KWP, "m2_per_kwp_source": "MNRE / PM Surya Ghar",
                         "canopy_transmittance": sh["canopy"]["transmittance"],
                         "canopy_transmittance_band": sh["canopy"]["transmittance_band"]},
             "specific_yield_kwh_kwp_yr": round(y, 1), **meta,
+            # Hyderabad only (the Kolkata artefacts are byte-pinned): what the bracket rests on, said in the artefact.
+            **({"yield_bracket": {"kwh_per_kwp_yr": [city.yield_min, city.yield_max], "basis": city.bracket_basis,
+                                  "reference": city.yield_reference},
+                "forcing_gate": forcing,
+                "prediction_P1_specific_yield_1400_1520": {"value": round(y, 1), "holds": 1400.0 <= y <= 1520.0},
+                "known_limitations": limitations, **extra_cal} if city is not KOLKATA else {}),
             # Stratified by installable size, because the all-roofs statistics are
             # carried by buildings nobody will ever fit a system to: the worst-shaded
             # roof in Ballygunge is a 16 m2 shed. Short and surrounded is one condition,
@@ -547,7 +755,7 @@ def main() -> None:
             **in_ward_block,
             "per_building_kwp": [round(float(v), 3) for v in kwp],
             "per_building_kwh_yr": [round(float(v), 0) for v in kwh],
-        }, fh, indent=2)
+        }, fh, indent=2, allow_nan=False)
     print(f"\n  written to {os.path.relpath(out, ROOT)}")
 
     # A SECOND, SLIMMER COPY FOR THE BROWSER. data/calibration/ is not web-served, so
@@ -583,7 +791,11 @@ def main() -> None:
             "loss_strict": [round(float(v), 3) for v in loss_strict],
             "specific_yield": round(y, 1),
             "packing_factor": PACKING_FACTOR,
-            "tiers": tiers_block(existing_web),
+            "tiers": tiers_block(existing_web, city),
+            # Hyderabad only, and only when real ground moves the mean total loss by more than 1 pp (spec "Flat ground").
+            **({"flat_ground_note_pp": note_pp} if note_pp is not None else {}),
+            # Amendment 1 (Hyderabad only, and only when something is excluded): the polygons that are not roofs. Their kwp/kwh are 0 above.
+            **({"not_roof": excl_idx} if excl_idx else {}),
             # A5: the ward panel prints the laboratory's numbers, never re-derived in the browser
             "totals": web_totals(every_roof),
             "stratum": web_stratum(every_roof),
@@ -593,8 +805,11 @@ def main() -> None:
                 "stratum_in_ward": web_stratum(in_ward_sel)} if in_ward_sel is not None else {}),
             "basis": "screening estimate - NASA POWER irradiance, Mumbai packing factor, canopy "
                      "shading from Meta/WRI CHM v2 (A1 mask, crowns 70% opaque, canopy heights carry the model's 3 m MAE, not propagated, 0.5 m grid), "
-                     "no site uncertainty model",
-        }, fh, separators=(",", ":"))
+                     "no site uncertainty model"
+                     + ("" if city is KOLKATA else
+                        f". Yield bracket {city.yield_min:.0f}-{city.yield_max:.0f} kWh/kWp/yr rests on the Global Solar Atlas alone: "
+                        "no measured rooftop in or near this city backs it. Shading is on flat ground (the terrain sensitivity is reported in the shading record)"),
+        }, fh, separators=(",", ":"), allow_nan=False)
     kb = os.path.getsize(web) / 1024
     print(f"  browser copy         : {os.path.relpath(web, ROOT)}  ({kb:.0f} KB)")
 

@@ -1,0 +1,83 @@
+{
+  "amendment": "docs/superpowers/specs/2026-12-16-hyderabad-solar-amendment-1.md",
+  "rule": "A polygon is excluded only when its own source record, or the OSM feature it sits on, says it is not a roofed building.",
+  "not_roofs": [
+    {
+      "area": "jubilee-hills",
+      "idx": 2708,
+      "footprint_m2": 32066.8,
+      "reason": "Jubilee Hills Club grounds: club=yes, landuse=club, wrongly also building=yes; contains a swimming pool, tennis courts, a lawn and separately mapped buildings",
+      "source": "OpenStreetMap way 250951951 (tags confirmed directly); review file hyd-false-roofs/flagged.csv"
+    },
+    {
+      "area": "gachibowli-iiit",
+      "idx": 2038,
+      "footprint_m2": 6441.0,
+      "reason": "machine-drawn footprint (confidence 0.889) lying on a field-hockey pitch; artificial turf read as a roof",
+      "source": "OpenStreetMap leisure=pitch, sport=field_hockey; review file hyd-false-roofs/flagged.csv"
+    },
+    {
+      "area": "hussain-sagar",
+      "idx": 1694,
+      "footprint_m2": 2186.4,
+      "reason": "machine-drawn footprint (confidence 0.897) lying on a swimming pool in a water park",
+      "source": "OpenStreetMap leisure=swimming_pool; review file hyd-false-roofs/flagged.csv"
+    }
+  ],
+  "known_limitations": [
+    {
+      "area": "hitec-madhapur",
+      "idx": [
+        7220,
+        7851
+      ],
+      "kind": "uncertain",
+      "note": "7220: sunken or plaza structure tagged building=retail, layer -1; 7851: unnamed multipolygon in a college compound"
+    },
+    {
+      "area": "gachibowli-iiit",
+      "idx": [
+        1066,
+        626,
+        1046
+      ],
+      "kind": "uncertain",
+      "note": "1066: stadium ring, mostly open terracing; 626 and 1046: unnamed building=yes with no height"
+    },
+    {
+      "area": "moosapet-erragadda",
+      "idx": [
+        14694
+      ],
+      "kind": "uncertain",
+      "note": "unnamed multipolygon, no context, no height"
+    },
+    {
+      "area": "financial-district",
+      "idx": [
+        1092
+      ],
+      "kind": "under_construction",
+      "note": "a building under construction in the 2023 height source, shown at the fill height"
+    },
+    {
+      "area": "kokapet-neopolis",
+      "idx": [
+        5471,
+        1175,
+        4369
+      ],
+      "kind": "under_construction",
+      "note": "footprints of buildings under construction in the 2023 height source, shown at the fill height or an early height"
+    },
+    {
+      "area": "financial-district",
+      "idx": [
+        449
+      ],
+      "kind": "under_construction",
+      "note": "added 2026-12-16 (later than the entries above): OSM way 1349501285, building=construction, version 1 of 2025-01-08, 7,643 m2 against our 7,642 m2, same centre; holds 214 kWp (0.77 % of the area) and loses 61.9 % under the standard tree mask against 2.4 % under the strict one, because the canopy map predates the building work"
+    }
+  ],
+  "overlap_limitation": "Overlapping polygons that double-count one roof are kept: at most about 0.4 % of an area's capacity."
+}

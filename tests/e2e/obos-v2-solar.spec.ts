@@ -1,5 +1,6 @@
 // tests/e2e/obos-v2-solar.spec.ts — OBOS v2 spec §4.6, §3.10 [H] (Track B, plan S6.1 and S6.2)
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -186,6 +187,194 @@ test.describe('@v2 solar', () => {
     await openSolar(page);
     await expect(page.locator('#solPaneSum')).toContainText('No solar screen ships for');
     for (const sel of ['.sl-tariff', '#solTariffNote', '.sl-listh', '.roofs-scroll', '#solCsv']) await expect(page.locator(sel), `${sel} stays hidden`).toBeHidden();
+  });
+
+  /* ── HYDERABAD (prereg 2026-12-15 "What the screen may say"; the audit of 9021d247) ──
+     Expected flat-ground notes are read from the pv files themselves, so the cases hold for whatever the data agent ships. */
+  /** THE AREAS THAT SHIP: the one explicit list a person edits for a partial release (tests/fixtures/hyderabad-shipping-areas.json), never the files on disk. */
+  const HYD_AREAS: string[] = (JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/hyderabad-shipping-areas.json', import.meta.url)), 'utf8')) as { areas: string[] }).areas;
+  /** A word of the area's own name, for matching the pane's title whatever the area is ("jubilee-hills" -> /jubilee/i). */
+  const nameOf = (a: string): RegExp => new RegExp(a.split('-')[0], 'i');
+  /** The area's flat-ground note, SIGNED (real ground minus flat ground): null when the file carries none. */
+  const flatOf = async (a: string): Promise<number | null> => {
+    const f = JSON.parse(await readFile(fileURLToPath(new URL(`../../public/heat-map/data/pv-${a}.json`, import.meta.url)), 'utf8')) as { flat_ground_note_pp?: number };
+    return f.flat_ground_note_pp ?? null;
+  };
+  /** The card note must carry this area's flat-ground figure, or none when the file has none. */
+  async function expectNote(page: Page, area: string): Promise<void> {
+    const want = await flatOf(area), note = (await page.locator('#bcSolNote').textContent()) ?? '';
+    if (want === null) expect(note, `${area}: no flat-ground sentence`).not.toContain('flat ground');
+    else {
+      expect(note, `${area}: its own flat-ground sentence`).toMatch(/Assumes flat ground; using real ground height (raises|lowers) the average shading loss here by (about [\d.]+ points|just over 1 point)\./);
+      expect(note, `${area}: the sign says ${want > 0 ? 'raises' : 'lowers'}`).toContain(`ground height ${want < 0 ? 'lowers' : 'raises'} the average`);
+      const shown = /about ([\d.]+) points/.exec(note);
+      if (shown === null) expect(Math.abs(want), `${area}: "just over 1 point" only for a value just past 1.0`).toBeLessThan(1.05);
+      else expect(Math.abs(Math.abs(want) - Number(shown[1])), `${area}: its own figure (${want})`).toBeLessThan(0.051);
+    }
+  }
+  /** A pair of areas whose notes differ, so a stale note cannot hide behind equal ones. */
+  async function pairWithDifferentNotes(): Promise<[string, string]> {
+    const notes = await Promise.all(HYD_AREAS.map(flatOf));
+    for (let i = 0; i < HYD_AREAS.length; i += 1) for (let j = 0; j < HYD_AREAS.length; j += 1) if (i !== j && notes[i] !== notes[j]) return [HYD_AREAS[i], HYD_AREAS[j]];
+    return [HYD_AREAS[0], HYD_AREAS[1]];
+  }
+  const switchTo = (page: Page, area: string) => page.evaluate((k) => document.dispatchEvent(new CustomEvent('obos:open-area', { detail: { key: k } })), `in/hyderabad/${area}`);
+  /** "ward" is not a Hyderabad word: its areas are 2.8 km squares, and the page names the real GHMC wards elsewhere. */
+  const NO_WORDS = [/West Bengal|CESC|WBERC|Kolkata|Ballygunge|PM Surya Ghar/i, /payback|pays back|bankable/i, /\bvalidated\b|\bcalibrated\b/i, /\bwards?\b/i];
+  const SOLAR_SURFACES = ['[data-side-pane="solar"]', '#bcSol', '.sl-ward', '#solBlock', '#solBrief'];
+  async function surfaceTexts(page: Page): Promise<string[]> {
+    const out: string[] = [];
+    for (const sel of SOLAR_SURFACES) {
+      out.push(await page.locator(sel).evaluate((e) => `${(e as HTMLElement).innerText}\n${e.getAttribute('aria-label') ?? ''}`));
+    }
+    return out;
+  }
+  const expectNoWords = (texts: string[]): void => { for (const t of texts) for (const re of NO_WORDS) expect(t, `solar text must not match ${re}`).not.toMatch(re); };
+  const csvOf = async (page: Page): Promise<string> => { const dl = page.waitForEvent('download'); await page.locator('#solCsv').click(); return read(await dl); };
+
+  test('@v2 [H] Hyderabad: the screen opens on its own words: strict floor, no payback, no ward, no assumed rate; an in-place switch repaints the note', async ({ page }) => {
+    /* a rate saved by a Kolkata reader (the original key) must never turn up as a Hyderabad figure */
+    await page.addInitScript(() => { window.print = () => undefined; try { localStorage.setItem('delta:hm-tariff', '9.99'); } catch { /* none */ } });
+    const [a, b] = await pairWithDifferentNotes();
+    await openV2(page, `/heat-map/in/hyderabad/${a}/`);
+    await expect(page.locator('.nav-item[data-section="solar"]')).toBeEnabled();
+    await openSolar(page);
+    await expect(page.locator('[data-side-pane="solar"] #solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#solList tr[data-idx]')).toHaveCount(10);
+    await expect(page.locator('#solPaneKwp')).toContainText('MWp');
+    await expect(page.locator('#solPaneFloor')).toContainText('strict roof mask');
+    await expect(page.locator('#solPaneTier')).toHaveText('screened');
+    await expect(page.locator('#solPaneHead')).toHaveText('Rooftop solar · installable, whole area');
+    await expect(page.locator('#solHeightNote')).toHaveText('Building heights mostly come from satellite data. Tall buildings can read low, which understates shading; buildings with no height data are set to 2.5 m, which can overstate it.');
+    /* item 4: the box starts empty (a Kolkata rate is not Hyderabad's) and no figure is worth anything yet */
+    await expect(page.locator('#solTariff')).toHaveValue('');
+    await expect(page.locator('#solTariffNote')).toContainText('No local tariff is sourced for this city yet');
+    await expect(page.locator('#solPaneRs')).toBeHidden();
+    await expect(page.locator('#solPanePay')).toBeHidden();
+    await expect(page.locator('[data-v2-card="ward-payback"]')).toBeHidden();
+    const dry = (await csvOf(page)).trim().split('\n');
+    const cols = dry[0].split(',');
+    expect(cols, 'the columns stay').toEqual(expect.arrayContaining(['worth_per_yr', 'tariff_per_kwh']));
+    const row = dry[1].split(',');
+    expect([row[cols.indexOf('worth_per_yr')], row[cols.indexOf('tariff_per_kwh')]], 'the cells are empty until a rate is typed').toEqual(['', '']);
+
+    await page.locator('#solList tr[data-idx]').first().click();
+    await expect(page.locator('#bcSol')).toBeVisible();
+    await expect(page.locator('#bcSolFloor')).toContainText('strict roof mask');
+    await expect(page.locator('#bcSolTier')).toHaveText('screened');
+    await expect(page.locator('#bcSolRs')).toBeHidden();
+    await expect(page.locator('#bcPay, #solPay, #brPay, #brPayAssume, #solPanePay, [data-v2-card="ward-payback"]'), 'no payback element is even in the page').toHaveCount(0);
+    await expect(page.locator('#bcExpand')).not.toContainText(/payback/i);
+    await expectNote(page, a);
+    await page.locator('#bcSure summary').click();
+    await expect(page.locator('#bcSureValid')).toContainText('Never compared with real rooftops in this city.');
+
+    /* item 1: in place to an area with a different note; the card repaints its own */
+    await switchTo(page, b);
+    await expect(page.locator('main.obos-v2')).toHaveAttribute('data-area', `in/hyderabad/${b}`, { timeout: 60_000 });
+    await expect(page.locator('#solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+    await page.locator('#solList tr[data-idx]').first().click();
+    await expect(page.locator('#bcSol')).toBeVisible();
+    await expectNote(page, b);
+    await expect(page.locator('#solPaneSure')).toContainText('Screened from satellites and open data.');
+    const bFlat = await flatOf(b);
+    if (bFlat === null) await expect(page.locator('#solPaneSure')).not.toContainText('flat ground');
+    else await expect(page.locator('#solPaneSure')).toContainText('Assumes flat ground');
+    await switchTo(page, a);
+    await expect(page.locator('main.obos-v2')).toHaveAttribute('data-area', `in/hyderabad/${a}`, { timeout: 60_000 });
+    await expect(page.locator('#solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+    await page.locator('#solList tr[data-idx]').first().click();
+    await expect(page.locator('#bcSol')).toBeVisible();
+    await expectNote(page, a);
+
+    /* item 4: type a rate; it is the reader's, it is remembered for Hyderabad alone, and the CSV carries it */
+    await page.locator('#solTariff').fill('9.5');
+    /* (the right column folds while a card is open, so this reads the node, not its pixels) */
+    expect(await page.locator('#solPaneRs').evaluate((e) => !e.parentElement!.hidden), 'the ward block shows its worth row').toBe(true);
+    await expect(page.locator('#solPaneRs')).toContainText('the rate you entered');
+    await expect(page.locator('#bcSolRs')).toContainText('the rate you entered');
+    /* THE WORTH LINE IS IN RUPEES (release blocker, 16 Dec): the city has no prices of its own, but the country's rupees still format the reader's own rate.
+       It once read "No cost basis for India yet/yr at — per kWh · the rate you entered", which the two assertions above cannot tell from a good line. */
+    const RUPEES = /₹\s?\d[\d,.]*/;
+    for (const id of ['#bcSolRs', '#solPaneRs']) {
+      /* the node's text, not its pixels: the right column folds while a card is open */
+      const text = ((await page.locator(id).textContent()) ?? '').replace(/\s+/g, ' ').trim();
+      expect(text, `${id}: a rupee amount`).toMatch(RUPEES);
+      expect(text, `${id}: at the typed rate, in rupees`).toMatch(/at ₹\s?9\.5\d?\b/);
+      expect(text, `${id}: no refusal, no dash`).not.toMatch(/No cost basis|—/);
+    }
+    await expect(page.locator('#solCur')).toHaveText(/₹/);
+    expect(await page.locator('#solTariff').getAttribute('aria-label')).toMatch(/Tariff, ₹ per kilowatt-hour, your own rate/);
+    expect(await page.evaluate(() => [localStorage.getItem('delta:hm-tariff:hyderabad'), localStorage.getItem('delta:hm-tariff')])).toEqual(['9.5', '9.99']);
+    const wet = (await csvOf(page)).trim().split('\n');
+    const r2 = wet[1].split(',');
+    expect(r2[wet[0].split(',').indexOf('tariff_per_kwh')]).toBe('9.50');
+    expect(r2[wet[0].split(',').indexOf('worth_per_yr')]).not.toBe('');
+    expect(r2[wet[0].split(',').indexOf('currency')], 'the download names the currency').not.toBe('n/a');
+    expect(r2[wet[0].split(',').indexOf('currency')]).toBe('INR');
+
+    /* item 2, every surface at once: pane, card, legend block, brief (and the CSV) */
+    await page.locator('#bcBrief').click();
+    await expect(page.locator('#solBrief')).toBeVisible();
+    await expect(page.locator('#brPay')).toBeHidden();
+    await expect(page.locator('#brRs')).toContainText('the rate you entered');
+    expect((await page.locator('#brRs').innerText()).replace(/\s+/g, ' '), '#brRs: rupees at the typed rate, no refusal').toMatch(/^₹\s?\d[\d,.]*[A-Za-z]*\/yr at ₹\s?9\.5\d? per kWh/);
+    expect(await page.locator('#brRs').innerText()).not.toMatch(/No cost basis|—/);
+    expectNoWords([...(await surfaceTexts(page)), wet.join('\n')]);
+    await page.locator('#brClose').click();
+    await expect(page.locator('#solBrief')).toBeHidden();
+    /* the legend block is the Solar screen's own; it is in the page whatever the fold */
+    expect(await page.locator('#solBlock').getAttribute('aria-label')).toBe('Rooftop solar, whole area');
+    await expect(page.locator('#solHead')).toHaveText('Rooftop solar · whole area');
+  });
+
+  test('@v2 [H] Hyderabad: a solar file that is missing or malformed costs the area its screen, never the map, and says so truthfully (items 3 and 5)', async ({ page }) => {
+    /* the first shipping area has its file missing, the second a hole, the third (when there is one) is good and recovers in place */
+    const [missing, holedArea, goodArea] = HYD_AREAS;
+    const good = JSON.parse(await readFile(fileURLToPath(new URL(`../../public/heat-map/data/pv-${holedArea}.json`, import.meta.url)), 'utf8')) as { kwh: unknown[] };
+    const holed = { ...good, kwh: good.kwh.map((v, i) => (i === 5 ? null : v)) };
+    await page.route(`**/heat-map/data/pv-${missing}.json`, (r) => r.fulfill({ status: 404, body: 'no' }));
+    await page.route(`**/heat-map/data/pv-${holedArea}.json`, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(holed) }));
+    await openV2(page, `/heat-map/in/hyderabad/${missing}/`);          // the map still loads (openV2 waits for the surface reading)
+    await expect(page.locator('.nav-item[data-section="solar"]')).toBeEnabled();
+    await openSolar(page);
+    await expect(page.locator('#solPaneSum')).toHaveText(/^The rooftop-solar screen for .+ could not be loaded\.$/);
+    await expect(page.locator('#solPaneSum')).toHaveText(new RegExp(`^The rooftop-solar screen for [^.]*${nameOf(missing).source}.* could not be loaded\\.$`, 'i'));
+    await switchTo(page, holedArea);
+    await expect(page.locator('#solPaneArea')).toContainText(nameOf(holedArea), { timeout: 60_000 });
+    await expect(page.locator('#solPaneSum')).toHaveText(new RegExp(`^The rooftop-solar screen for [^.]*${nameOf(holedArea).source}.* could not be loaded\\.$`, 'i'));
+    expect(await page.locator('[data-side-pane="solar"]').innerText()).not.toMatch(/footprints|heights and canopy|ships none/);
+    await expect(page.locator('#solList tr')).toHaveCount(0);
+    /* and the next area, with a good file, recovers in place */
+    if (goodArea !== undefined) {
+      await switchTo(page, goodArea);
+      await expect(page.locator('#solPaneArea')).toContainText(nameOf(goodArea), { timeout: 60_000 });
+      await expect(page.locator('#solList tr[data-idx]').first()).toBeVisible({ timeout: 60_000 });
+    }
+  });
+
+  test.describe('phone 390x844', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    test('@v2 [H] Hyderabad on a phone: the same words, a card peek with its own note, no payback bar', async ({ page }) => {
+      await page.addInitScript(() => { try { sessionStorage.setItem('obos:entry-note-seen', '1'); sessionStorage.setItem('obos:rotate-nudge-dismissed', '1'); } catch { /* none */ } });
+      await openV2(page, `/heat-map/in/hyderabad/${HYD_AREAS[0]}/`);
+      await page.locator('[data-v2-menu]').click();
+      await page.locator('#v2Drawer .nav-item[data-section="solar"]').click();
+      await expect(page.locator('main.obos-v2')).toHaveAttribute('data-section', 'solar');
+      await expect(page.locator('#solPaneKwp')).toBeVisible();
+      await expect(page.locator('#solPaneFloor')).toContainText('strict roof mask');
+      await expect(page.locator('#solPaneHead')).toHaveText('Rooftop solar · installable, whole area');
+      await expect(page.locator('#solPaneRs')).toBeHidden();
+      await page.locator('[data-v2-menu]').click();
+      await expect(page.locator('#v2Drawer #solHeightNote')).toBeVisible();
+      await expect(page.locator('#v2Drawer #solTariff')).toHaveValue('');
+      await page.locator('#v2Drawer #solList tr[data-idx]').first().click();
+      await expect(page.locator('#bcard')).toBeVisible({ timeout: 30_000 });
+      await expectNote(page, HYD_AREAS[0]);
+      await expect(page.locator('#bcExpand')).toHaveText('All details');
+      expectNoWords([await page.locator('#bcSol').evaluate((e) => (e as HTMLElement).textContent ?? ''),
+        await page.locator('#v2Drawer [data-side-pane="solar"]').evaluate((e) => (e as HTMLElement).textContent ?? '')]);
+    });
   });
 
   /* FLIP: v1 is no longer served, so v1's half of this proof is frozen. These are the SHA-256 of the three CSVs v1 produced at obos-v2-rc6 for Ballygunge's first roof (#3736) and the default inputs,

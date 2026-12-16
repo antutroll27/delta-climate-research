@@ -6,8 +6,12 @@
 import Sym from './Sym.astro';
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import { declaresOptional } from '../../../scripts/climate-engine/scope/paths.ts';
+import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
+/* "payback" is promised only where the screen ships AND the city has a sourced cost basis (no basis, no payback sheet). */
+const hasBasis = costBasisFor(scope.city.id) !== null;
+const promisesPayback = declaresOptional(scope.key, 'pv') && hasBasis;
 ---
 <div class="bcard card" id="bcard" hidden role="dialog" aria-label="Selected building" data-peek="1">
   <span class="lead" aria-hidden="true"></span>
@@ -56,6 +60,9 @@ const { scope } = Astro.props;
         headline never prints without it (spec §2.4). */}
     <section class="bc-sol bc-part" id="bcSol" hidden>
       <div class="bc-h"><span class="bleed" aria-hidden="true"><Sym shape="square" c="solar" kind="modelled" size={40} /></span><span>Rooftop solar</span><span id="bcSolTier" class="bc-tier">screened</span></div>
+      {/* A POLYGON THE SOLAR FILE LISTS AS NOT A ROOF (open ground in the footprint layer): paintSolarCard sets data-notroof on this section and unhides this line;
+          the CSS hides every other part, so the card prints no solar figure for it. */}
+      <p class="bc-sol-notroof" id="bcSolNotRoof" hidden>Not counted: this outline is open ground or water, not a roof.</p>
       <dl>
         <div class="sol-kwp"><dt>Installable</dt><dd id="bcSolKwp" class="sun">—</dd></div>
         <div class="sol-kwh"><dt>Yield</dt><dd id="bcSolKwh">—</dd></div>
@@ -85,7 +92,7 @@ const { scope } = Astro.props;
         {/* THE PAYBACK SHEET'S DOOR (spec 2026-09-30-solar-roi D7). Painted by
             paintSolarCard: hidden when the city has no sourced cost basis, disabled
             with its own reason when the roof takes under 1 kW. */}
-        <button class="bc-brief" id="bcPay" type="button" hidden>Work out payback</button>
+        {hasBasis && <button class="bc-brief" id="bcPay" type="button" hidden>Work out payback</button>}
         {/* THE WAY OFF THE SCREEN. It renders #solBrief from this roof and hands the
             page to the browser's own print dialogue — no PDF library, no server.
             It was born `hidden`, because a styled button that does nothing is a lie
@@ -103,6 +110,6 @@ const { scope } = Astro.props;
       <p class="bc-prov" id="bcSrc"></p>
     </details>
     {/* PHONE ONLY: the peek's one door to the whole card (the same #bcard grows; nothing is cloned). Hidden off a phone. */}
-    <button class="bc-expand" id="bcExpand" type="button" aria-controls="bcBody" aria-expanded="false">{declaresOptional(scope.key, 'pv') ? 'All details and payback' : 'All details'}</button>
+    <button class="bc-expand" id="bcExpand" type="button" aria-controls="bcBody" aria-expanded="false">{promisesPayback ? 'All details and payback' : 'All details'}</button>
   </div>
 </div>

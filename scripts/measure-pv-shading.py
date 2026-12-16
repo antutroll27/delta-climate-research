@@ -3,6 +3,8 @@
 
     python3 scripts/measure-pv-shading.py            # ballygunge, the pre-registered ward
     python3 scripts/measure-pv-shading.py --ward baruipur
+    python3 scripts/measure-pv-shading.py --ward gachibowli-iiit      # a Hyderabad area (spec 2026-12-15)
+    python3 scripts/measure-pv-shading.py --ward baruipur --out DIR/x.json   # write elsewhere (identity checks)
 
 PRE-REGISTERED 2026-08-21 in docs/superpowers/specs/2026-08-21-pv-shading-signtest-PREREG.md,
 committed BEFORE this script produced a number. Do not read the decision rule from here —
@@ -53,6 +55,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 import _types  # noqa: E402
+from _pvcity import KOLKATA, PvSite, resolve  # noqa: E402
 
 # THE SAME SUN THE REST OF THE LABORATORY USES. measure-shadow-signtest.solar_altaz
 # is Spencer (1971) on true solar time, matching _physics.solar_factor and sky.ts.
@@ -68,7 +71,7 @@ sys.modules["_shadowsig"] = _shadowsig
 _spec.loader.exec_module(_shadowsig)
 solar_altaz = _shadowsig.solar_altaz
 
-SOLAR_CACHE = os.path.expanduser("~/.cache/delta-climate/power-solar-hourly.json")
+SOLAR_CACHE = KOLKATA.solar_cache
 def out_path(ward: str) -> str:
     """Per-ward, because a shared filename means the second run silently
     overwrites the first and the yield chain then joins the wrong ward."""
@@ -151,9 +154,10 @@ def caster_heights(ward: str, stat: str, shipped: np.ndarray) -> np.ndarray:
     return np.array([FILL_M if r["fill"] else max(float(r[stat]), FILL_M) for r in rows])
 
 
-def sun_positions(lat: float) -> list[tuple[float, float, float]]:
-    """(altitude_deg, azimuth_deg, ghi_weight) for every sampled daylight hour."""
-    with open(SOLAR_CACHE) as fh:
+def sun_positions(lat: float, cache_path: str = SOLAR_CACHE) -> list[tuple[float, float, float]]:
+    """(altitude_deg, azimuth_deg, ghi_weight) for every sampled daylight hour. `cache_path` is the
+    city's POWER solar cache; the default is Kolkata's, which is what every caller passed before."""
+    with open(cache_path) as fh:
         cache = json.load(fh)
     # Mean GHI per (month, day, hour) key across the five years, in LOCAL SOLAR TIME.
     by_key: dict[str, list[float]] = {}
@@ -225,15 +229,20 @@ def main() -> None:
     ap.add_argument("--caster", choices=("p65", "p75"), default="p65",
                     help="percentile used for CASTER heights; receivers always use the "
                          "shipped ward height (p65). p65 = no change.")
+    ap.add_argument("--out", default=None, help="write the artefact here instead of data/calibration/")
     args = ap.parse_args()
 
-    lat = _types.WARDS[args.ward].centre.lat
+    site: PvSite = resolve(args.ward)
+    if args.caster != "p65" and site.city is not KOLKATA:
+        # heights-overture.json holds Kolkata's per-percentile cache only; Hyderabad has one height.
+        raise SystemExit(f"--caster {args.caster} is Kolkata-only (spec 2026-12-15): {args.ward} has no p75 cache")
+    lat = site.lat
     polys, heights = load_ward(args.ward)
     h_cast = caster_heights(args.ward, args.caster, heights)
     n = len(polys)
     areas = np.asarray([p.area for p in polys])
     tree = STRtree(polys)
-    suns = sun_positions(lat)
+    suns = sun_positions(lat, site.city.solar_cache)
     total_w = sum(s[2] for s in suns)
     hmax = float(heights.max())
 
@@ -324,10 +333,10 @@ def main() -> None:
     print(f"  clause (b) >=10% lose >=5%   : {clause_b}")
     print(f"  PRE-REGISTERED VERDICT       : {verdict}")
 
-    out = out_path(args.ward)
+    out = args.out or out_path(args.ward)
     with open(out, "w") as fh:
         json.dump({
-            "prereg": "docs/superpowers/specs/2026-08-21-pv-shading-signtest-PREREG.md",
+            "prereg": site.city.prereg,
             "ward": args.ward, "buildings": n, "sun_hours_sampled": len(suns),
             "mean_loss_pct": round(mean_loss * 100, 3),
             "frac_losing_5pct": round(frac_over5, 4),
@@ -343,12 +352,16 @@ def main() -> None:
             "per_building_loss": [round(float(x), 4) for x in loss],
             "per_building_area_m2": [round(float(a), 1) for a in areas],
             "per_building_height_m": [round(float(h), 1) for h in heights],
-            "height_bias_note": "Heights are unvalidated with a suspected LOW bias, so shadows "
-                                "are too short and this figure UNDERSTATES shading. A PASS is "
-                                "therefore safe; a FAIL means 'not detected with heights that "
-                                "are probably too low', not 'shading does not matter'.",
+            "height_bias_note": site.city.height_note,
+            # Hyderabad only (the Kolkata artefacts are byte-pinned): the clauses above are the earlier
+            # sign test (a: mean >= 3 %, b: >= 10 % of roofs lose >= 5 %), reported as arithmetic, not as a gate.
+            **({"city": site.city.id,
+                "verdict_scope": "the registered sign-test clauses (a: mean loss >= 3 %, b: >= 10 % of roofs lose "
+                                 ">= 5 %), computed for reference; this area's gates are in the Gates section of "
+                                 "the prereg and are applied by measure-pv-tree-shading.py"}
+               if site.city is not KOLKATA else {}),
         }, fh, indent=2)
-    print(f"\n  written to {os.path.relpath(out, ROOT)}")
+    print(f"\n  written to {os.path.relpath(out, ROOT) if args.out is None else out}")
 
 
 if __name__ == "__main__":

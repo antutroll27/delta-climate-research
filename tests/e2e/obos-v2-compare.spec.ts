@@ -290,6 +290,50 @@ test.describe('@v2 compare', () => {
     await expect(page.locator('main.obos-v2[data-compare-root]'), 'the brief is not a Compare bench').toHaveCount(0);
   });
 
+  test('@v2 on a Hyderabad pair the menu follows area A: Solar never leads to Kolkata, and no rupee figure is printed', async ({ page }) => {
+    /* every Hyderabad area ships a rooftop-solar file, so HITEC's Solar item leads to HITEC's own Solar screen, and no item leads to Kolkata
+       (the withdrawn case, an area that declares no pv, is the synthetic one in tests/unit/hyderabad-compare-rail-and-cost.test.mjs) */
+    await openCompare(page, '?a=in%2Fhyderabad%2Fhitec-madhapur&b=in%2Fhyderabad%2Fgachibowli-iiit');   // B is not Jubilee Hills, so A can be switched to it below
+    const solar = page.locator('a.nav-item[data-rail-to="solar"]');
+    await expect(solar).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/#solar');
+    await expect(solar).not.toHaveAttribute('aria-disabled', /.*/);
+    const hrefs = await page.locator('a.nav-item[data-rail-to]').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+    for (const h of hrefs) expect(h ?? '', 'a menu item that leads to Kolkata').not.toMatch(/kolkata/);
+    await expect(page.locator('a.nav-item[data-rail-to="overview"]')).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/');
+    await expect(page.locator('a.nav-item[data-rail-to="methods"]')).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/#methods');
+    /* the capital row says there is no basis, in words, and no rupee figure is on the page */
+    await expect(page.locator('[data-value="a-cost"]').first()).toHaveText('No local cost basis yet');
+    await expect(page.locator('[data-value="b-cost"]').first()).toHaveText('No local cost basis yet');
+    expect(await page.locator('main.obos-v2').evaluate((el) => (el as HTMLElement).innerText)).not.toContain('₹');
+
+    /* switching A to Jubilee Hills re-points Solar at Jubilee Hills' own Solar screen, and following it stays in Hyderabad */
+    await page.locator('.side-panel [data-input="ward-a"]').selectOption('in/hyderabad/jubilee-hills');
+    await expect(solar).toHaveAttribute('href', '/heat-map/in/hyderabad/jubilee-hills/#solar');
+    await expect(solar).not.toHaveAttribute('aria-disabled', /.*/);
+    await solar.click({ position: { x: 30, y: 22 } });
+    await expect(page).toHaveURL(/\/heat-map\/in\/hyderabad\/jubilee-hills\/#solar$/);
+    expect(page.url()).not.toContain('kolkata');
+    await expect(page.locator('main.obos-v2[data-area="in/hyderabad/jubilee-hills"]')).toHaveAttribute('data-section', 'solar', { timeout: 120_000 });
+
+    /* the paired brief has the same menu and the same capital row */
+    await page.goto('/heat-map/brief/?a=in%2Fhyderabad%2Fhitec-madhapur&b=in%2Fhyderabad%2Fgachibowli-iiit');
+    await expect(page.locator('main.obos-v2[data-brief-root]')).toHaveAttribute('aria-busy', 'false', { timeout: 120_000 });
+    await expect(page.locator('a.nav-item[data-rail-to="solar"]')).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/#solar');
+    await expect(page.locator('a.nav-item[data-rail-to="solar"]')).not.toHaveAttribute('aria-disabled', /.*/);
+    await expect(page.locator('a.nav-item[data-rail-to="heat"]')).toHaveAttribute('href', '/heat-map/in/hyderabad/hitec-madhapur/#heat');
+    await expect(page.locator('[data-value="a-cost"]').first()).toHaveText('No local cost basis yet');
+    expect(await page.locator('main.obos-v2').evaluate((el) => (el as HTMLElement).innerText)).not.toContain('₹');
+  });
+
+  test('@v2 on a Kolkata pair every menu item still leads to the default area, as before, and the capital row is in rupees', async ({ page }) => {
+    await openCompare(page);
+    for (const id of ['overview', 'heat', 'air', 'solar', 'weather', 'scenarios', 'methods']) {
+      await expect(page.locator(`a.nav-item[data-rail-to="${id}"]`)).toHaveAttribute('href', '/heat-map/in/kolkata/ballygunge/');
+    }
+    await expect(page.locator('a.nav-item[data-rail-to="solar"]')).not.toHaveAttribute('aria-disabled', /.*/);
+    await expect(page.locator('[data-value="a-cost"]').first()).toContainText('₹');
+  });
+
   test('@v2 the Compare link on a Bengaluru ward opens a Bengaluru pair that settles (v1 heat-map-compare-from-bengaluru)', async ({ page }) => {
     await page.addInitScript(() => { try { sessionStorage.setItem('delta:loaded', '1'); } catch { /* none */ } });
     await page.goto('/heat-map/in/bengaluru/whitefield/', { waitUntil: 'domcontentloaded' });

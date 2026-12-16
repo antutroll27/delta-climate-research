@@ -4,6 +4,8 @@
  * (B-S6 audit F6, F1), and the ward brief link (B-S7 audit F1). v2-only, read-only on the app's nodes.
  */
 import { $, observe, on } from './dom.ts';
+import { declaresOptional } from '../scope/paths.ts';
+import { NO_SOLAR_REASON, sectionOf } from './sections.ts';
 import type { ShellCtx } from './shell-ctx.ts';
 
 const textOf = (id: string): string => document.getElementById(id)?.textContent?.trim() ?? '';
@@ -78,7 +80,29 @@ function bindCardFocusReturn(ctx: ShellCtx): void {
   });
 }
 
+/**
+ * THE RAIL'S SOLAR ITEM FOLLOWS THE OPEN AREA. The rail is server-rendered for the area the page was opened at (HeatMapStageV2.astro), but a
+ * city can ship the screen for some areas and not others, and an in-place switch reloads nothing. The app rewrites `data-area` on the stage
+ * at every switch (`updateStageArea`), so this watches it: the item is disabled with its reason on an area that declares no pv file, enabled
+ * again on one that does, and a Solar screen left open on the area being left falls back to Overview rather than showing nothing. It does
+ * not run at mount: the markup is already right, and an area that ships no data at all (whose item is disabled for that reason) is never
+ * switched to in place.
+ */
+function bindSolarRail(ctx: ShellCtx): void {
+  const { root, cleanup } = ctx;
+  const item = $<HTMLButtonElement>(root, '.nav-item[data-section="solar"]');
+  if (!item) return;
+  const sync = (): void => {
+    const ships = declaresOptional(root.dataset.area ?? '', 'pv');
+    item.disabled = !ships;
+    item.title = ships ? sectionOf('solar').label : NO_SOLAR_REASON;
+    if (!ships && root.dataset.section === 'solar') ctx.sections?.go('overview');
+  };
+  observe(cleanup, root, { attributes: true, attributeFilter: ['data-area'] }, sync);
+}
+
 export function bindSolar(ctx: ShellCtx): void {
+  bindSolarRail(ctx);
   bindCardFocusReturn(ctx);
   bindSolarRows(ctx);
   bindBriefLink(ctx);

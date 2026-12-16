@@ -157,6 +157,9 @@ export function noCostBasisLine(countryName: string): string {
   return `No cost basis for ${countryName} yet`;
 }
 
+/** What stands in for a capital figure in a city whose country has a cost basis but whose own prices are not sourced (scope/resolve.ts CITIES_WITHOUT_COST_BASIS). */
+export const NO_LOCAL_COST_BASIS_LINE = 'No local cost basis yet';
+
 /**
  * `fmtMoney` for a readout that may be in a country without a cost basis.
  * `costs === null` (or no amount) gives `noCostBasisLine`, never a zero.
@@ -170,7 +173,8 @@ export function fmtMoneyOrNone(amount: number | null, costs: Costs | null, count
  * test can render it for Kolkata (rupees) and for a country with no cost basis.
  */
 export function planScoreLine(
-  points: number, cost: number | null, costs: Costs | null, countryName: string, guidance: string,
+  points: number, cost: number | null, costs: Costs | null, countryName: string, guidance: string, capital?: string,
 ): string {
-  return `${points.toFixed(1)} pts from this plan · ${fmtMoneyOrNone(cost, costs, countryName)}<br>${guidance}`;
+  /* `capital` is the phrase for the money, when the caller knows a better one than "No cost basis for <country> yet" (Hyderabad: "No local cost basis yet"). */
+  return `${points.toFixed(1)} pts from this plan · ${capital ?? fmtMoneyOrNone(cost, costs, countryName)}<br>${guidance}`;
 }

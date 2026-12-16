@@ -76,9 +76,9 @@ test('the Solar side panel: roof table keeps its aria-label and tbody#solList; t
   assert.ok(side.includes('<tbody id="solList"></tbody>'));
   assert.match(side, /id="solTariff"[^>]*type="number"|type="number"[^>]*id="solTariff"/);
   assert.ok(side.includes('id="solCur"') && side.includes('id="solTariffNote"') && side.includes('id="solCsv"') && side.includes('id="solPaneSum"'));
-  /* the city-dependent tariff note is v1's sentence, word for word (v1's source is deleted; these literals are the freeze) */
+  /* the city-dependent tariff note: Kolkata's is v1's sentence, word for word (v1's source is deleted; this literal is the freeze); a city with no sourced tariff has an empty box and says so */
   for (const phrase of ['CESC domestic slabs run 4.07–9.21 per unit (2025-26 tariff order); a solar unit displaces the top of the bill. Not a rate we assert.',
-    'No local tariff is sourced for this city yet, so the box above is an assumption you should change. Not a rate we assert.']) {
+    'No local tariff is sourced for this city yet, so the box above starts empty. Enter your own rate to see what the yield would be worth; it is your rate, not one we assert.']) {
     assert.ok(side.includes(phrase), `tariff note changed: ${phrase.slice(0, 30)}…`);
   }
   assert.ok(side.includes('No solar screen ships for {scope.area.name}. The screen needs footprints, heights and canopy, and this area ships none.'));

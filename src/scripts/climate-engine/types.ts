@@ -431,6 +431,19 @@ export interface PvFile {
    */
   readonly totals_in_ward?: PvTotals & { readonly buildings: number };
   readonly stratum_in_ward?: PvStratum;
+  /**
+   * Percentage points by which the area's mean total shading loss moves when real ground height replaces the flat-ground assumption
+   * (spec 2026-12-15-hyderabad-solar-prereg, "Flat ground"). PRESENT ONLY WHEN THE CHANGE EXCEEDS 1.0 pp; absent otherwise, and for
+   * Kolkata. Signed: real ground minus flat ground, in percentage points; positive means real ground height raises the loss, and the screen says "raises" or "lowers" with the magnitude.
+   */
+  readonly flat_ground_note_pp?: number;
+  /**
+   * POLYGONS IN THE FOOTPRINT LAYER THAT ARE NOT ROOFS (a club's grounds, a pitch, a pool). Each keeps its place in every array, with
+   * kwp = 0 and kwh = 0, and is already out of totals, means and strata. The browser file lists them so the screen can say so: the card shows
+   * one plain line and no figures, the best-roofs list and the download leave them out, and the roof count excludes them. ABSENT is the normal
+   * case (Kolkata, and any area with none); present, `asPvFile` has checked it is unique in-range integers with kwp and kwh both 0.
+   */
+  readonly not_roof?: readonly number[];
   readonly tiers: {
     readonly screened: boolean;
     readonly yield_bracket_kwh_per_kwp: readonly [number, number];

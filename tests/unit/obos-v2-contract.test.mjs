@@ -39,13 +39,31 @@ export function scriptIds() {
 const V1_BOUND = JSON.parse(readFileSync('tests/unit/fixtures/obos-v1-bound-ids.json', 'utf8'));
 /* Ids Kolkata's tree carries that Amsterdam's page legitimately does not, each with its reason (checked both ways below: an exempt id
    that appears must be removed from this list, so it cannot hide a regression). */
+/* The payback tool exists only for a city with a sourced cost basis (solar-cost.ts): the sheet, its controls, the card's door, the brief's Payback row and the ward estimate line are
+   not rendered for any other city, rather than rendered hidden. */
+const PAYBACK_NOT_ON_PAGE = new Map([...['bcPay', 'brPay', 'brPayAssume', 'solPanePay', 'solPay', 'spAssume', 'spClose', 'spCostHi', 'spCostLo', 'spCostNote', 'spCsv', 'spFlat', 'spPayback', 'spPrint',
+  'spSaving', 'spSize', 'spSizeNum', 'spSizeOut', 'spSizing', 'spSubsidy', 'spTariff', 'spTariffNote', 'spUnits', 'spWarn']
+  .map((id) => [id, 'the payback tool exists only where a cost basis is sourced (Kolkata)'])]);
 const NOT_ON_PAGE = new Map([
+  ['heat-map/in/bengaluru/mg-road', PAYBACK_NOT_ON_PAGE],
+  ['heat-map/in/hyderabad/jubilee-hills', new Map([
+    ['big-ballygunge', 'the building-card tab of another city\'s ward: Hyderabad\'s tabs are its own areas'],
+    ['big-barrackpore', 'the building-card tab of another city\'s ward: Hyderabad\'s tabs are its own areas'],
+    ['big-baruipur', 'the building-card tab of another city\'s ward: Hyderabad\'s tabs are its own areas'],
+    ['report-link', 'the ward-record download exists only where area.publishes (shipsData false)'],
+    ['srcBtn', 'the Data receipts button reads {area}-layers.json, which Hyderabad does not declare (369fa958: MethodsCards draws it only where declaresOptional(key, "layers"))'],
+    ['srcPanel', 'the Data receipts panel: same reason as srcBtn'],
+    ['newCity', 'a Hyderabad page promotes no other city (369fa958: CityRecord.promotesNothing makes newCityToAnnounce return null)'],
+    ['newCityHide', 'the New-city toast\'s dismiss button: same reason as newCity'],
+    ...PAYBACK_NOT_ON_PAGE,
+  ])],
   ['heat-map/nl/amsterdam/canal-ring', new Map([
     ['big-ballygunge', 'the building-card tab of another city\'s ward: Amsterdam has one area'],
     ['big-barrackpore', 'the building-card tab of another city\'s ward: Amsterdam has one area'],
     ['big-baruipur', 'the building-card tab of another city\'s ward: Amsterdam has one area'],
     ['report-link', 'the ward-record download exists only where area.publishes (shipsData false)'],
     ['segPath', 'the warming-pathway control exists only where the country adopts a pathway (the Netherlands: pathway null)'],
+    ...PAYBACK_NOT_ON_PAGE,
   ])],
 ]);
 function pageParts(path) {
@@ -60,7 +78,7 @@ function pageParts(path) {
 }
 const idsIn = (s) => [...s.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
 
-for (const path of ['heat-map/in/kolkata/ballygunge', 'heat-map/in/bengaluru/mg-road', 'heat-map/nl/amsterdam/canal-ring']) {
+for (const path of ['heat-map/in/kolkata/ballygunge', 'heat-map/in/bengaluru/mg-road', 'heat-map/in/hyderabad/jubilee-hills', 'heat-map/nl/amsterdam/canal-ring']) {
   test(`${path}: every bound id is in the v2 tree exactly once`, () => {
     const { v1ids, v2 } = pageParts(path);
     assert.ok(v1ids.length > 40, 'the frozen v1 id list is present');

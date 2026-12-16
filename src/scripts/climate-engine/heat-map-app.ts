@@ -76,21 +76,22 @@ import { nearestImage } from './streetview/nearest-image';
 import { OPEN_AREA_EVENT, type OpenAreaDetail } from './shell/console-shell.ts';
 import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
-import { resolve, costsOrNull } from './scope/resolve.ts';
+import { resolve, costsOrNull, currencyCostsOrNull, capitalOrNone } from './scope/resolve.ts';
 import { titleFit } from './v2/area-facts.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
 import { floorsApproximate, floorsHeader, heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
-import { heightBadgeLabel, hyderabadHeightsNote } from '../../data/hyderabad-copy.ts';
+import { heightBadgeLabel, hyderabadHeightsNote, canopyDateSentence } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
-import { wardSummary, validatedSentence, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf } from './solar-copy.ts';
+import { wardSummary, validatedSentence, unvalidatedRung, noScreenSentence, areaNoun, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf, strictShadeGwh, areaShadeSentence, mappedRoofsText, hyderabadBasis } from './solar-copy.ts';
 import { costBasisFor } from './solar-cost.ts';
+import { asPvFile, isNotRoof, roofRows } from './pv-file.ts';
 import { CITY_MAP_CREDIT, joinMapCredits } from '../../data/city-credits.ts';
 import { wardRoi, roofMaxKw, MIN_SYSTEM_KW, tariffOk } from './solar-roi.ts';
 import { mountPaybackSheet, type PaybackSheet } from './solar-payback-sheet.ts';
-import { areaPath, declaresOptional, paths, cityPaths, wardMaskPath, type AreaPaths } from './scope/paths.ts';
+import { areaPath, declaresOptional, listsOptional, paths, cityPaths, wardMaskPath, type AreaPaths } from './scope/paths.ts';
 import { asWardMask, buildingInWard, fieldHistogram, fieldStats, wardRows, type WardMask } from './ward-mask.ts';
 import { areaRefusal } from './scope/reachability.ts';
 import { isAreaKey, splitKey, type AreaKey } from './scope/registry.ts';
@@ -284,11 +285,15 @@ export function mountHeatMap(): () => void {
    * would read as a budget of nothing; a euro figure borrowed from India as an answer.
    */
   const COSTS = costsOrNull(SCOPE);
+  /* The country's own currency, for the solar worth line only (a rate the reader typed): Hyderabad has no prices of its own (COSTS is null) but its rupees are still rupees. Never an input to computeCost or the plan score. */
+  const CURRENCY = currencyCostsOrNull(SCOPE);
   /* The solar pane and its sheet are India-only (`costBasisFor` is keyed by city and
      the pv artefacts exist for Kolkata alone), so these are reached only with prices;
      they still branch, so a null can never print a figure. */
-  const solarMoney = (n: number): string => (COSTS ? fmtMoney(n, COSTS) : noCostBasisLine(SCOPE.country.name));
-  const solarRate = (n: number): string => (COSTS ? fmtRate(n, COSTS) : '—');
+  const solarMoney = (n: number): string => (CURRENCY ? fmtMoney(n, CURRENCY) : noCostBasisLine(SCOPE.country.name));
+  const solarRate = (n: number): string => (CURRENCY ? fmtRate(n, CURRENCY) : '—');
+  /* "ward" for Kolkata, whose areas are wards; "area" for a city whose areas are squares of our own choosing (solar-copy.ts `areaNoun`). */
+  const NOUN = areaNoun(SCOPE.city.id);
   const el = (id: string) => document.getElementById(id);
   const loadChip = createLoadChip(el('loadchip'), {
     now: () => performance.now(),
@@ -1005,20 +1010,37 @@ export function mountHeatMap(): () => void {
      formatter so the country names the currency. The floor is the strict-mask
      cell — the mask rule is the largest lever in the estimate (spec §2.4) — and
      it prints wherever the headline does. */
-  const TARIFF_KEY = 'delta:hm-tariff';
+  /* THE RATE IS REMEMBERED PER CITY. Kolkata keeps the original key, so a rate a Kolkata reader already saved still works; every other city has
+     its own, so a rate typed for one city can never turn up as another's figure. */
+  const TARIFF_KEY = splitKey(INITIAL_AREA).city === 'kolkata' ? 'delta:hm-tariff' : `delta:hm-tariff:${splitKey(INITIAL_AREA).city}`;
   /* The payback cost basis for this page's city (spec 2026-09-30-solar-roi §3.1),
      or null: no basis means no payback sheet, and the tariff keeps its old default. */
   const SOLAR_BASIS = costBasisFor(splitKey(INITIAL_AREA).city);
-  const TARIFF_DEFAULT = SOLAR_BASIS?.tariff.value ?? 8.0;
+  /* NO COST BASIS, NO RATE: a city whose tariff nobody sourced starts with an EMPTY box and shows no "worth" figure until the reader types
+     one (null), and every figure then says it is the rate they entered. Only a city with a sourced basis has a default. */
+  const TARIFF_DEFAULT: number | null = SOLAR_BASIS?.tariff.value ?? null;
   let paySheet: PaybackSheet | null = null;
   /* An ASSUMPTION the reader can change and the page remembers, like the clock
      format: a person's preference, not the visit's. Guarded because storage
      throws outright in some privacy modes. */
   let tariff = TARIFF_DEFAULT;
   try {
-    const t = Number(localStorage.getItem(TARIFF_KEY));
-    if (tariffOk(t)) tariff = t;
+    const saved = localStorage.getItem(TARIFF_KEY);
+    const t = Number(saved);
+    if (saved !== null && saved !== '' && tariffOk(t)) tariff = t;
   } catch { /* default stands */ }
+  /* The words a "worth" figure carries after its rate: assumed where a basis supplied it, the reader's own where they typed it. */
+  const RATE_SAID = SOLAR_BASIS ? 'assumed' : 'the rate you entered';
+  /* A worth figure's row (label and value) is withdrawn while there is no rate: a dash would promise a number. `hidden` is never set where a
+     rate exists, so Kolkata's markup is untouched. */
+  const worthRow = (id: string, on: boolean) => {
+    const v = el(id);
+    if (!v) return;
+    const row: HTMLElement[] = v.parentElement?.tagName === 'DL'
+      ? [v, ...(v.previousElementSibling instanceof HTMLElement ? [v.previousElementSibling] : [])]
+      : v.parentElement ? [v.parentElement] : [v];
+    for (const r of row) r.hidden = !on;
+  };
   const pct = (f: number): string => (f < 0.005 ? 'none' : `−${Math.round(f * 100)}%`);
   /* THE FIFTH RUNG'S OTHER FACE. Captured from the server-rendered markup before
      anything paints, so the ladder can swap between "never compared" and a measured
@@ -1031,6 +1053,9 @@ export function mountHeatMap(): () => void {
      tier in prose ("Screening estimate · …"), so it cannot stay
      frozen while the chip above it says the roof has been checked. */
   const SOL_NOTE_DEFAULT = el('bcSolNote')?.textContent ?? '';
+  /* the height step's two sentences (BuildingCardV2.astro carries the first; the second is for an area whose heights were checked). Both end in the space before the button. */
+  const SURE_HEIGHT_DEFAULT = el('bcSure')?.querySelector('[data-limit="height"]')?.firstChild?.textContent ?? '';
+  const SURE_HEIGHT_CHECKED = 'Building heights were checked against laser returns for the area as a whole, not for this roof. A survey or a drone pass would check this roof. ';
   /* The ladder's two "narrows to" sentences, as the markup wrote them (Kolkata's). A city whose
      bands nobody measured gets the same fix without the figure (`ladderFix`). */
   const FIX_DEFAULT = {
@@ -1066,6 +1091,12 @@ export function mountHeatMap(): () => void {
     const pv = pvCache[state.ward];
     if (!pv) { box.setAttribute('hidden', ''); return; }
     const i = b.idx;
+    /* A POLYGON THE FILE LISTS AS NOT A ROOF (open ground in the footprint layer): no figures, one plain line in their place. The CSS hides every
+       other part of the section while data-notroof is set; the next roof's paint clears it. */
+    const notRoof = isNotRoof(pv, i);
+    box.toggleAttribute('data-notroof', notRoof);
+    el('bcSolNotRoof')?.toggleAttribute('hidden', !notRoof);
+    if (notRoof) { box.removeAttribute('hidden'); return; }
     /* THE INTERVAL LEADS, THE POINT FOLLOWS (spec §2.1). Both bounds are products
        of numbers the artefact publishes — solar-ranges.ts re-derives nothing — so the
        card can print a range without inventing a confidence the laboratory never
@@ -1077,7 +1108,8 @@ export function mountHeatMap(): () => void {
     setHTML('bcSolLoss', `${pct(pv.loss[i])}<small>of which trees ${sharePct(pv.loss_trees[i])} · annual</small>`);
     setHTML('bcSolFloor', `${pct(pv.loss_strict[i])}<small>under a strict roof mask</small>`);
     setHTML('bcSolRaised', `${pct(pv.loss_raised[i])}<small>elevated mounting · what-if</small>`);
-    setHTML('bcSolRs', `${solarMoney(pv.kwh[i] * tariff)}/yr<small>at ${solarRate(tariff)} per kWh · assumed</small>`);
+    worthRow('bcSolRs', tariff !== null);
+    if (tariff !== null) setHTML('bcSolRs', `${solarMoney(pv.kwh[i] * tariff)}/yr<small>at ${solarRate(tariff)} per kWh · ${RATE_SAID}</small>`);
     /* THE LADDER, FILLED. Each rung's <b> is this roof's own band, so the limit is
        stated in the reader's numbers rather than as a general caution. */
     setText('bcSureRoof', `Capacity ${r.kwpLow.toFixed(1)}–${r.kwpHigh.toFixed(1)} kWp today.`);
@@ -1087,14 +1119,27 @@ export function mountHeatMap(): () => void {
       const fix = el('bcSure')?.querySelector(`[data-fix="${rung}"]`);
       if (fix) fix.textContent = ladderFix(rung, SCOPE.city.id, FIX_DEFAULT[rung]);
     }
+    /* The height step of "How sure": where the area's heights were checked (the card's Checked badge, which only the laser-checked rung wears), it says what
+       the check was; everywhere else it keeps the original sentence. The badge word is read from the cell the card painted just before this. */
+    const heightStep = el('bcSure')?.querySelector<HTMLElement>('[data-limit="height"]');
+    if (heightStep?.firstChild?.nodeType === Node.TEXT_NODE) {
+      heightStep.firstChild.textContent = el('bcH')?.getAttribute('data-heights-badge') === 'Checked' ? SURE_HEIGHT_CHECKED : SURE_HEIGHT_DEFAULT;
+    }
     const v = pv.tiers.validated;
     const tier = tierOf(pv);
-    const rung = v === null ? SURE_VALID_DEFAULT : validatedSentence(v);
+    const rung = v === null ? unvalidatedRung(SCOPE.city.id, SURE_VALID_DEFAULT) : validatedSentence(v);
+    /* ONLY THE RUNG IS GUARDED: it is an innerHTML write over a subtree holding a button the reader may be focused on. The tier word and the
+       note are plain text and depend on the OPEN AREA (the note carries its flat-ground sentence), so they are rewritten on every paint:
+       guarded by the rung's text they went stale on an in-place switch to an area whose rung was the same. */
+    setText('bcSolTier', tier);
+    setText('bcSolNote', noteFor(pv, SOL_NOTE_DEFAULT));
+    /* Hyderabad: the canopy map's image date, beside the canopy source the note already names (Kolkata's note is as it was). */
+    const canopyDate = hydSolar() ? canopyDateSentence(areaOf(state.ward)) : null;
+    const noteEl = el('bcSolNote');
+    if (canopyDate !== null && noteEl) noteEl.textContent = `${noteEl.textContent ?? ''}${(noteEl.textContent ?? '').endsWith('.') ? ' ' : '. '}${canopyDate}`;
     if (rung !== solTierPainted) {
       solTierPainted = rung;
-      setText('bcSolTier', tier);
       setHTML('bcSureValid', rung);
-      setText('bcSolNote', noteFor(pv, SOL_NOTE_DEFAULT));
     }
     /* The subject carries the ward and this roof's index, because a query about
        "a roof in Ballygunge" is a query nobody can answer. */
@@ -1164,7 +1209,8 @@ export function mountHeatMap(): () => void {
     setText('brLoss', `${pct(pv.loss[i])} · buildings ${sharePct(pv.loss_buildings[i])} · trees ${sharePct(pv.loss_trees[i])}`);
     setText('brFloor', `${pct(pv.loss_strict[i])} · under a strict roof mask`);
     setText('brRaised', `${pct(pv.loss_raised[i])} · elevated mounting, what-if`);
-    setText('brRs', `${solarMoney(pv.kwh[i] * tariff)}/yr at ${solarRate(tariff)} per kWh · assumed`);
+    worthRow('brRs', tariff !== null);
+    if (tariff !== null) setText('brRs', `${solarMoney(pv.kwh[i] * tariff)}/yr at ${solarRate(tariff)} per kWh · ${RATE_SAID}`);
     /* THE PAYBACK, ON PAPER, NEVER WITHOUT ITS ASSUMPTIONS (spec §4 rule 2). */
     const pay = SOLAR_BASIS && paySheet ? paySheet.summaryFor({ idx: i, pv }) : null;
     setText('brPay', pay && SOLAR_BASIS ? `${pay.payback} · net over ${SOLAR_BASIS.horizonYears.value} years: ${pay.saving}` : '—');
@@ -1173,7 +1219,7 @@ export function mountHeatMap(): () => void {
       if (pay) { payAssume.textContent = `${pay.assume} · ${ESTIMATE_TAG}`; payAssume.removeAttribute('hidden'); }
       else payAssume.setAttribute('hidden', '');
     }
-    setText('brBasis', pv.basis);
+    setText('brBasis', hydSolar() ? hyderabadBasis(pv, areaOf(state.ward)) : pv.basis);
     setText('brFoot', noteFor(pv, BRIEF_FOOT_DEFAULT));
     /* THE LADDER, COPIED OUT OF THE CARD. Each rung is cloned so the "Ask about
        this" button can be dropped from the copy without touching the live one:
@@ -1299,11 +1345,15 @@ export function mountHeatMap(): () => void {
    * indices, and `label` names the ward wherever a figure is printed. Without a
    * polygon it is every roof and the file's own `totals`, as before.
    */
+  /** Hyderabad's solar copy differs from Kolkata's in a few places (the area-shade sentence, the roof count, the basis text); Kolkata's text is untouched. */
+  const hydSolar = (): boolean => splitKey(state.ward).city === 'hyderabad';
   function pvScope(pv: PvFile): { t: PvFile['totals']; s: PvFile['stratum']; n: number; rows: readonly number[]; label: string } {
-    if (wardMask && pv.totals_in_ward && pv.stratum_in_ward) {
-      return { t: pv.totals_in_ward, s: pv.stratum_in_ward, n: wardMask.inWardCount, rows: wardRows(wardMask, pv.kwp.length), label: wardMask.name };
-    }
-    return { t: pv.totals, s: pv.stratum, n: pv.kwp.length, rows: [...pv.kwp.keys()], label: 'whole ward' };
+    const sc = wardMask && pv.totals_in_ward && pv.stratum_in_ward
+      ? { t: pv.totals_in_ward, s: pv.stratum_in_ward, n: wardMask.inWardCount, rows: wardRows(wardMask, pv.kwp.length), label: wardMask.name }
+      : { t: pv.totals, s: pv.stratum, n: pv.kwp.length, rows: [...pv.kwp.keys()], label: `whole ${NOUN}` };
+    /* `rows` and `n` EXCLUDE the polygons the file lists as not a roof: every roof count printed from here, and every list, is over real roofs. */
+    const rows = roofRows(pv, sc.rows);
+    return { ...sc, rows, n: sc.n - (sc.rows.length - rows.length) };
   }
 
   function paintSolarWard() {
@@ -1340,10 +1390,14 @@ export function mountHeatMap(): () => void {
       /* mean_loss is the UNWEIGHTED mean over roofs (the laboratory's "all roofs: total
          mean"); the ward's energy loses less, so the sentence says "the average roof"
          and prints the GWh for the ward. */
-      setText(`${pre}Floor`, `Shading costs ${t.shading_loss_gwh_yr.toFixed(1)} GWh a year. On the average roof it takes `
+      /* HYDERABAD: the average roof's percentage, then the area's own sentence (its own percentage and the strict floor); never the bare GWh straight after it. */
+      setText(`${pre}Floor`, hydSolar()
+        ? `On the average roof, shade takes ${(t.mean_loss * 100).toFixed(1)}% of the yield, at least ${(t.mean_loss_strict * 100).toFixed(1)}% under a strict roof mask. ${areaShadeSentence(t, strictShadeGwh(pv, rows))}`
+        : `Shading costs ${t.shading_loss_gwh_yr.toFixed(1)} GWh a year. On the average roof it takes `
         + `${(t.mean_loss * 100).toFixed(1)}% of the yield, at least ${(t.mean_loss_strict * 100).toFixed(1)}% under a strict roof mask.`);
       setHTML(`${pre}Kwh`, `${t.generation_gwh_yr.toFixed(1)}<small>GWh/yr · floor</small>`);
-      setHTML(`${pre}Rs`, `${solarMoney(t.generation_gwh_yr * 1e6 * tariff)}<small>per yr at ${solarRate(tariff)} · assumed</small>`);
+      worthRow(`${pre}Rs`, tariff !== null);
+      if (tariff !== null) setHTML(`${pre}Rs`, `${solarMoney(t.generation_gwh_yr * 1e6 * tariff)}<small>per yr at ${solarRate(tariff)} · ${RATE_SAID}</small>`);
       setText(`${pre}BigK`, `Roofs ≥ ${s.threshold_kwp} kWp`);
       setHTML(`${pre}Big`, `${s.n.toLocaleString()}<small>${Math.round(100 * s.n / n)}% of ${n.toLocaleString()} roofs</small>`);
       setHTML(`${pre}Sh`, `${Math.round(s.share_losing_5pct * 100)}%<small>of those roofs</small>`);
@@ -1356,13 +1410,14 @@ export function mountHeatMap(): () => void {
     if (wardPay) {
       if (!SOLAR_BASIS) wardPay.setAttribute('hidden', '');
       else {
-        const r = wardRoi(pv, SOLAR_BASIS, tariff, rows);
+        const rate = tariff ?? SOLAR_BASIS.tariff.value;   // a city with a basis always has a rate; the fallback only satisfies the type
+        const r = wardRoi(pv, SOLAR_BASIS, rate, rows);
         /* "pays back in" only when it does; otherwise the sentence already says what happens, in words (spec §4 rule 4). */
         const said = paybackText(r, SOLAR_BASIS.horizonYears.value);
         const verdict = r.status === 'ok' ? `pays back in ${said}` : `${said.charAt(0).toLowerCase()}${said.slice(1)}`;
         /* Its own assumptions, not assumptionsLine's: that would name the owner ("Business"),
            and this is a ward case. Valuation, tariff, price and as-of all travel with it (§4 rules 2, 5, 6). */
-        wardPay.textContent = `${wardMask ? `${wardMask.name} estimate` : 'Whole-ward estimate'}: every roof${wardMask ? ' in the ward' : ''} that can take ${MIN_SYSTEM_KW} kW or more, at its floor capacity, no subsidy, every kWh valued at ${solarRate(tariff)} as if all of it is used: ${verdict}`
+        wardPay.textContent = `${wardMask ? `${wardMask.name} estimate` : 'Whole-ward estimate'}: every roof${wardMask ? ' in the ward' : ''} that can take ${MIN_SYSTEM_KW} kW or more, at its floor capacity, no subsidy, every kWh valued at ${solarRate(rate)} as if all of it is used: ${verdict}`
           + ` at ${solarMoney(SOLAR_BASIS.costPerKw.value[0])}–${solarMoney(SOLAR_BASIS.costPerKw.value[1])} per kW, today's prices`
           + ` · reference defaults as of ${oldestAsOf(SOLAR_BASIS)} · ${ESTIMATE_TAG}`;
         wardPay.removeAttribute('hidden');
@@ -1486,7 +1541,8 @@ export function mountHeatMap(): () => void {
     if (!sum || !list || !link) return;
     if (!pv) {
       const foreign = STREAM_ON ? foreignArea() : null;
-      sum.textContent = foreign !== null ? streamSurfaces!.solar(foreign) : `No solar screen ships for ${areaName()}. The screen needs footprints, heights and canopy, and this area ships none.`;
+      sum.textContent = foreign !== null ? streamSurfaces!.solar(foreign)
+        : noScreenSentence(!declaresOptional(state.ward, 'pv') ? 'undeclared' : listsOptional(state.ward, 'pv') ? 'unloaded' : 'none', areaName());
       list.innerHTML = '';
       link.setAttribute('hidden', '');
       return;
@@ -1496,16 +1552,19 @@ export function mountHeatMap(): () => void {
        the roofs between the boundary and the square's edge are drawn, shaded and
        shading, and are in no figure here. */
     const where = wardMask ? ` in ${escHtml(wardMask.name)}` : '';
-    sum.innerHTML = `<b>${t.capacity_mwp.toFixed(1)} MWp</b> installable across <b>${n.toLocaleString()}</b> real roofs${where}, `
+    const hyd = hydSolar();
+    sum.innerHTML = `<b>${t.capacity_mwp.toFixed(1)} MWp</b> installable across ${hyd ? `<b>${mappedRoofsText(n, pv.not_roof?.length ?? 0)}</b>` : `<b>${n.toLocaleString()}</b> real roofs`}${where}, `
       + `the floor of a <b>${t.capacity_mwp_range[0].toFixed(1)}–${t.capacity_mwp_range[1].toFixed(1)} MWp</b> interval. `
       + `<b>${Math.round(s.share_losing_5pct * 100)}%</b> of the roofs that could carry ${s.threshold_kwp} kWp or more lose at least 5% of their yield to shade. `
       + `On the average roof, shading takes <b>${(t.mean_loss * 100).toFixed(1)}%</b> of the yield — <b>at least ${(t.mean_loss_strict * 100).toFixed(1)}%</b> `
       + `under a strict roof mask; trees are <b>${(t.mean_loss_trees * 100).toFixed(1)} points</b> of it. `
-      + `Across the ward that is <b>${t.shading_loss_gwh_yr.toFixed(1)} GWh</b> a year.`
-      + (wardMask ? ` The ${(pv.kwp.length - n).toLocaleString()} roofs outside the boundary are drawn as context and counted in none of this; the best-roofs list is the ward's, and the download marks every roof <code>in_ward</code>.` : '');
+      + (hyd ? areaShadeSentence(t, strictShadeGwh(pv, rows), (f) => `<b>${f}</b>`) : `Across the ${NOUN} that is <b>${t.shading_loss_gwh_yr.toFixed(1)} GWh</b> a year.`)
+      + (wardMask ? ` The ${(pv.kwp.length - (pv.not_roof?.length ?? 0) - n).toLocaleString()} roofs outside the boundary are drawn as context and counted in none of this; the best-roofs list is the ward's, and the download marks every roof <code>in_ward</code>.` : '');
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The ward's ten best, never a neighbour's: the list is "this ward's roofs". */
     const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]).slice(0, 10);
+    /* Hyderabad's prereg (2026-12-15, "What the screen may say"): the strict-mask floor appears wherever the headline loss appears. Kolkata's rows are as they were. */
+    const strictFloor = splitKey(state.ward).city === 'hyderabad';
     list.innerHTML = order.map((i) => {
       const meta = byIdx.get(i);
       const area = meta ? Math.round(meta.areaM2) : 0;
@@ -1514,7 +1573,7 @@ export function mountHeatMap(): () => void {
       return `<tr tabindex="0" data-idx="${i}"${area > 10_000 ? ' class="big"' : ''}>`
         + `<td class="id">#${i}</td><td>${pv.kwp[i].toFixed(0)}</td><td>${Math.round(pv.kwh[i]).toLocaleString()}</td>`
         + `<td class="range">${r.kwhLow.toLocaleString()}–${r.kwhHigh.toLocaleString()}</td>`
-        + `<td class="sh${L < 0.005 ? ' z' : ''}">${L < 0.005 ? '—' : `−${Math.round(L * 100)}%`}</td>`
+        + `<td class="sh${L < 0.005 ? ' z' : strictFloor ? ' fl' : ''}">${L < 0.005 ? '—' : `−${Math.round(L * 100)}%${strictFloor ? ` · at least ${pv.loss_strict[i] < 0.005 ? '0%' : `−${Math.round(pv.loss_strict[i] * 100)}%`} under a strict roof mask` : ''}`}</td>`
         + `<td class="a">${area.toLocaleString()}</td></tr>`;
     }).join('');
     link.removeAttribute('hidden');
@@ -1531,7 +1590,7 @@ export function mountHeatMap(): () => void {
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The receipt travels with every row: a sorted sheet keeps it. Written once
        on row 0, it survived only while the sheet stayed in this order. */
-    const basis = `"${pv.basis.replace(/"/g, '""')}"`;
+    const basis = `"${(hydSolar() ? hyderabadBasis(pv, areaOf(state.ward)) : pv.basis).replace(/"/g, '""')}"`;
     const tier = tierOf(pv);
     const rowPairs = (i: number): Array<[string, string | number]> => {
       const b = byIdx.get(i);
@@ -1552,9 +1611,10 @@ export function mountHeatMap(): () => void {
         ['loss_trees', pv.loss_trees[i]],
         ['loss_strict', pv.loss_strict[i]],
         ['loss_raised', pv.loss_raised[i]],
-        ['worth_per_yr', Math.round(pv.kwh[i] * tariff)],
-        ['tariff_per_kwh', tariff.toFixed(2)],
-        ['currency', COSTS?.currency ?? 'n/a'],
+        /* the columns stay; the cells are empty until there is a rate (no cost basis, nothing typed) */
+        ['worth_per_yr', tariff === null ? '' : Math.round(pv.kwh[i] * tariff)],
+        ['tariff_per_kwh', tariff === null ? '' : tariff.toFixed(2)],
+        ['currency', CURRENCY?.currency ?? 'n/a'],
         ['tier', tier],
         /* Only where a polygon exists: there the square holds context roofs, and a
            sheet that cannot tell them apart from the ward's would let the ward's
@@ -1566,7 +1626,8 @@ export function mountHeatMap(): () => void {
       ];
     };
     const rows = [rowPairs(0).map(([name]) => name).join(',')];
-    for (let i = 0; i < pv.kwp.length; i += 1) rows.push(rowPairs(i).map(([, value]) => value).join(','));
+    /* a polygon the file lists as not a roof is left out of the download: it is no row of roofs, and a zero-yield row would read as one */
+    for (let i = 0; i < pv.kwp.length; i += 1) if (!isNotRoof(pv, i)) rows.push(rowPairs(i).map(([, value]) => value).join(','));
     return `${rows.join('\n')}\n`;
   }
   const onCsv = (e: Event) => {
@@ -1606,10 +1667,18 @@ export function mountHeatMap(): () => void {
     map.easeTo({ center: [ll.lon, ll.lat], ...(to ? { offset: [to.x - w / 2, to.y + lift - h / 2] as [number, number] } : {}), duration: reduceMotion ? 0 : 700, essential: true });
   }
   const tariffInput = el('solTariff') as HTMLInputElement | null;
-  if (tariffInput) tariffInput.value = tariff.toFixed(2);
-  setText('solCur', COSTS ? currencyMark(COSTS) : '');   // the country names the currency; never typed into a template
-  tariffInput?.setAttribute('aria-label', `Tariff, ${COSTS ? currencyMark(COSTS) : 'currency not set'} per kilowatt-hour, assumed`);
+  if (tariffInput) tariffInput.value = tariff === null ? '' : tariff.toFixed(2);
+  setText('solCur', CURRENCY ? currencyMark(CURRENCY) : '');   // the country names the currency; never typed into a template
+  tariffInput?.setAttribute('aria-label', `Tariff, ${CURRENCY ? currencyMark(CURRENCY) : 'currency not set'} per kilowatt-hour, ${SOLAR_BASIS ? 'assumed' : 'your own rate'}`);
   const onTariff = () => {
+    /* An emptied box in a city with no basis is "no rate": the worth figures go and the saved rate is forgotten. */
+    if (!SOLAR_BASIS && (tariffInput?.value ?? '').trim() === '') {
+      tariff = null;
+      tariffInput?.setAttribute('aria-invalid', 'false');
+      try { localStorage.removeItem(TARIFF_KEY); } catch { /* preference is transient */ }
+      dropCsv(); paintSolarWard(); if (selected) paintSolarCard(selected);
+      return;
+    }
     const v = Number(tariffInput?.value);
     /* refused above TARIFF_MAX too: 1e308 would overflow every figure to "∞" */
     const bad = !tariffOk(v);
@@ -1633,7 +1702,7 @@ export function mountHeatMap(): () => void {
       basis: SOLAR_BASIS,
       money: solarMoney,
       rate: solarRate,
-      tariff: () => tariff,
+      tariff: () => tariff ?? SOLAR_BASIS.tariff.value,
       setTariff: (v) => { if (tariffInput) { tariffInput.value = v; tariffInput.dispatchEvent(new Event('input')); } },
       csvName: (idx) => `solar-payback-${areaOf(state.ward)}-${idx}.csv`,
       printBrief: onBriefClick,
@@ -2303,56 +2372,6 @@ export function mountHeatMap(): () => void {
      the OPEN area's, assigned with `state.ward` so the two can never disagree. */
   const maskCache: Record<string, WardMask | null> = {};
   let wardMask: WardMask | null = null;
-  function asPvFile(raw: unknown, buildings: number, area: string, mask: WardMask | null): PvFile | null {
-    if (!raw || typeof raw !== 'object') return null;
-    const f = raw as PvFile;
-    const arrays = [f.kwp, f.kwh, f.loss, f.loss_buildings, f.loss_trees, f.loss_raised, f.loss_strict];
-    /* Three refusals, all loud. The name, because the three wards happen to have
-       distinct building counts today and a regenerated ward could land on a
-       neighbour's; the lengths, because the join is by index; the element type,
-       because the painters call number methods on these and a file of strings
-       would throw in paintCard rather than here. The ward totals the panel prints
-       are probed for the same reason: an empty totals object would pass a
-       truthiness check and throw in paintSolarWard. */
-    const ok = f.ward === area
-      && arrays.every((a) => Array.isArray(a) && a.length === buildings && (a.length === 0 || typeof a[0] === 'number'))
-      && typeof f.totals?.capacity_mwp === 'number' && Array.isArray(f.totals?.capacity_mwp_range)
-      && typeof f.totals?.mean_loss_strict === 'number'
-      && typeof f.stratum?.n === 'number' && typeof f.stratum?.share_losing_5pct === 'number'
-      // The card's per-roof ranges scale by the packing interval and the yield
-      // bracket (products of published numbers, spec 2026-09-07-solar-guide §3);
-      // a file without them must be refused here, not throw mid-paint.
-      && f.tiers?.packing_range?.length === 2
-      && typeof f.tiers.packing_range[0] === 'number' && typeof f.tiers.packing_range[1] === 'number'
-      && f.tiers?.yield_bracket_kwh_per_kwp?.length === 2
-      && typeof f.tiers.yield_bracket_kwh_per_kwp[0] === 'number'
-      && typeof f.tiers.yield_bracket_kwh_per_kwp[1] === 'number'
-      // `validated` is null until measure-pv-validation.py fills it; every field it
-      // then carries is probed, not just `n` — the card prints median_ratio and
-      // within_15pct_share too (spec §3), so a half-written slot must be refused
-      // here rather than throw when the ladder tries to print it.
-      && (f.tiers.validated === null
-        || (typeof f.tiers.validated?.n === 'number'
-          && typeof f.tiers.validated?.months === 'number'
-          && typeof f.tiers.validated?.median_ratio === 'number'
-          && typeof f.tiers.validated?.within_15pct_share === 'number'
-          && typeof f.tiers.validated?.date === 'string'))
-      /* A WARD WITH A POLYGON MUST SHIP THE WARD'S OWN FIGURES. Without them the
-         panel would print the square's totals under the ward's name — the exact
-         defect the polygon exists to end — so the file is refused rather than
-         read. The roof count is checked against the boundary's own, because the
-         block and the mask are written by two scripts. */
-      && (mask === null
-        || (typeof f.totals_in_ward?.capacity_mwp === 'number' && Array.isArray(f.totals_in_ward?.capacity_mwp_range)
-          && typeof f.totals_in_ward?.mean_loss_strict === 'number'
-          && f.totals_in_ward?.buildings === mask.inWardCount
-          && typeof f.stratum_in_ward?.n === 'number' && typeof f.stratum_in_ward?.share_losing_5pct === 'number'));
-    if (!ok) {
-      console.warn(`solar screen "${String(f.ward ?? '?')}" does not match ${area} (${buildings} buildings) — ignored`);
-      return null;
-    }
-    return f;
-  }
   /* Measured Sentinel-2 surface, one per ward, fetched once. A miss is non-fatal
      and falls back to a flat field at the measured ward mean — never to
      synthesised structure. */
@@ -2701,7 +2720,7 @@ export function mountHeatMap(): () => void {
         if (maskUrl !== null && mask === null) throw new Error(`${areaOf(name)}: the ward boundary does not match this ward's data.`);
         maskCache[name] = mask;
       }
-      if (pvCache[name] === undefined) pvCache[name] = asPvFile(pvRaw, d.b.length, areaOf(name), maskCache[name] ?? null);
+      if (pvCache[name] === undefined) pvCache[name] = asPvFile(pvRaw, d.b.length, areaOf(name), maskCache[name] ?? null, splitKey(name).city);
       const { means, surface } = wardSurface;
       /* THE NEW WARD'S GRID, never `simN()`: that still names the ward on screen. */
       const n = requireGrid(d.sizeM).n;
@@ -3803,7 +3822,7 @@ export function mountHeatMap(): () => void {
         /* The symbol comes from COSTS, not from this template. It used to be a ₹
            typed in beside the number, which meant the country half of the scope
            knew the currency and the readout ignored it. */
-        ? planScoreLine(now - U.dcUrs(base), cost, COSTS, SCOPE.country.name, tier.guidance)
+        ? planScoreLine(now - U.dcUrs(base), cost, COSTS, SCOPE.country.name, tier.guidance, capitalOrNone(cost, SCOPE))
         // `headroom` is exactly invariant to the missing input — it shifts ceiling
         // and current equally — so it needs no hedge. `withheld` only ever RISES,
         // so one word makes it true instead of understated by a quarter.

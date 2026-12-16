@@ -58,7 +58,7 @@ test('the solar totals, the ward line and the stratum come from the ward\'s bloc
 
 test('the ten best roofs are the ward\'s, and the whole-ward payback is over the ward\'s roofs', () => {
   assert.match(body('paintSolarPane'), /const order = \[\.\.\.rows\]\.sort/, 'the best-roofs list is drawn from every roof in the square');
-  assert.match(body('paintSolarWard'), /wardRoi\(pv, SOLAR_BASIS, tariff, rows\)/, 'the whole-ward payback is computed over the square');
+  assert.match(body('paintSolarWard'), /wardRoi\(pv, SOLAR_BASIS, rate, rows\)/, 'the whole-ward payback is computed over the square');
 });
 
 test('the CSV marks every roof in_ward where a polygon exists', () => {
@@ -69,10 +69,12 @@ test('the building count leads with the ward\'s buildings', () => {
   assert.match(CODE, /wardMask\s*\? `\$\{wardMask\.inWardCount\.toLocaleString\(\)\} buildings in \$\{wardMask\.name\}/);
 });
 
-test('a polygon area cannot load without its boundary, nor read a solar file without the ward\'s blocks', () => {
+test('a polygon area cannot load without its boundary, nor read a solar file without the ward\'s blocks', async () => {
   assert.match(CODE, /if \(!r\.ok\) throw new Error\(`Ward boundary unavailable/, 'a missing boundary would fall back to the square silently');
   assert.match(CODE, /if \(maskUrl !== null && mask === null\) throw new Error/, 'a refused boundary would fall back to the square silently');
-  assert.match(body('asPvFile'), /mask === null\s*\|\| \(typeof f\.totals_in_ward\?\.capacity_mwp === 'number'[\s\S]*f\.totals_in_ward\?\.buildings === mask\.inWardCount/,
+  /* asPvFile lives in pv-file.ts since the audit of 9021d247 (it validates every painted field); the polygon rule is the same */
+  const PV = await readFile(new URL('../../src/scripts/climate-engine/pv-file.ts', import.meta.url), 'utf8');
+  assert.match(PV, /mask === null\s*\|\| \(totalsOk\(raw\.totals_in_ward\) && stratumOk\(raw\.stratum_in_ward\)[\s\S]*raw\.totals_in_ward\.buildings === mask\.inWardCount/,
     'a polygon area would read a solar file that carries only the square\'s totals');
   /* The open area's mask is assigned with the open area, so the two never disagree. */
   assert.match(CODE, /state\.ward = name; state\.climate = resolve\(name\)\.climate;\s*wardMask = b\.mask;/);

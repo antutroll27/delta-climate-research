@@ -1,0 +1,13 @@
+{
+  "_comment": "THE AREAS THAT SHIP A HYDERABAD ROOFTOP-SOLAR SCREEN (public/heat-map/data/pv-<area>.json). A person edits this list for a partial release; it is never derived from which files exist, because that would hide a missing file. Keep it equal to the areas that list 'pv' in HYDERABAD_OPTIONAL_ARTEFACTS (src/scripts/climate-engine/scope/paths.ts); a unit test fails when the two disagree.",
+  "areas": [
+    "jubilee-hills",
+    "hitec-madhapur",
+    "gachibowli-iiit",
+    "moosapet-erragadda",
+    "ameerpet-punjagutta",
+    "hussain-sagar",
+    "kokapet-neopolis",
+    "financial-district"
+  ]
+}

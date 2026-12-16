@@ -21,7 +21,8 @@ const onCompare = current === 'compare';
           : <a class="nav-item" data-rail="analysis" href={COMPARE_ITEM.href} title={label}>{svg}<span class="nav-label">{label}</span></a>}</li>;
       }
       if (onCompare) {
-        return <li><a class="nav-item" href={DEFAULT_AREA_PATH} title={label}>{svg}<span class="nav-label">{label}</span></a></li>;
+        /* data-rail-to: compare-v2.ts points these at area A's own page and screen for a pair from a city that is not the default's */
+        return <li><a class="nav-item" data-rail-to={id} href={DEFAULT_AREA_PATH} title={label}>{svg}<span class="nav-label">{label}</span></a></li>;
       }
       const off = sectionOf(id).needsData && !hasData;
       const why = off ? undefined : unavailable?.[id];

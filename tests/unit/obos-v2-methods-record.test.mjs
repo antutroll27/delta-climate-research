@@ -31,9 +31,17 @@ test('H23: every accuracy figure the card prints is read from accuracy.ts, none 
   }
 });
 
-test('the ward record sentence and the empty sentence are v1\'s, word for word', () => {
-  assert.ok(/What is measured, the out-of-sample error and sample size, every source dataset with its licence, and the analysis CRS and bounding box\./.test(CODE.replace(/\s+/g, ' ')));
-  assert.ok(/No record ships for \{s\.name\}\. The \{unit\} record states what was measured, with what error, from which datasets — and there is no measurement here to state\./.test(CODE.replace(/\s+/g, ' ')));
+test('the ward record sentence is v1\'s, word for word; for Hyderabad ONLY the empty sentence, the chip and the brief card follow the record, and every other city keeps main\'s', () => {
+  const flat = CODE.replace(/\s+/g, ' ');
+  assert.ok(/What is measured, the out-of-sample error and sample size, every source dataset with its licence, and the analysis CRS and bounding box\./.test(flat));
+  /* HYDERABAD (const hyd = scope.city.id === 'hyderabad'): an area with no record gets no "prototype" chip and a sentence that points at what IS below, and no brief card */
+  assert.match(CODE, /const hyd = scope\.city\.id === 'hyderabad';/);
+  assert.ok(/\) : hyd \? <p class="pane-note">There is no downloadable \{unit\} record for \{s\.name\} yet\. How sure the heat colours are, and the source and licence of every dataset OBOS uses, are listed below\.<\/p> : <p class="pane-note">No record ships for \{s\.name\}\. The \{unit\} record states what was measured, with what error, from which datasets — and there is no measurement here to state\.<\/p>\}/.test(flat),
+    'Hyderabad gets the new sentence; every other city\'s record-less area keeps main\'s sentence, word for word');
+  assert.match(CODE, /\{hyd \? sibs\.map\(\(s\) => s\.publishes && s\.rec && <span data-v2-for=\{s\.key\} hidden=\{s\.key !== scope\.key\}><span class="chip line">prototype<\/span><\/span>\) : <span class="chip line">prototype<\/span>\}/,
+    'Hyderabad: the chip only for an area with a record, in a bare span; everywhere else the one chip in the row, as on main');
+  assert.match(CODE, /\{\(!hyd \|\| sibs\.some\(\(s\) => s\.publishes && s\.rec\)\) && <article class="card" data-v2-card="brief"/, 'Hyderabad needs an area record for the brief button; every other city always has it');
+  assert.ok(/data-v2-card="brief"[\s\S]*Open the \{unit\} brief →<\/a>\s*<\/article>\}/.test(CODE), 'the brief card closes with its condition');
 });
 
 test('#report-link: exactly one, outside the per-sibling blocks, with v1\'s download attribute and href pattern', () => {

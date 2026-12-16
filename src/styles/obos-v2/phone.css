@@ -150,6 +150,8 @@ html[data-ui="v2"] .obos-v2 .rnudge .rn-x { width: 44px; height: 44px; min-width
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] #bcT small { margin: 0; font-size: 9.5px; letter-spacing: -0.01em; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-stats dt { letter-spacing: 0.03em; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-sol { display: block; border-top: 1px solid var(--line); padding-top: 6px; }
+  /* HYDERABAD ONLY: the peek keeps the "Rooftop solar" heading and its SCREENED chip, because the height badge sits above the solar figures and, with no heading, read as the figures' own tier. Kolkata's peek is as it was. */
+  html[data-ui="v2"] .obos-v2[data-phone][data-area^="in/hyderabad/"] #bcard[data-peek="1"] #bcSol > .bc-h { display: flex; margin: 0 0 4px; font-size: 12px; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-sol > dl { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4px 12px; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-sol > dl > .sol-kwp { grid-column: 1; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-sol > dl > .interval { grid-column: 2; padding: 0; background: transparent; gap: 2px 10px; }

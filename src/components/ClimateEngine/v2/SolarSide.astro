@@ -3,8 +3,12 @@
 // The side panel's Solar body. Its ids are the ones the app paints (heat-map-app.ts :1297–1340, :1409–1427): copied from the v1 stage's
 // pane-body (:297–343) with their text verbatim. #solPaneBlock and #solPanePay live in SolarCards.astro, so no id is in the tree twice.
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
+import { areaNoun, HEIGHT_CAVEAT } from '../../../scripts/climate-engine/solar-copy.ts';
+import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
+const noun = areaNoun(scope.city.id);              // "ward" for Kolkata, "area" elsewhere
+const hasBasis = costBasisFor(scope.city.id) !== null;   // no basis: no assumed rate, the box starts empty and the reader's own rate is the only one shown
 ---
 <div class="sp-body" data-side-pane="solar">
   <div class="sp-head">
@@ -19,15 +23,17 @@ const { scope } = Astro.props;
     <Fragment>
       <p class="sl-sum" id="solPaneSum">Loading the rooftop-solar screen…</p>
       <div class="sl-tariff">
-        <label for="solTariff"><span class="micro">Tariff · assumed</span>Change it</label>
-        <span class="sl-tin"><span class="sym-cur" id="solCur" aria-hidden="true"></span><input id="solTariff" type="number" inputmode="decimal" min="0" step="0.25" value="8.00" aria-describedby="solTariffNote"><span class="u">/ kWh</span></span>
+        {hasBasis
+          ? <label for="solTariff"><span class="micro">Tariff · assumed</span>Change it</label>
+          : <label for="solTariff"><span class="micro">Your tariff</span>Enter a rate</label>}
+        <span class="sl-tin"><span class="sym-cur" id="solCur" aria-hidden="true"></span><input id="solTariff" type="number" inputmode="decimal" min="0" step="0.25" value={hasBasis ? '8.00' : ''} aria-describedby="solTariffNote"><span class="u">/ kWh</span></span>
       </div>
       {/* THE UTILITY IS NAMED ONLY WHERE ITS TARIFF WAS SOURCED. CESC is Kolkata's DISCOM; Bengaluru's is BESCOM, whose slabs are not sourced,
           so the other city asserts no rate rather than guessing one. (v1 stage :318–328, verbatim.)
           ponytail: a city-id test, because one city has the datum and one does not. It becomes a registry field the moment a second tariff is sourced. */}
       <p class="foot sl-note" id="solTariffNote">{scope.city.id === 'kolkata'
         ? 'CESC domestic slabs run 4.07–9.21 per unit (2025-26 tariff order); a solar unit displaces the top of the bill. Not a rate we assert.'
-        : 'No local tariff is sourced for this city yet, so the box above is an assumption you should change. Not a rate we assert.'}</p>
+        : 'No local tariff is sourced for this city yet, so the box above starts empty. Enter your own rate to see what the yield would be worth; it is your rate, not one we assert.'}</p>
       <div class="sl-listh"><span class="micro">Best roofs by annual yield</span><span class="foot">kWh/yr</span></div>
       <div class="roofs-scroll">
         <table class="roofs" aria-label="The ten best roofs by annual yield; each row selects its building on the map">
@@ -35,7 +41,8 @@ const { scope } = Astro.props;
           <tbody id="solList"></tbody>
         </table>
       </div>
-      <p class="foot sl-note">Yield uses NASA POWER irradiance and a Mumbai packing factor; shading is computed from this ward's own geometry and canopy, and the mask rule is its largest uncertainty — "at least" is the strict-mask floor. Screening only.</p>
+      <p class="foot sl-note">Yield uses NASA POWER irradiance and a Mumbai packing factor; shading is computed from this {noun}'s own geometry and canopy, and the mask rule is its largest uncertainty — "at least" is the strict-mask floor. Screening only.</p>
+      {scope.city.id === 'hyderabad' && <p class="foot sl-note" id="solHeightNote">{HEIGHT_CAVEAT}</p>}
       <a class="sl-csv" id="solCsv" href="#" download><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download roof list · CSV</a>
     </Fragment>
     ) : (
