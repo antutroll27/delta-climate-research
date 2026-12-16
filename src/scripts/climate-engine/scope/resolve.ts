@@ -39,6 +39,7 @@ import { REGISTRY, splitKey, AREA_KEYS, type AreaKey, type CityKey } from './reg
 import { renderableWardById as wardById } from '../../../data/wards.ts';
 import { calledWard } from '../../../data/cities.ts';
 import type { ClimateConstants, Costs } from '../types.ts';
+import { fmtMoneyOrNone, NO_LOCAL_COST_BASIS_LINE } from '../money.ts';
 
 /* Re-exported so a consumer needs ONE import to take a scope apart. They are
    DECLARED in ../types.ts — see the header — and re-exported, never re-declared;
@@ -350,6 +351,15 @@ function warmingFor(countryId: string, pathway: string | null): Warming {
   });
 }
 
+/**
+ * CITIES THAT HAVE NO COST BASIS OF THEIR OWN, by "country/city". Unit costs are a COUNTRY fact in the registry (India's INR 150 per m2 of roof, 1,500 per tree,
+ * 15,000,000 per hectare of park, 9,500 per m2 of facade, docs/heat-map-intervention-model.md section 5), so every Indian city used to inherit them. Those are generic
+ * national rates, and the one city whose own prices are sourced is Kolkata (solar-cost.ts holds a basis for no other). Hyderabad is listed so that Compare and the brief
+ * print "No local cost basis yet" there instead of a rupee figure that reads as Hyderabad's price. Bengaluru is NOT listed: its pairs are frozen (see compare-v2.ts) and
+ * still print the India figures. Kolkata is never listed.
+ */
+const CITIES_WITHOUT_COST_BASIS: readonly string[] = ['in/hyderabad'];
+
 function build(key: AreaKey): ResolvedScope {
   const { country: countryId, city: cityId, area: areaId } = splitKey(key);
   const countryEntry = COUNTRIES[countryId];
@@ -383,7 +393,7 @@ function build(key: AreaKey): ResolvedScope {
       /* Kept as declared, INCLUDING the null. Substituting a zero-valued Costs for
          a country that has adopted none would put a budget of nothing on screen —
          see ClimateConstants.costs and `requireCosts` below. */
-      costs: countryEntry.costs,
+      costs: CITIES_WITHOUT_COST_BASIS.includes(`${countryId}/${cityId}`) ? null : countryEntry.costs,
       /* Kept as declared, INCLUDING the null: null is "no floor", and a number
          substituted for it would move that country's colours. */
       rampHotFloorC: countryEntry.rampHotFloorC,
@@ -425,6 +435,17 @@ export function resolve(key: AreaKey): ResolvedScope {
  */
 export function costsOrNull(scope: ResolvedScope): Costs | null {
   return scope.climate.costs;
+}
+
+/**
+ * A capital figure for the readout of the scope's OWN area, or the sentence that stands in for it. A country with no cost basis says so by name (the Netherlands:
+ * "No cost basis for Netherlands yet"); a city with none inside a country that has one (Hyderabad, CITIES_WITHOUT_COST_BASIS) says "No local cost basis yet", because
+ * naming the country there would be false. Kolkata, with prices, formats the figure exactly as `fmtMoneyOrNone` does.
+ */
+export function capitalOrNone(amount: number | null, scope: ResolvedScope): string {
+  const costs = scope.climate.costs;
+  if (costs === null && COUNTRIES[scope.country.id].costs !== null) return NO_LOCAL_COST_BASIS_LINE;
+  return fmtMoneyOrNone(amount, costs, scope.country.name);
 }
 
 /**

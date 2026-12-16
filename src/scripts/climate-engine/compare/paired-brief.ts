@@ -1,5 +1,4 @@
-import { fmtMoneyOrNone } from '../money.ts';
-import { resolve, costsOrNull } from '../scope/resolve.ts';
+import { resolve, capitalOrNone } from '../scope/resolve.ts';
 import { createPairedScenarioClient } from './paired-client.ts';
 import { statsOverLabel, type PairedResult, type WardScenarioResult } from './paired-protocol.ts';
 import { parsePairedScenario, serializePairedScenario } from '../scenario/scenario-url.ts';
@@ -42,7 +41,7 @@ export function mountPairedBrief(): () => void {
        resolves the same key to the same frozen object. So the label cannot name a
        currency other than the one the arithmetic used. The ₹ that stood here could,
        and did: it was a literal, and it survived the country becoming data. */
-    set(`[data-value="${slot}-cost"]`, fmtMoneyOrNone(result.capitalCost, costsOrNull(scope), scope.country.name));
+    set(`[data-value="${slot}-cost"]`, capitalOrNone(result.capitalCost, scope));
   };
   root.setAttribute('aria-busy', 'true');
   void client.run(state).then((result: PairedResult) => {
