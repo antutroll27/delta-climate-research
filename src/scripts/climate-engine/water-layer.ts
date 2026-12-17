@@ -7,19 +7,10 @@
  * measured and made agreement with ECOSTRESS worse (docs/evidence/known-limitations.md
  * §7). An earlier version of this header said that gate was opened; it was closed again.
  *
- * WHAT MAKES IT READ AS WATER AND NOT A BLUE HOLE. Three things, all derived
- * from geometry alone — no bathymetry, no API, nothing invented:
- *
- *   depth      water-depth.ts turns distance-from-shore into a field, so large
- *              bodies darken toward their middles and tanks stay shallow. The
- *              same field, quantised, gives the cut-paper contour bands.
- *   ripples    two crossed wave trains, plus a third for glint. Rivers drift
- *              their whole pattern downstream; still water shimmers in place.
- *   light      an analytic normal from those waves, lit by a sun direction and
- *              viewed from the map's own camera, giving a specular streak that
- *              swings as you orbit. That is the "reflection" — a real one needs
- *              a render-to-texture pass this shared GL context has no room for,
- *              and at this scale a moving highlight sells it better anyway.
+ * Distance to the bank approximates depth for colour only. The default
+ * surface samples one filtered slope tile at several world scales and reflects
+ * the sky and sun using the same perspective centre as the building facades.
+ * No extra scene capture, simulation step or per-frame texture update.
  *
  * THE ANIMATION RIDES EXISTING REPAINTS. No rAF of its own: the caller advances
  * uTime inside the MapLibre custom-layer render callback, which runs when the
@@ -30,6 +21,7 @@
  * One mesh, one draw call: rings become ShapeGeometries, merged.
  */
 import * as THREE from 'three';
+import { rippleTexture } from './water-ripples';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WaterData } from './heat-map-model';
 import { buildDepthField, openLines, waterFieldM } from './water-depth';
@@ -42,6 +34,7 @@ import { CLAY } from './explore/look';
  * Absent — `?look=classic` — the classic shader is used unchanged.
  */
 export interface WaterLook {
+  eye: { value: THREE.Vector4 };
   studio: { value: number };
   /** unit vector, scene frame (+x east, +y up, +z north) — the real sun */
   sun: { value: THREE.Vector3 };
@@ -54,7 +47,7 @@ export interface WaterLook {
 export interface WaterLayer {
   readonly mesh: THREE.Mesh;
   /** advance the shimmer; call from the render loop with seconds */
-  setTime(seconds: number): void;
+  setTime(seconds: number, windSpeed?: number, windFrom?: number): void;
   /** point the specular streak — bearing and pitch in degrees, from the map */
   setView(bearingDeg: number, pitchDeg: number): void;
   dispose(): void;
@@ -73,8 +66,9 @@ export const WATER_LINE_WIDTH_M = 3;
 const VERT = /* glsl */ `
   attribute float aFlow;
   varying vec2 vPos;
-  varying float vFlow;
+  varying float vFlow, vLevel;
   void main() {
+    vLevel = position.y;
     vPos = vec2(position.x, position.z);
     vFlow = aFlow;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -181,51 +175,52 @@ const FRAG_CLASSIC = /* glsl */ `
                 water edge is soft against the ground instead of cut out. */
 const FRAG = /* glsl */ `
   precision highp float;
-  uniform sampler2D tDepth;
+  uniform sampler2D tDepth, tRipple;
+  uniform vec4 uEye;
+  uniform vec3 uWind;
   uniform float uTime, uGrow, uFieldSize, uStudio, uHaze, uMaxDistM, uKS;
   uniform vec3 uView, uSun, uSky, uHazeCol;
   uniform vec3 uShallowS, uDeepS;
   varying vec2 vPos;
-  varying float vFlow;
+  varying float vFlow, vLevel;
   ${HAZE_GLSL}
-  const vec3 SHALLOW_D = vec3(0.420, 0.760, 0.740);
-  const vec3 DEEP_D    = vec3(0.045, 0.300, 0.340);
-
-  float waves(vec2 p, float t, out vec2 slope) {
-    float a = sin(p.x * 1.7 + p.y * 2.3 + t * 1.05);
-    float b = sin(p.x * 2.9 - p.y * 1.3 - t * 0.65 + 1.7);
-    slope = vec2(
-      1.7 * cos(p.x * 1.7 + p.y * 2.3 + t * 1.05) + 2.9 * cos(p.x * 2.9 - p.y * 1.3 - t * 0.65 + 1.7),
-      2.3 * cos(p.x * 1.7 + p.y * 2.3 + t * 1.05) - 1.3 * cos(p.x * 2.9 - p.y * 1.3 - t * 0.65 + 1.7)
-    );
-    return (a + b) * 0.5;
-  }
-
   void main() {
-    vec2 uv = vPos / uFieldSize + 0.5;
-    float depth = texture2D(tDepth, uv).r;
-    vec2 p = vPos * 0.085;
-    p.y += uTime * 0.32 * vFlow;
-    vec2 slope;
-    waves(p, uTime, slope);
-    float chop = mix(1.0, 0.45, depth);
+    float dM = texture2D(tDepth, vPos / uFieldSize + 0.5).r * uMaxDistM;
     bool stu = uStudio > 0.5;
+    float absorb = 1.0 - exp(-dM / (stu ? uKS : 24.0));
+    vec3 bank = stu ? uShallowS : vec3(0.18, 0.46, 0.48);
+    vec3 basin = stu ? uDeepS : vec3(0.028, 0.185, 0.235);
+    vec3 col = mix(bank, basin, absorb);
 
-    /* Beer–Lambert on METRES from shore (the field is normalised to the ward's
-       widest water; uMaxDistM undoes that), so a tank and a river shelve alike:
-       the colour has sunk ~63 % by 18 m out, wherever that water is. */
-    float dM = depth * uMaxDistM;
-    float absorb = 1.0 - exp(-dM / (stu ? uKS : 18.0));
-    vec3 col = mix(stu ? uShallowS : SHALLOW_D, stu ? uDeepS : DEEP_D, absorb);
-
-    vec3 n = normalize(vec3(-slope.x * 0.03 * chop, 1.0, -slope.y * 0.03 * chop));
-    vec3 v = normalize(uView);
-    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    col = mix(col, uSky, clamp(fres * (stu ? 0.55 : 0.7), 0.0, 0.5));
+    // Broad wind streaks, crossing ripples and fine glints. Different headings
+    // and drift speeds hide tiling. Mip filtering suppresses subpixel detail
+    // at city scale and when the camera looks along the surface.
+    // The second row points upwind. Increasing the sample coordinate
+    // therefore carries the visible crests downwind.
+    mat2 basis = mat2(uWind.y, uWind.x, -uWind.x, uWind.y);
+    vec2 p = basis * vPos + vec2(0.0, uTime * 1.4 * vFlow);
+    mat2 wind = mat2(0.96, -0.28, 0.28, 0.96);
+    vec2 q = wind * p;
+    vec2 swell = texture2D(tRipple, (q + uTime * vec2(0.7, 1.9)) / vec2(830.0, 320.0)).rg - 0.5;
+    vec2 wave = texture2D(tRipple, (p + uTime * vec2(-0.5, 0.87)) / vec2(157.0, 63.0)).rg - 0.5;
+    vec2 fine = texture2D(tRipple, (q + uTime * vec2(0.19, 0.46)) / vec2(27.0, 12.0)).rg - 0.5;
+    vec2 slope = ((swell * 0.19 + fine * 0.31) * wind + wave * 0.26)
+               * vec2(0.56, 1.0) * mix(0.55, 1.0, absorb);
+    slope = (slope * basis) * uWind.z;
+    vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+    vec3 v = uEye.w == 0.0 ? uView : normalize(uEye.xyz - vec3(vPos.x, vLevel, vPos.y));
+    vec3 reflected = reflect(-v, n);
+    float grazing = 1.0 - clamp(dot(n, v), 0.0, 1.0);
+    float fres = 0.025 + 0.975 * grazing * grazing * grazing * grazing * grazing;
+    float horizon = 1.0 - smoothstep(0.0, 0.95, reflected.y);
+    vec3 sky = mix(uSky * vec3(0.47, 0.66, 0.86), uSky, horizon);
+    float exposure = smoothstep(0.0, 15.0, dM);
+    col = mix(col, sky, (0.09 + 0.24 * horizon + 0.56 * fres) * mix(0.45, 1.0, exposure));
 
     vec3 sun = normalize(uSun);
-    float spec = pow(max(dot(reflect(-sun, n), v), 0.0), 60.0);
-    col += (stu ? vec3(0.98, 0.98, 0.95) : vec3(0.85, 0.97, 0.95)) * spec * (stu ? 0.30 : 0.45) * smoothstep(0.0, 0.25, sun.y);
+    float alignSun = clamp(dot(reflected, sun), 0.0, 1.0);
+    float glint = 0.12 * pow(alignSun, 18.0) + 0.52 * pow(alignSun, 240.0);
+    col += vec3(1.0, 0.96, 0.85) * glint * smoothstep(0.0, 0.25, sun.y) * mix(0.25, 1.0, exposure);
 
     col = mix(col, uHazeCol, lookHaze() * uHaze);
     /* The margin fades in over its first ~5 m, so the edge is soft, not cut. */
@@ -313,7 +308,10 @@ export function createWaterLayer(
   if (!merged) return null;
 
   const tDepth = depthTexture(data);
+  const ripples = look ? rippleTexture() : null;
   const timeU = { value: 0 };
+  const windU = { value: new THREE.Vector3(0, 1, 1) };
+  let lastHeading = 0;
   const viewU = { value: new THREE.Vector3(0, 1, 0) };
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -323,6 +321,7 @@ export function createWaterLayer(
       uFieldSize: { value: waterFieldM(data) },
       uView: viewU,
       ...(look ? {
+        tRipple: { value: ripples }, uEye: look.eye, uWind: windU,
         uMaxDistM: { value: Math.max(1, tDepth.maxDistM ?? 1) },
         uStudio: look.studio, uSun: look.sun, uSky: look.sky, uHaze: look.haze, uHazeCol: look.hazeCol,
         /* Clay: a soft teal-green shallows into a deep teal (CLAY.water*). */
@@ -342,7 +341,18 @@ export function createWaterLayer(
 
   return {
     mesh,
-    setTime(seconds: number) { timeU.value = seconds; },
+    setTime(seconds: number, speed = 3, heading = 0) {
+      timeU.value = seconds;
+      if (!ripples) return;
+      if (heading !== lastHeading) {
+        const radians = heading * Math.PI / 180;
+        windU.value.x = Math.sin(radians);
+        windU.value.y = Math.cos(radians);
+        lastHeading = heading;
+      }
+      // Keep a faint surface in still air and cap roughness during gusts.
+      windU.value.z = 0.55 + 0.15 * Math.min(6, Math.max(0, speed));
+    },
     setView(bearingDeg: number, pitchDeg: number) {
       /* The map's camera as a direction in the scene's frame. Pitch 0 looks
          straight down, so the vertical component is cos(pitch). Taken from the
@@ -356,6 +366,6 @@ export function createWaterLayer(
         -Math.cos(bearing) * Math.sin(pitch),
       ).normalize();
     },
-    dispose() { merged.dispose(); material.dispose(); tDepth.dispose(); },
+    dispose() { merged.dispose(); material.dispose(); tDepth.dispose(); ripples?.dispose(); },
   };
 }

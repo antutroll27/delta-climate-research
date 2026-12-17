@@ -603,7 +603,10 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     if (Math.abs(eye.w) > 1e-12) eye.multiplyScalar(1 / eye.w);
     if (this.water) {
       this.water.setView(this.options.map.getBearing(), this.options.map.getPitch());
-      if (!this.options.reducedMotion) this.water.setTime(performance.now() / 1000);
+      if (!this.options.reducedMotion) {
+        const weather = this.visual.live;
+        this.water.setTime(performance.now() / 1000, weather?.wind, weather?.windFrom);
+      }
     }
     if (this.veg && !this.options.reducedMotion) {
       const w = this.visual.live;
@@ -670,7 +673,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
        `?look=classic`, which makes each layer take its classic shader. */
     const look = CLASSIC
       ? undefined
-      : { studio: this.studio, sun: this.sunDir, sky: this.skyCol, haze: this.haze, hazeCol: this.hazeCol };
+      : { studio: this.studio, eye: this.facadeEye, sun: this.sunDir, sky: this.skyCol, haze: this.haze, hazeCol: this.hazeCol };
     if (this.water) { this.scene.remove(this.water.mesh); this.water.dispose(); this.water = null; }
     const water = createWaterLayer(bundle.water, this.grow, (x, y) => terrainDrawAt(bundle.terrain, x, y), look);
     if (water) { this.water = water; this.scene.add(water.mesh); }
