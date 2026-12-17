@@ -154,3 +154,11 @@ html[data-ui="v2"] .obos-v2 .svmodal-viewer { width: 100%; height: 100%; }
 html[data-ui="v2"] .obos-v2 .svmodal-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--well-2); color: var(--ink-1); cursor: pointer; font-size: 15px; }
 html[data-ui="v2"] .obos-v2 .svmodal-credit { position: absolute; left: 10px; bottom: 8px; z-index: 2; padding: 4px 9px; border-radius: 99px; font: 400 10.5px/1.3 var(--sans); color: var(--ink-2); background: var(--glass-fallback); }
 html[data-ui="v2"] .obos-v2 .svmodal-credit a { color: inherit; text-underline-offset: 2px; }
+
+html[data-ui="v2"] .obos-v2 #bcard #bcInspect {
+  display:flex; gap:8px; align-items:center; justify-content:center; width:100%; height:38px; margin:0 0 12px;
+}
+/* Desktop: every pixel here counts. At 1440 x 900 the docked card has 746 px, and one more sends it off the right edge (obos-v2-onmap-card.spec.ts, flat map). */
+html[data-ui="v2"] .obos-v2:not([data-phone]) #bcard #bcInspect { height:34px; margin-bottom:6px; }
+html[data-ui="v2"] .obos-v2 #bcard .bc-sol[data-notroof] #bcInspect,
+html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] #bcInspect { display:none; }

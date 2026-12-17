@@ -2030,7 +2030,7 @@ test('the payback CSV carries the estimate tag on every row (audit fix 1)', asyn
      assumptions AND the tag, or a downloaded year-by-year sheet travels as a bare figure. */
   const controller = await readFile(new URL(
     '../../src/scripts/climate-engine/solar-payback-sheet.ts', import.meta.url), 'utf8');
-  assert.match(controller, /roiCsv\(r, `\$\{assume\(r, size\)\} · \$\{ESTIMATE_TAG\}`\)/,
+  assert.match(controller, /roiCsv\(r, `\$\{assume\(r, size, assumptions\)\} · \$\{ESTIMATE_TAG\}`\)/,
     "the sheet's CSV is built without the estimate tag beside its assumptions");
 });
 
@@ -2060,13 +2060,13 @@ test('stronger payback guards: the brief tags its assumptions, the sheet paints 
   /* the expression itself, not the import: an imported tag nobody prints satisfies /ESTIMATE_TAG/ */
   assert.match(app, /payAssume\.textContent = `\$\{pay\.assume\} · \$\{ESTIMATE_TAG\}`;/,
     "the brief's #brPayAssume prints the assumptions without the estimate tag");
-  assert.match(controller, /setText\('spAssume', assume\(r, size\)\);/, 'the sheet never paints #spAssume');
+  assert.match(controller, /setText\('spAssume', assume\(r, size, assumptions\)\);/, 'the sheet never paints #spAssume');
   /* M3c: the FINITE path paints it too, not only the out-of-range branch above it */
   const guardAt = controller.indexOf('if (!roiFinite(r)) {');
   const finiteFrom = controller.indexOf('return;\n    }', guardAt);
   const finitePath = controller.slice(finiteFrom, controller.indexOf('function setSize', finiteFrom));
   assert.ok(guardAt > 0 && finiteFrom > guardAt, 'the sheet has no roiFinite branch to read past');
-  assert.match(finitePath, /setText\('spAssume', assume\(r, size\)\);/, 'the sheet paints a finite payback without #spAssume');
+  assert.match(finitePath, /setText\('spAssume', assume\(r, size, assumptions\)\);/, 'the sheet paints a finite payback without #spAssume');
   /* M3b: the brief SHOWS the assumptions it writes (the row is born hidden) */
   assert.match(app, /if \(pay\) \{ payAssume\.textContent = `[^`]*`; payAssume\.removeAttribute\('hidden'\); \}/,
     "the brief writes #brPayAssume but never un-hides it");

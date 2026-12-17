@@ -14,7 +14,7 @@ import {
 import { prefetchPlan, wardFiles } from '../../src/scripts/climate-engine/ward-prefetch.ts';
 import { REGISTRY } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { NO_SOLAR_REASON } from '../../src/scripts/climate-engine/v2/sections.ts';
-import { costBasisFor } from '../../src/scripts/climate-engine/solar-cost.ts';
+import { costBasisFor, paybackBasisFor } from '../../src/scripts/climate-engine/solar-cost.ts';
 
 /** THE AREAS THAT SHIP: one explicit list a person edits for a partial release (tests/fixtures/hyderabad-shipping-areas.json). Never derived from the files on disk. */
 const SHIPPING = JSON.parse(readFileSync('tests/fixtures/hyderabad-shipping-areas.json', 'utf8')).areas;
@@ -111,10 +111,12 @@ test('M5: an area with no declared pv disables the Solar item with a reason; "pa
   const rail = readFileSync('src/components/ClimateEngine/v2/RailV2.astro', 'utf8');
   assert.match(rail, /disabled=\{off \|\| why !== undefined\} title=\{off \? `Nothing ships for \$\{areaName\}` : why \?\? label\}/);
   const card = readFileSync('src/components/ClimateEngine/v2/BuildingCardV2.astro', 'utf8');
-  assert.match(card, /const hasBasis = costBasisFor\(scope\.city\.id\) !== null;\s*const promisesPayback = declaresOptional\(scope\.key, 'pv'\) && hasBasis;/);
+  assert.match(card, /const hasBasis = paybackBasisFor\(scope\.city\.id\) !== null;/);
+  assert.match(card, /const promisesPayback = declaresOptional\(scope\.key, 'pv'\) && hasBasis;/);
   assert.match(card, /\{promisesPayback \? 'All details and payback' : 'All details'\}/);
   assert.notEqual(costBasisFor('kolkata'), null, 'Kolkata keeps its payback wording');
-  assert.equal(costBasisFor('hyderabad'), null, 'Hyderabad has no cost basis, so no payback is promised anywhere');
+  assert.equal(costBasisFor('hyderabad'), null, 'Hyderabad has no default electricity rate');
+  assert.equal(paybackBasisFor('hyderabad')?.city, 'hyderabad');
   for (const k of FROZEN) assert.equal(declaresOptional(k, 'pv'), true, `${k}: the Solar item as before`);
   for (const k of HYD) assert.equal(declaresOptional(k, 'pv'), true, k);
 });

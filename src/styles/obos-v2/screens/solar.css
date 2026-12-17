@@ -77,45 +77,46 @@ html[data-ui="v2"] .obos-v2 .sl-ward[hidden] { display: none; }
 html[data-ui="v2"] .obos-v2[data-section="solar"] #legend [data-v2-card="ward-payback"]:has(> #solPanePay[hidden]) { display: none; }
 html[data-ui="v2"] .obos-v2 .sl-assume { margin-top: 10px; font-size: 11px; line-height: 1.5; color: var(--ink-2); }
 
-/* ───────────── the payback sheet (#solPay), spec §3.10: a right-anchored .sheet card over the column ───────────── */
-html[data-ui="v2"] .obos-v2 #solPay { position: absolute; inset: auto; right: 16px; top: 64px; bottom: 16px; width: 360px; max-height: none; overflow-y: auto; z-index: 91;
-  padding: 0; border-radius: 22px; font: 400 13px/1.45 var(--sans); display: flex; flex-direction: column; scrollbar-width: thin; overscroll-behavior: contain;
-  scroll-padding: 64px 0 52px; }
-html[data-ui="v2"] .obos-v2 #solPay[hidden] { display: none; }
-/* the head stays in view: the app focuses #spClose (the last control) on open, which scrolls a tall sheet to its foot, and the tag must not scroll away */
-html[data-ui="v2"] .obos-v2 #solPay .sp-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin: 0;
-  padding: 14px 16px 8px; border: 0; background: var(--card); }
-html[data-ui="v2"] .obos-v2 #solPay .sp-head h2 { font: 500 16px/1.2 var(--sans); letter-spacing: -0.01em; margin: 0; }
-html[data-ui="v2"] .obos-v2 #solPay #spTag { align-self: flex-start; margin: 2px 0 0; border: 0; padding: 1px 7px 1px 5px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; color: var(--ink-2); line-height: 1.6; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-sec { display: flex; flex-direction: column; gap: 3px; margin: 0 16px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-head + .sp-sec { margin-top: 0; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-sec > label.sp-k:not(:first-child) { margin-top: 8px; }
-html[data-ui="v2"] .obos-v2 #solPay #spBill { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-k { font: var(--micro-weight) var(--micro-size)/1.35 var(--sans); letter-spacing: var(--micro-ls); text-transform: uppercase; color: var(--ink-3); padding: 0; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-note { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-3); }
-html[data-ui="v2"] .obos-v2 #solPay .sp-note.sp-warn { margin-top: 6px; padding: 9px 11px; border-radius: 12px; background: var(--well); color: var(--ink-1); }
-html[data-ui="v2"] .obos-v2 #solPay .sp-note[hidden] { display: none; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-owner label { display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 0 0; min-height: 24px; font-size: 12.5px; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-size { display: flex; align-items: center; gap: 8px; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-size #spSize { flex: 1 1 auto; min-width: 0; }
-html[data-ui="v2"] .obos-v2 #solPay input[type="range"], html[data-ui="v2"] .obos-v2 #solPay input[type="radio"] { accent-color: var(--ink-1); min-height: 24px; }
-html[data-ui="v2"] .obos-v2 #solPay :is(.sp-pair input, #spTariff, #spUnits, #spSizeNum) { width: 7.5em; min-height: 28px; font: 500 13px var(--sans); font-variant-numeric: tabular-nums;
-  background: var(--well); color: var(--ink-1); border: 1px solid var(--line); border-radius: 10px; padding: 3px 9px; }
-html[data-ui="v2"] .obos-v2 #solPay #spSizeNum { width: 5.5em; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-pair { display: flex; align-items: center; gap: 6px; }
-html[data-ui="v2"] .obos-v2 #solPay input[aria-invalid="true"] { border-color: var(--ink-1); box-shadow: inset 0 0 0 1px var(--ink-1); }
-html[data-ui="v2"] .obos-v2 #solPay .sp-res { display: flex; flex-direction: column; gap: 8px; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-big { display: block; margin-top: 4px; font: 300 28px/1.05 var(--sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--ink-1); }
-html[data-ui="v2"] .obos-v2 #solPay .sp-big.is-words { font: 400 13px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink-1); }
-html[data-ui="v2"] .obos-v2 #solPay .sp-assume { margin: 2px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-2); }
-/* the button row is sticky: the app focuses #spClose on open, so with Close in view at scrollTop 0 the focus scrolls nothing (B-S6 audit F1) */
-html[data-ui="v2"] .obos-v2 #solPay .sp-btns { position: sticky; bottom: 0; z-index: 1; margin-top: auto; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 16px 14px; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-btns :is(.bc-brief, .sb-x) { position: static; display: inline-flex; align-items: center; justify-content: center; margin: 0; min-height: 30px; padding: 0 10px; border: 0;
-  border-radius: 99px; background: var(--well); color: var(--ink-1); font: 500 11.5px/1 var(--sans); letter-spacing: 0; text-transform: none; text-decoration: none; cursor: pointer; white-space: nowrap; }
-html[data-ui="v2"] .obos-v2 #solPay .sp-btns #spPrint { background: var(--ink-1); color: var(--on-ink); }
-html[data-ui="v2"] .obos-v2 #solPay .sp-btns .sb-x { margin-left: auto; }
-@media (max-width: 700px) {
-  html[data-ui="v2"] .obos-v2 #solPay { inset: 0; width: auto; border-radius: 0; }
+/* Payback. Keep controls and their results together on wide screens. */
+html[data-ui="v2"] .obos-v2 #solPay { position: absolute; inset: 16px 16px 16px auto; width:min(844px,96%); max-height:none; overflow:auto; z-index:91; padding:0; border-radius:22px; font:400 13px/1.45 var(--sans); scrollbar-width: thin; overscroll-behavior:contain; scroll-padding: 64px 0 52px; }
+html[data-ui="v2"] .obos-v2 #solPay [hidden] { display:none }
+html[data-ui="v2"] .obos-v2 #solPay .sp-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:12px; margin:0; padding:14px 20px; background:var(--card) }
+html[data-ui="v2"] .obos-v2 #solPay h2 { margin:0 0 3px; font-size:21px }
+html[data-ui="v2"] .obos-v2 #solPay #spClose { margin-left:auto; height:38px; padding:0 14px }
+html[data-ui="v2"] .obos-v2 #solPay .sp-grid { display:grid; grid-template-columns:minmax(0, .92fr) minmax(0,1.08fr); grid-template-rows:auto 1fr; gap:0 20px; padding:16px 20px 0 }
+html[data-ui="v2"] .obos-v2 #solPay .sp-sec { display:flex; flex-direction:column; gap:5px; min-width:0; padding:0 0 14px; border:0; margin:0 }
+html[data-ui="v2"] .obos-v2 #solPay .sp-k { color:var(--ink-2); font-size:13px; font-weight:500; padding:0 }
+html[data-ui="v2"] .obos-v2 #solPay .sp-note { margin:0; font-size:12px; line-height:1.45; color:var(--ink-3) }
+html[data-ui="v2"] .obos-v2 #solPay .sp-warn { color:var(--ink-1); padding:9px; background:var(--well); border-radius:12px }
+html[data-ui="v2"] .obos-v2 #solPay #spBill { display:grid; gap:5px; margin-top:8px }
+html[data-ui="v2"] .obos-v2 #solPay .sp-owner label { display:flex; align-items:center; gap:8px; min-height:29px; cursor:pointer }
+html[data-ui="v2"] .obos-v2 #solPay :is(.sp-pair,.sp-size) { display:flex; align-items:center; gap:8px }
+html[data-ui="v2"] .obos-v2 #solPay input { accent-color:var(--ink-1); min-width:0; font-variant-numeric:tabular-nums }
+html[data-ui="v2"] .obos-v2 #solPay input[type=range] { flex:1; height:28px; cursor:pointer }
+html[data-ui="v2"] .obos-v2 #solPay input[type=number] { background:var(--well); color:var(--ink-1); border:1px solid var(--line); border-radius:12px; font:400 21px/1.2 var(--sans); letter-spacing:-.02em; padding:9px 12px; width:100% }
+html[data-ui="v2"] .obos-v2 #solPay input::placeholder { color:var(--ink-3); font-size:16px }
+html[data-ui="v2"] .obos-v2 #solPay #spSizeNum { width:42%; font-size:26px }
+html[data-ui="v2"] .obos-v2 #solPay input[aria-invalid=true] { border-color:var(--ink-1) }
+html[data-ui="v2"] .obos-v2 #solPay .sp-res { grid-area:1/2/3/3; min-width:0 }
+html[data-ui="v2"] .obos-v2 #solPay .sp-panel { background:var(--well); padding:12px 16px 15px; margin-bottom:10px; border-radius:18px; container-type:inline-size }
+html[data-ui="v2"] .obos-v2 #solPay output { display:block; font:300 48px/1.15 var(--sans); letter-spacing:-.045em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+html[data-ui="v2"] .obos-v2 #solPay .sp-money { font-size:clamp(23px,8.5cqw,35px) }
+html[data-ui="v2"] .obos-v2 #solPay .is-words { font:400 17px/1.4 var(--sans); letter-spacing:0; margin-top:4px }
+html[data-ui="v2"] .obos-v2 #solPay [data-years] { margin-top:12px }
+html[data-ui="v2"] .obos-v2 #solPay [data-chart] label { display:flex; gap:12px; align-items:center }
+html[data-ui="v2"] .obos-v2 #solPay [data-payback-values] { color:var(--ink-1); font-size:14px }
+html[data-ui="v2"] .obos-v2 #solPay .sp-assume { padding:0 6px 12px; margin:0; font-size:12px; color:var(--ink-2) }
+html[data-ui="v2"] .obos-v2 #solPay .sp-btns { position: sticky; bottom: 0; background: var(--card); display:flex; gap:8px; flex-wrap:wrap; padding:10px 20px; z-index:1 }
+html[data-ui="v2"] .obos-v2 #solPay .sp-btns:has(#spPrint[hidden] + #spCsv[hidden]) { display:none }
+html[data-ui="v2"] .obos-v2 #solPay .bc-brief { border:0; background:var(--well); color:var(--ink-1); font:500 13px/1.3 var(--sans); text-decoration:none; padding:12px 16px; border-radius:99px; cursor:pointer }
+html[data-ui="v2"] .obos-v2 #solPay #spPrint { background:var(--ink-1); color:var(--on-ink) }
+@media(max-width:740px) {
+  html[data-ui="v2"] .obos-v2 #solPay { inset:0; width:auto; border-radius:0 }
+  html[data-ui="v2"] .obos-v2 #solPay .sp-grid { display:block; padding:12px }
+  html[data-ui="v2"] .obos-v2 #solPay .sp-head { padding:10px 12px; gap:6px }
+  html[data-ui="v2"] .obos-v2 #solPay #spTag { white-space:normal; font-size:9px }
+  html[data-ui="v2"] .obos-v2 #solPay .sp-btns { padding:10px }
+  html[data-ui="v2"] .obos-v2 #solPay .bc-brief { padding:12px; font-size:12px }
 }
 
 /* ───────────── the installer brief (#solBrief) on screen: a centred paper card, ink and paper in every theme ───────────── */
@@ -150,4 +151,35 @@ html[data-ui="v2"] .obos-v2 #solBrief .sb-x { color: var(--print-ink); }
 html[data-ui="v2"] .obos-v2 #solBrief :focus-visible { outline-color: var(--print-ink); }
 @media (max-width: 700px) {
   html[data-ui="v2"] .obos-v2 #solBrief { inset: 0; left: 0; top: 0; transform: none; width: auto; max-height: none; border-radius: 0; }
+}
+
+/* Solar render controls sit inside the existing rooftop panel. */
+@media screen {
+  html[data-ui="v2"] .obos-v2 .atlas-solar:not([hidden]) { display: grid; gap: 6px; margin-top: 12px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-layers { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-layers button { min-height: 28px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-tools { padding: 0 10px; border-radius: 13px; background: var(--tile); font-size: 12px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-tools summary { padding: 7px 0; color: var(--ink-1); cursor: pointer; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-tools[open] { padding-bottom: 10px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; color: var(--ink-2); }
+  html[data-ui="v2"] .obos-v2 .sl-roof-filters select {
+    display: block; width: 100%; min-height: 28px; margin-top: 3px; padding-inline: 5px;
+    color: var(--ink-1); background: var(--well); border: 1px solid var(--line); border-radius: 8px; font: inherit;
+  }
+  html[data-ui="v2"] .obos-v2 .sl-roof-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  html[data-ui="v2"] .obos-v2 .sl-roof-match { margin-block: 8px 4px; }
+  /* Disabled by colour, never by opacity: a faded pill put its label under the contrast floor in the light theme. */
+  html[data-ui="v2"] .obos-v2 .atlas-solar :is(.seg, .sl-roof-actions) button:disabled { background: transparent; color: var(--ink-3); cursor: default; }
+}
+
+@media print {
+  html[data-ui="v2"] .obos-v2 .atlas-solar { display: none; }
+}
+
+/* Keep the camera path clear during the opt-in rooftop tour. */
+@media screen {
+  html[data-ui="v2"] .obos-v2[data-roof-tour-running] :is(#coolTag, #ringNear, #ringFar) { display: none; }
+}
+@media screen and (min-width: 1100px) {
+  html[data-ui="v2"] .obos-v2[data-roof-tour-running] :is(#v2SunCard, #v2WardCard) { visibility: hidden; }
 }

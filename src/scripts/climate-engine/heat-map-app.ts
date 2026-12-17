@@ -58,6 +58,8 @@ import {
   dayOfYearUtc, maplibreSky, representativeSolarHour, skyElevationStep, sunPlacement, wardMonthHour,
 } from './explore/sun-lighting';
 import { createCoreFieldLayer, CORE_FIELD_SOURCE, WARD_OUTLINE_SOURCE } from './explore/core-field-layer';
+import { bindRoofInspector } from './v2/roof-inspector.ts';
+import { bindSolarRelief, filterRoofs, solarCoordinates } from './v2/atlas.ts';
 import { CLASSIC, LAB_HOOK } from './explore/look';
 import { paperStyle } from './explore/look-paper';
 import {
@@ -86,7 +88,7 @@ import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
 import { wardSummary, validatedSentence, unvalidatedRung, noScreenSentence, areaNoun, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf, strictShadeGwh, areaShadeSentence, mappedRoofsText, hyderabadBasis } from './solar-copy.ts';
-import { costBasisFor } from './solar-cost.ts';
+import { costBasisFor, paybackBasisFor } from './solar-cost.ts';
 import { asPvFile, isNotRoof, roofRows } from './pv-file.ts';
 import { CITY_MAP_CREDIT, joinMapCredits } from '../../data/city-credits.ts';
 import { wardRoi, roofMaxKw, MIN_SYSTEM_KW, tariffOk } from './solar-roi.ts';
@@ -678,7 +680,10 @@ export function mountHeatMap(): () => void {
   /* Whether MapLibre has fired `load`. The one thing `syncSky` is allowed to wait
      on — see the note inside it for what happens when it does not. */
   let mapHasLoaded = false;
+  // A render can arrive between setStyle and style.load even after the initial load.
+  let replacingStyle = false;
   function syncSky(): void {
+    if (replacingStyle) return;
     const spec = maplibreSky(
       skyElevationStep(currentSun().placement.elevationDeg),
       (state.live?.cloud ?? 0) / 100,
@@ -1013,9 +1018,10 @@ export function mountHeatMap(): () => void {
   /* THE RATE IS REMEMBERED PER CITY. Kolkata keeps the original key, so a rate a Kolkata reader already saved still works; every other city has
      its own, so a rate typed for one city can never turn up as another's figure. */
   const TARIFF_KEY = splitKey(INITIAL_AREA).city === 'kolkata' ? 'delta:hm-tariff' : `delta:hm-tariff:${splitKey(INITIAL_AREA).city}`;
-  /* The payback cost basis for this page's city (spec 2026-09-30-solar-roi §3.1),
-     or null: no basis means no payback sheet, and the tariff keeps its old default. */
+  // Area-wide figures require a local tariff. A roof scenario can instead
+  // use the rate the reader supplies, with its own city-specific assumptions.
   const SOLAR_BASIS = costBasisFor(splitKey(INITIAL_AREA).city);
+  const ROOF_BASIS = paybackBasisFor(splitKey(INITIAL_AREA).city);
   /* NO COST BASIS, NO RATE: a city whose tariff nobody sourced starts with an EMPTY box and shows no "worth" figure until the reader types
      one (null), and every figure then says it is the rate they entered. Only a city with a sourced basis has a default. */
   const TARIFF_DEFAULT: number | null = SOLAR_BASIS?.tariff.value ?? null;
@@ -1150,10 +1156,11 @@ export function mountHeatMap(): () => void {
        visible but disabled and says why, so the absence is explained rather than silent. */
     const pay = el('bcPay') as HTMLButtonElement | null;
     if (pay) {
-      if (!SOLAR_BASIS) pay.setAttribute('hidden', '');
+      if (!ROOF_BASIS) pay.setAttribute('hidden', '');
       else {
         const small = roofMaxKw(pv, i) < MIN_SYSTEM_KW;
-        pay.textContent = small ? 'Too small for a useful system' : 'Work out payback';
+        pay.textContent = small ? 'Too small for a useful system'
+          : hydSolar() ? 'Calculate payback' : 'Work out payback';
         pay.disabled = small;
         pay.removeAttribute('hidden');
       }
@@ -1212,8 +1219,8 @@ export function mountHeatMap(): () => void {
     worthRow('brRs', tariff !== null);
     if (tariff !== null) setText('brRs', `${solarMoney(pv.kwh[i] * tariff)}/yr at ${solarRate(tariff)} per kWh · ${RATE_SAID}`);
     /* THE PAYBACK, ON PAPER, NEVER WITHOUT ITS ASSUMPTIONS (spec §4 rule 2). */
-    const pay = SOLAR_BASIS && paySheet ? paySheet.summaryFor({ idx: i, pv }) : null;
-    setText('brPay', pay && SOLAR_BASIS ? `${pay.payback} · net over ${SOLAR_BASIS.horizonYears.value} years: ${pay.saving}` : '—');
+    const pay = paySheet?.summaryFor({ idx: i, pv });
+    setText('brPay', pay && ROOF_BASIS ? `${pay.payback} · net over ${ROOF_BASIS.horizonYears.value} years: ${pay.saving}` : '—');
     const payAssume = el('brPayAssume');
     if (payAssume) {
       if (pay) { payAssume.textContent = `${pay.assume} · ${ESTIMATE_TAG}`; payAssume.removeAttribute('hidden'); }
@@ -1537,6 +1544,8 @@ export function mountHeatMap(): () => void {
   function paintSolarPane(pv: PvFile | null) {
     dropCsv();
     setText('solPaneArea', areaName());
+    const controls = document.querySelector<HTMLElement>('.atlas-solar');
+    if (controls) controls.hidden = !pv || CLASSIC;
     const sum = el('solPaneSum'), list = el('solList'), link = el('solCsv') as HTMLAnchorElement | null;
     if (!sum || !list || !link) return;
     if (!pv) {
@@ -1562,10 +1571,12 @@ export function mountHeatMap(): () => void {
       + (wardMask ? ` The ${(pv.kwp.length - (pv.not_roof?.length ?? 0) - n).toLocaleString()} roofs outside the boundary are drawn as context and counted in none of this; the best-roofs list is the ward's, and the download marks every roof <code>in_ward</code>.` : '');
     const byIdx = new Map(registry.map((b) => [b.idx, b] as const));
     /* The ward's ten best, never a neighbour's: the list is "this ward's roofs". */
-    const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]).slice(0, 10);
+    const order = [...rows].sort((a, b) => pv.kwh[b] - pv.kwh[a]);
+    const ranked = filterRoofs(pv, order, ...solarRelief.limits());
+    solarRelief.summary(ranked.length, ranked.reduce((sum, i) => sum + pv.kwh[i], 0));
     /* Hyderabad's prereg (2026-12-15, "What the screen may say"): the strict-mask floor appears wherever the headline loss appears. Kolkata's rows are as they were. */
     const strictFloor = splitKey(state.ward).city === 'hyderabad';
-    list.innerHTML = order.map((i) => {
+    list.innerHTML = ranked.slice(0, 10).map((i) => {
       const meta = byIdx.get(i);
       const area = meta ? Math.round(meta.areaM2) : 0;
       const L = pv.loss[i];
@@ -1650,12 +1661,71 @@ export function mountHeatMap(): () => void {
        Ease there at the current zoom, pitch and bearing; instant under reduced
        motion. */
     const ll = wardLatLon(wardOf(state.ward), b.cx, b.cz);
+    if (solarRelief.tourActive()) {
+      flyToSolarRoof(b, ll);
+      return;
+    }
     /* A row click is an interaction, so it pauses the idle orbit like a touch of the
        map does; the orbit also yields while this ease runs (advanceOrbit). */
     if (cardSink.current) { easeRowToFreeGround(b, ll); return; }
     nudgeOrbit();
     map.easeTo({ center: [ll.lon, ll.lat], duration: reduceMotion ? 0 : 700, essential: true });
   };
+  // The tour owns the camera only while playing. A gesture hands the map
+  // back at its current position. A completed tour returns to its starting view.
+  function captureTourView() {
+    return { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+  }
+  let tourStart: ReturnType<typeof captureTourView> | null = null;
+  let tourArc = 0;
+  function finishSolarTour(interrupted: boolean) {
+    clearTimeout(tourArc);
+    const start = tourStart;
+    tourStart = null;
+    if (!start) return;
+    map.stop();
+    if (interrupted) return;
+    select(null);
+    map.flyTo({ ...start, duration: reduceMotion ? 0 : 1900 });
+    nudgeOrbit();
+  }
+
+  function flyToSolarRoof(b: BuildingMeta, ll: { lat: number; lon: number }) {
+    tourStart ??= captureTourView();
+    orbit = false;
+    clearTimeout(orbitResume);
+    clearTimeout(tourArc);
+    const width = cv.clientWidth, height = cv.clientHeight;
+    const target = cardSink.current?.target(width, height, !!relief);
+    // Fit the footprint around the same centroid used for the building card.
+    let radius = 0;
+    for (let i = 0; i < b.ring.length; i += 2) {
+      radius = Math.max(radius, Math.hypot(b.ring[i] - b.cx, b.ring[i + 1] - b.cz));
+    }
+    const extent = Math.max(35, radius * 2, b.h * 1.6);
+    const sideEdge = stage.querySelector('#v2Side')?.getBoundingClientRect().right ?? 0;
+    const freeWidth = width >= 1100 ? width - sideEdge - 336 : width * .56;
+    const span = Math.min(freeWidth * .84, height * .56);
+    const metresPerPixel = 1 / (512 * maplibregl.MercatorCoordinate.fromLngLat([ll.lon, ll.lat]).meterInMercatorCoordinateUnits());
+    const zoom = Math.min(19.6, Math.log2(metresPerPixel * span / extent));
+    const oblique = mode === 'relief' && !!relief;
+    const pitch = oblique ? 46 : 0;
+    const lift = b.h * Math.sin(pitch * Math.PI / 180) * (2 ** zoom / metresPerPixel);
+    const center: [number, number] = [ll.lon, ll.lat];
+    const bearing = map.getBearing() + (oblique && !reduceMotion ? 22 : 0);
+    const offset: [number, number] = target
+      ? [target.x - width / 2, target.y + lift - height / 2]
+      : [0, lift];
+    map.flyTo({ center, zoom, pitch, bearing, offset, duration: reduceMotion ? 0 : 2100 });
+    if (oblique && !reduceMotion) {
+      tourArc = window.setTimeout(() => {
+        if (selected === b && tourStart) {
+          map.easeTo({ around: center, bearing: bearing + 13, duration: 5200 });
+        }
+      }, 2200);
+    }
+  }
+
   /* v2: land a roof picked from the list where its card has room and no chrome covers it (the bottom-left stack sits on the canvas centre).
      `offset` puts the ground point at that spot; the apex stands above the ground by its own height on screen, which is added back. */
   function easeRowToFreeGround(b: BuildingMeta, ll: { lat: number; lon: number }): void {
@@ -1696,18 +1766,23 @@ export function mountHeatMap(): () => void {
   tariffInput?.addEventListener('input', onTariff);
   /* THE SHEET writes the tariff THROUGH the pane's own box and handler, so there is
      one tariff and one repaint path, whichever box the reader typed in. */
-  if (SOLAR_BASIS) {
+  if (ROOF_BASIS) {
     paySheet = mountPaybackSheet({
       el,
-      basis: SOLAR_BASIS,
+      basis: ROOF_BASIS,
       money: solarMoney,
       rate: solarRate,
-      tariff: () => tariff ?? SOLAR_BASIS.tariff.value,
+      tariff: () => tariff,
       setTariff: (v) => { if (tariffInput) { tariffInput.value = v; tariffInput.dispatchEvent(new Event('input')); } },
       csvName: (idx) => `solar-payback-${areaOf(state.ward)}-${idx}.csv`,
       printBrief: onBriefClick,
     });
   }
+  const closeInspector = bindRoofInspector(cleanup, () => {
+    solarRelief.stopTour();
+    const pv = pvCache[state.ward];
+    return selected && pv && !isNotRoof(pv, selected.idx) ? { roof: selected, pv } : null;
+  });
   const onPayClick = (e: Event) => {
     const pv = pvCache[state.ward];
     if (!selected || !pv || !paySheet) return;
@@ -1964,6 +2039,7 @@ export function mountHeatMap(): () => void {
    * building's citation being shown beside the next building the reader selects.
    */
   function select(b: BuildingMeta | null, landmark: LandmarkPick | null = null) {
+    if (b !== selected) closeInspector();
     selected = b;
     selectedLandmark = b ? landmark : null;
     paintLandmark(selectedLandmark);
@@ -2378,9 +2454,23 @@ export function mountHeatMap(): () => void {
   const surfaceCache: Record<string, WardSurface> = {};
   let growStart = 0; const GROW_MS = 1900; let opBase = 0.5;
 
+  const stage = document.querySelector<HTMLElement>('.stage')!;
+  const solarRelief = bindSolarRelief(stage, cleanup, () => {
+    syncReliefVisual();
+    map.triggerRepaint();
+  }, () => {
+    if (pvCache[state.ward]) paintSolarPane(pvCache[state.ward]);
+  }, finishSolarTour);
+  function solarReliefActive(): boolean {
+    return solarRelief.isSolarSection() && !!reliefWard?.solarUV && !CLASSIC;
+  }
+
   function reliefVisualState(): ReliefVisualState {
+    const solar = solarReliefActive();
+
     return {
       mode, environment: env, tintMode, grow: growProgress,
+      atlas: solar ? solarRelief.layer() : surfaceOn && fieldOnGrid() ? 'heat' : 'neutral',
       /* THE SURFACE LAYER'S OFF STATE, expressed through the knob that was already
          here rather than through a second one beside it. `uOp` is the overlay
          shader's only alpha term, so zero is genuinely nothing drawn — and the
@@ -2390,7 +2480,7 @@ export function mountHeatMap(): () => void {
       /* …and zero until THIS ward's first snapshot: between a commit and its first
          solve the renderer holds no field for the ward on screen (`setWard` clears
          it), and an overlay over an empty field would draw the cold end of the ramp. */
-      overlayOpacity: surfaceOn && fieldOnGrid() ? opBase * Math.min(1, growProgress * 1.6) : 0,
+      overlayOpacity: !solar && surfaceOn && fieldOnGrid() ? opBase * Math.min(1, growProgress * 1.6) : 0,
       /* The deck dims the key light with the physics' own transmission, so it must be
          handed the reading as THIS view uses it: scenarios run the calibrated physics. */
       live: state.sunNow != null ? state.live : M.asScenarioAmbient(state.live), phase: state.phase,
@@ -2401,7 +2491,17 @@ export function mountHeatMap(): () => void {
     };
   }
 
+  const fieldLabel = stage.querySelector('[data-field-label]');
+  function syncFieldLabel() {
+    const roofs = solarReliefActive() && reliefIsAttached();
+    solarRelief.setMapAvailable(roofs);
+    if (!fieldLabel) return;
+    const label = roofs ? (solarRelief.layer() === 'output' ? 'Annual solar output' : 'Annual shade loss') : 'Heat field';
+    const text = label + ' · modelled';
+    if (fieldLabel.textContent !== text) fieldLabel.textContent = text;
+  }
   function syncReliefVisual(): void {
+    syncFieldLabel();
     relief?.setVisualState(reliefVisualState());
   }
 
@@ -2422,6 +2522,7 @@ export function mountHeatMap(): () => void {
   }
 
   function syncRendererVisibility(): void {
+    syncFieldLabel();
     const showRelief = shouldShowRelief(reliefIsAttached());
     /* Two conditions, and they answer different questions: `showRelief` decides
        WHICH renderer draws the thermal field, `surfaceOn` decides WHETHER it is
@@ -2846,6 +2947,7 @@ export function mountHeatMap(): () => void {
     /* Rebuild the pick registry from the SAME rows the extrusions come from, and
        drop any selection: building #1759 in Ballygunge is a different building in
        Baruipur, so carrying the index across a ward switch would lie. */
+    solarRelief.stopTour();
     select(null);
     closeStreetView();
     /* A malformed provenance block is a data defect the artefact test refuses; at runtime it must not take the ward down. */
@@ -2860,7 +2962,9 @@ export function mountHeatMap(): () => void {
        metres. Using it for both axes stretched north by 0.593 % — ~4 m at the rim,
        growing with |y|. Only the ALTITUDE term is still MapLibre's own, because
        building heights never pass through the ward frame. */
+    const solarFile = pvCache[name];
     reliefWard = {
+      solarUV: solarFile ? solarCoordinates(solarFile, pvScope(solarFile).rows) : undefined,
       wardId: w.id,
       wardData: d, roads: b.roads, water: b.water, terrain: b.terrain,
       mercatorOrigin: { x: mc.x, y: mc.y, z: mc.z ?? 0 },
@@ -4350,8 +4454,8 @@ export function mountHeatMap(): () => void {
     document.querySelectorAll('#modechip button').forEach(x => x.classList.toggle('on', x === b));
     if (mode === 'relief') void ensureRelief();
     syncReliefVisual(); syncRendererVisibility();
-    if (mode === 'iso') { orbit = false; map.easeTo({ pitch: 0, bearing: 0, duration: 900 }); }
-    else { map.easeTo({ pitch: 60, duration: 900 }); clearTimeout(orbitResume); if (!reduceMotion) orbitResume = window.setTimeout(() => { orbit = true; requestRuntimeFrame('orbit'); }, 1100); }
+    if (mode === 'iso') { orbit = false; clearTimeout(orbitResume); map.easeTo({ pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 900 }); }
+    else { map.easeTo({ pitch: 60, duration: reduceMotion ? 0 : 900 }); clearTimeout(orbitResume); if (!reduceMotion) orbitResume = window.setTimeout(() => { orbit = true; requestRuntimeFrame('orbit'); }, 1100); }
   }));
   document.querySelectorAll('#tintchip button').forEach(b => onEl(b, 'click', () => { tintMode = +((b as HTMLElement).dataset.t!); document.querySelectorAll('#tintchip button').forEach(x => x.classList.toggle('on', x === b)); syncReliefVisual(); map.triggerRepaint(); }));
   function setEnv(e: string) {
@@ -4377,6 +4481,7 @@ export function mountHeatMap(): () => void {
     /* Clay's positron is recoloured to the paper palette on the way in (look-paper.ts);
        `?look=classic` keeps stock positron. */
     /* Every basemap goes through the boundary policy (country lines hidden, sub-national lines scrubbed), Clay's paper recolour first. */
+    replacingStyle = true;
     map.setStyle(STYLES[e as 'dark' | 'studio'], { diff: false, transformStyle: withBoundaryPolicy(!CLASSIC && s ? paperStyle : undefined) });
   }
   document.querySelectorAll('#envchip button').forEach(b => onEl(b, 'click', () => setEnv((b as HTMLElement).dataset.e!)));
@@ -4668,6 +4773,7 @@ export function mountHeatMap(): () => void {
   ];
 
   const onStyleLoad = () => {
+    replacingStyle = false;
     /* FIRST, before anything is drawn on the new style: the basemap's OSM country lines must never reach a frame. */
     applyBoundaryPolicy(map);
     for (const { restore } of STYLE_ADDITIONS) restore();

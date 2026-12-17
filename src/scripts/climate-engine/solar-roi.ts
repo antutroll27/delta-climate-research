@@ -5,7 +5,7 @@
  * prints fast–slow, so the range is the published ranges carried through the
  * arithmetic, not a confidence the laboratory never measured.
  */
-import type { SolarCostBasis } from './solar-cost.ts';
+import type { PaybackBasis, SolarCostBasis } from './solar-cost.ts';
 import type { PvFile } from './types';
 import { pvRanges } from './solar-ranges.ts';
 
@@ -41,7 +41,7 @@ export interface RoiInput {
   readonly tariff: number;
   /** average monthly consumption; null = every kWh valued at the tariff */
   readonly unitsPerMonth: number | null;
-  readonly basis: SolarCostBasis;
+  readonly basis: PaybackBasis;
 }
 
 export interface RoiYear {
@@ -68,7 +68,7 @@ export type RoiResult =
   | { readonly status: 'too_small'; readonly slow: null; readonly fast: null }
   | { readonly status: 'ok' | 'no_payback'; readonly slow: ScenarioResult; readonly fast: ScenarioResult };
 
-export function subsidyFor(owner: Owner, sizeKw: number, basis: SolarCostBasis): number {
+export function subsidyFor(owner: Owner, sizeKw: number, basis: PaybackBasis): number {
   if (owner === 'home') {
     const s = basis.subsidy.home.value;
     return Math.min(s.cap, Math.min(sizeKw, 2) * s.perKwFirst2 + Math.max(0, Math.min(sizeKw, 3) - 2) * s.perKwThird);
@@ -81,7 +81,7 @@ export function subsidyFor(owner: Owner, sizeKw: number, basis: SolarCostBasis):
 }
 
 /** Output relative to new: year 1 loses `firstYear`, each later year `perYear` more. */
-export function degradationFactor(year: number, basis: SolarCostBasis): number {
+export function degradationFactor(year: number, basis: PaybackBasis): number {
   const d = basis.degradation.value;
   return (1 - d.firstYear) * (1 - d.perYear) ** (year - 1);
 }
@@ -93,7 +93,7 @@ function runScenario(inp: RoiInput, kwhPerKw: number, costPerKw: number): Scenar
   const subsidy = Math.min(subsidyFor(inp.owner, inp.sizeKw, b), gross);
   const upfront = gross - subsidy;
   /* Bill mode: the household's own yearly use earns the tariff; generation beyond it
-     earns the city's surplus credit, which is 0 where it lapses at the year's end. */
+     is valued at the basis's assumed surplus credit. */
   const credit = b.surplusCreditPerKwh.value;
   const ownUse = inp.unitsPerMonth === null ? null : inp.unitsPerMonth * 12;
   const inv = b.inverter.value;
@@ -152,7 +152,7 @@ export function defaultSizeKw(maxKw: number): number {
 }
 
 /** The official sizing suggestion for a monthly consumption (PM Surya Ghar table). */
-export function suggestedSize(unitsPerMonth: number, basis: SolarCostBasis): readonly [number, number | null] {
+export function suggestedSize(unitsPerMonth: number, basis: PaybackBasis): readonly [number, number | null] {
   const bands = basis.sizingByUnits.value;
   /* the table guarantees a null-maxUnits band last, so the fallback is that band */
   const band = bands.find((b) => b.maxUnits === null || unitsPerMonth <= b.maxUnits) ?? bands[bands.length - 1];

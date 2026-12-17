@@ -1,57 +1,96 @@
 ---
 // src/components/ClimateEngine/v2/SolarSheets.astro — OBOS v2 spec §3.10, §4.6. Owner: Track B. A1 S2.9 (cut verbatim from HeatMapStageV2; zero DOM change).
-import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
-import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
+import Sym from './Sym.astro';
+import RoofInspector from './RoofInspector.astro';
+import { currencyMark } from '../../../scripts/climate-engine/money.ts';
+import { currencyCostsOrNull, type ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
+import { paybackBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
-/* No sourced cost basis, no payback: the sheet, the brief's Payback row and its assumptions line are not in the page at all (not merely hidden). */
-const hasBasis = costBasisFor(scope.city.id) !== null;
+/* The roof calculator and its installer brief share the roof calculation basis. */
+const hasBasis = paybackBasisFor(scope.city.id) !== null;
+const costs = currencyCostsOrNull(scope);
+const currency = costs ? currencyMark(costs) : '';
+const isHyderabad = scope.city.id === 'hyderabad';
 ---
+{hasBasis && <RoofInspector />}
 {/* S6: direct children of .stage (app:1077). UNCONDITIONAL, as in v1 (stage :847–962 sit outside the data gate). */}
 {hasBasis && (
 <section class="solpay sheet" id="solPay" hidden role="dialog" aria-modal="true" aria-labelledby="spHead">
   <header class="sp-head">
-    <h2 id="spHead">Payback for this roof</h2>
-    <span class="bc-tier kind modelled" id="spTag">screened · estimate, not a quote</span>
-  </header>
-  <div class="sp-sec">
-    <label class="sp-k" for="spSize">System size</label>
-    <span class="sp-size"><input id="spSize" type="range" min="1" step="0.5" value="3" aria-describedby="spSizeOut">
-      <input id="spSizeNum" type="number" inputmode="decimal" min="1" step="0.5" value="3" aria-label="System size in kW" aria-describedby="spSizeOut"> kW</span>
-    <p class="sp-note" id="spSizeOut">—</p>
-  </div>
-  <fieldset class="sp-sec sp-owner">
-    <legend class="sp-k">Who owns the roof</legend>
-    <label><input type="radio" name="spOwner" value="home" checked> Home</label>
-    <label><input type="radio" name="spOwner" value="society"> Housing society</label>
-    <label><input type="radio" name="spOwner" value="business"> Business</label>
-    <p class="sp-note" id="spSubsidy">—</p>
-  </fieldset>
-  <div class="sp-sec">
-    <span class="sp-k">Cost per kW, installed</span>
-    <span class="sp-pair"><input id="spCostLo" type="number" inputmode="numeric" min="0" step="1000" aria-label="Lowest cost per kW" aria-describedby="spCostNote">
-      – <input id="spCostHi" type="number" inputmode="numeric" min="0" step="1000" aria-label="Highest cost per kW" aria-describedby="spCostNote"></span>
-    <p class="sp-note" id="spCostNote">—</p>
-    <label class="sp-k" for="spTariff">Your tariff, per kWh</label>
-    <input id="spTariff" type="number" inputmode="decimal" min="0" step="0.25" aria-describedby="spTariffNote">
-    <p class="sp-note" id="spTariffNote">—</p>
-    <p class="sp-note sp-warn" id="spFlat" hidden></p>
-    <div id="spBill">
-      <label class="sp-k" for="spUnits">Use my bill (optional): units a month</label>
-      <input id="spUnits" type="number" inputmode="numeric" min="0" step="10" aria-describedby="spSizing">
-      <p class="sp-note" id="spSizing" hidden></p>
-      <p class="sp-note sp-warn" id="spWarn" hidden></p>
+    <Sym shape="square" c="solar" kind="modelled" size={32} />
+    <div>
+      <h2 class="name-xl" id="spHead">Payback <span>for this roof</span></h2>
+      <span class="bc-tier kind modelled" id="spTag">screened · estimate, not a quote</span>
     </div>
-  </div>
-  <div class="sp-sec sp-res">
-    <div><span class="sp-k">Pays back in</span><output class="sp-big" id="spPayback">—</output></div>
-    <div><span class="sp-k">Net saving, 25 years</span><output class="sp-big" id="spSaving">—</output></div>
-    <p class="sp-assume" id="spAssume">—</p>
+    <button class="pill" id="spClose" type="button">Close ✕</button>
+  </header>
+  <div class="sp-grid">
+    <div class="sp-inputs">
+      <div class="sp-sec">
+        <label class="sp-k" for="spSize">System size</label>
+        <span class="sp-size"><input id="spSize" type="range" min="1" step="0.5" value="3" aria-describedby="spSizeOut">
+        <input id="spSizeNum" type="number" inputmode="decimal" min="1" step="0.5" value="3" aria-label="System size in kW" aria-describedby="spSizeOut"> <b>kW</b></span>
+        <p class="sp-note" id="spSizeOut">—</p>
+      </div>
+      <div class="sp-sec">
+        <label class="sp-k" for="spTariff">Your tariff · {currency} per kWh</label>
+        <input placeholder="Enter rate" id="spTariff" type="number" inputmode="decimal" min="0" step={isHyderabad ? "any" : "0.25"} required={isHyderabad} aria-describedby="spTariffNote">
+        <p class="sp-note" id="spTariffNote">—</p>
+        <div id="spBill">
+          <label class="sp-k" for="spUnits">Use my bill (optional): units a month</label>
+          <input id="spUnits" type="number" inputmode="numeric" min="0" step="10" aria-describedby="spSizing">
+          <p class="sp-note" id="spSizing" hidden></p>
+          <p class="sp-note sp-warn" id="spWarn" hidden></p>
+        </div>
+      </div>
+    </div>
+    <div class="sp-res">
+      <div class="sp-panel">
+        <div class="row"><span class="micro">Installed cost before subsidy</span><Sym shape="bar" c="solar" kind="modelled" size={26} /></div>
+        <output class="sp-money" data-installed></output>
+      </div>
+      <div class="sp-panel">
+        <div class="row"><span class="micro">Pays back in</span><Sym shape="disc" c="solar" kind="modelled" size={26} /></div>
+        <output class="sp-big" id="spPayback">—</output>
+        <div data-years hidden aria-hidden="true">
+          <svg width="100%" viewBox="0 0 350 28">{Array.from({length:25}, (_,i) => <rect x={i*14+2} y="2" width="8" height="24" rx="4" />)}</svg>
+          <div class="row foot"><span>Year 1</span><span>Year 25</span></div>
+        </div>
+      </div>
+      <div class="sp-panel" data-net hidden>
+        <div class="row"><span class="micro">Net saving, 25 years</span><Sym shape="dome" c="solar" kind="modelled" size={26} /></div>
+        <output class="sp-money" id="spSaving"></output>
+        <div data-chart></div>
+      </div>
+      <div class="sp-panel" data-generation hidden>
+        <div class="row"><span class="micro">First-year generation</span><Sym shape="dome" c="solar" kind="modelled" size={26} /></div>
+        <output class="sp-money"></output>
+        <p class="sp-note">Estimated for the selected system size. Enter your rate per kWh to see how this translates into savings.</p>
+      </div>
+      <p class="sp-assume" id="spAssume">—</p>
+    </div>
+    <div class="sp-options">
+      <fieldset class="sp-sec sp-owner">
+        <legend class="sp-k">Who owns the roof</legend>
+        <label><input type="radio" name="spOwner" value="home" checked={!isHyderabad}> Home</label>
+        <label><input type="radio" name="spOwner" value="society"> Housing society</label>
+        <label><input type="radio" name="spOwner" value="business" checked={isHyderabad}> {isHyderabad ? 'Business / public building' : 'Business'}</label>
+        <p class="sp-note" id="spSubsidy">—</p>
+      </fieldset>
+      <div class="sp-sec">
+        <span class="sp-k">Installed cost · {currency} per kW</span>
+        <span class="sp-pair"><input id="spCostLo" type="number" inputmode="numeric" min="0" step="1000" aria-label="Lowest cost per kW" aria-describedby="spCostNote">
+        – <input id="spCostHi" type="number" inputmode="numeric" min="0" step="1000" aria-label="Highest cost per kW" aria-describedby="spCostNote"></span>
+        <p class="sp-note" id="spCostNote">—</p>
+        {isHyderabad && <p class="sp-note" id="spHyderabadBasis">Enter the rate per kWh from your bill. Installed prices are illustrative estimates for India. The annual calculation excludes export revenue, tariff slabs and fixed charges. Residential subsidies depend on eligibility.</p>}
+        <p class="sp-note sp-warn" id="spFlat" hidden></p>
+      </div>
+    </div>
   </div>
   <div class="sp-btns">
     <button class="bc-brief" id="spPrint" type="button">Print the installer brief</button>
     <a class="bc-brief" id="spCsv" href="#" download>Year-by-year CSV</a>
-    <button class="sb-x" id="spClose" type="button">Close ✕</button>
   </div>
 </section>
 )}

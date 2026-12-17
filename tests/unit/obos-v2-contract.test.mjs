@@ -43,7 +43,7 @@ const V1_BOUND = JSON.parse(readFileSync('tests/unit/fixtures/obos-v1-bound-ids.
    not rendered for any other city, rather than rendered hidden. */
 const PAYBACK_NOT_ON_PAGE = new Map([...['bcPay', 'brPay', 'brPayAssume', 'solPanePay', 'solPay', 'spAssume', 'spClose', 'spCostHi', 'spCostLo', 'spCostNote', 'spCsv', 'spFlat', 'spPayback', 'spPrint',
   'spSaving', 'spSize', 'spSizeNum', 'spSizeOut', 'spSizing', 'spSubsidy', 'spTariff', 'spTariffNote', 'spUnits', 'spWarn']
-  .map((id) => [id, 'the payback tool exists only where a cost basis is sourced (Kolkata)'])]);
+  .map((id) => [id, 'the payback tool requires a roof calculation basis'])]);
 const NOT_ON_PAGE = new Map([
   ['heat-map/in/bengaluru/mg-road', PAYBACK_NOT_ON_PAGE],
   ['heat-map/in/hyderabad/jubilee-hills', new Map([
@@ -55,7 +55,7 @@ const NOT_ON_PAGE = new Map([
     ['srcPanel', 'the Data receipts panel: same reason as srcBtn'],
     ['newCity', 'a Hyderabad page promotes no other city (369fa958: CityRecord.promotesNothing makes newCityToAnnounce return null)'],
     ['newCityHide', 'the New-city toast\'s dismiss button: same reason as newCity'],
-    ...PAYBACK_NOT_ON_PAGE,
+    ['solPanePay', 'Hyderabad has a per-roof calculator with a user rate only'],
   ])],
   ['heat-map/nl/amsterdam/canal-ring', new Map([
     ['big-ballygunge', 'the building-card tab of another city\'s ward: Amsterdam has one area'],
