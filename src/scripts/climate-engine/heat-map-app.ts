@@ -794,7 +794,7 @@ export function mountHeatMap(): () => void {
     sunLineEl.dataset.sets = hhmm(day.sunset);
     sunLineEl.dataset.rises = hhmm(day.sunrise);
     sunNoteEl?.setAttribute('title',
-      (sceneMode === 'auto' ? '' : 'The Sun card shows the real sun; the lighting preset changes only the map’s light. ')
+      (sceneMode === 'auto' ? '' : 'The Sun card shows the sun for the time shown; the lighting preset changes only the map’s light. ')
       + 'Solar geometry only, in local solar time. The surface-temperature model uses a '
       + `single ${unitWord()}-wide sun term, not per-building shadow: adding shade was tested over `
       + '87 ward-scenes and failed its pre-registered night placebo (p = 5.4e-07), so it is '

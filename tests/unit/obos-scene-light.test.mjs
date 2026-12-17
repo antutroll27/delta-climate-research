@@ -96,6 +96,9 @@ test('the water and roof fixes are in the shaders as specified', async () => {
   const renderer = await read('src/scripts/climate-engine/explore/relief-renderer.ts');
   // neutral roofs are exactly the live .88 whenever the scene is in daylight
   assert.match(renderer, /uAtlas>3\.5\?mix\(\.46,\.88,uSceneLight\.x\)/);
+  // golden light never reddens a heat or solar colour: the lamps take lampWarmth, zero while roofs carry a reading
+  assert.match(renderer, /const lampWarmth = this\.visual\.atlas === undefined \|\| this\.visual\.atlas === 'neutral' \? warmth : 0;/);
+  assert.doesNotMatch(renderer, /key\.color\.setRGB\([^;]*[^p]warmth/);
   // cloud transmission follows each weather reading, not only the sun
   assert.match(renderer, /this\.transmission\.value = this\.clouds\.sunFactor\(this\.visual\.live\)/);
   const water = await read('src/scripts/climate-engine/water-layer.ts');

@@ -1137,9 +1137,12 @@ export class ThreeReliefRenderer implements ReliefRenderer {
       const { warmth, morning } = lit;
       const dusk = 1 - daylight;
       this.lightMix.value.set(daylight, warmth, Number(morning), sun.y);
-      this.key.color.setRGB(1, 1 - warmth * (morning ? 0.34 : 0.55), 1 - warmth * 0.78);
+      /* A heat or solar colour is a reading, so golden light must not redden it: while roofs carry one,
+         the warmth stays on the water, sky and windows (lightMix, skyCol) and off the lamps. */
+      const lampWarmth = this.visual.atlas === undefined || this.visual.atlas === 'neutral' ? warmth : 0;
+      this.key.color.setRGB(1, 1 - lampWarmth * (morning ? 0.34 : 0.55), 1 - lampWarmth * 0.78);
       this.hemi.color.set(studio ? STUDIO_LIGHT.sky : 0xbfe2e8)
-        .lerp(NIGHT_FILL, dusk).lerp(morning ? DAWN_FILL : SUNSET_FILL, warmth * 0.46);
+        .lerp(NIGHT_FILL, dusk).lerp(morning ? DAWN_FILL : SUNSET_FILL, lampWarmth * 0.46);
       this.hemi.intensity *= 1 - 0.35 * dusk;
       this.rim.color.set(0x6fcad6).lerp(NIGHT_RIM, dusk);
       this.skyCol.value.copy(studio ? PAPER_HORIZON : DARK_HORIZON)
