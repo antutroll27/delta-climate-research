@@ -158,5 +158,7 @@ html[data-ui="v2"] .obos-v2 .svmodal-credit a { color: inherit; text-underline-o
 html[data-ui="v2"] .obos-v2 #bcard #bcInspect {
   display:flex; gap:8px; align-items:center; justify-content:center; width:100%; height:38px; margin:0 0 12px;
 }
+/* Desktop: every pixel here counts. At 1440 x 900 the docked card has 746 px, and one more sends it off the right edge (obos-v2-onmap-card.spec.ts, flat map). */
+html[data-ui="v2"] .obos-v2:not([data-phone]) #bcard #bcInspect { height:34px; margin-bottom:6px; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-sol[data-notroof] #bcInspect,
 html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] #bcInspect { display:none; }

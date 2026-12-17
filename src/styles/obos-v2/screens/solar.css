@@ -168,7 +168,8 @@ html[data-ui="v2"] .obos-v2 #solBrief :focus-visible { outline-color: var(--prin
   }
   html[data-ui="v2"] .obos-v2 .sl-roof-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   html[data-ui="v2"] .obos-v2 .sl-roof-match { margin-block: 8px 4px; }
-  html[data-ui="v2"] .obos-v2 .atlas-solar button:disabled { opacity: .55; cursor: default; }
+  /* Disabled by colour, never by opacity: a faded pill put its label under the contrast floor in the light theme. */
+  html[data-ui="v2"] .obos-v2 .atlas-solar :is(.seg, .sl-roof-actions) button:disabled { background: transparent; color: var(--ink-3); cursor: default; }
 }
 
 @media print {
