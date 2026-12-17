@@ -5,8 +5,11 @@ import {
   computeRoi, subsidyFor, degradationFactor,
   roofKwhPerKw, roofMaxKw, defaultSizeKw, suggestedSize, wardInput, roiCsv,
   wardRoi, MIN_SYSTEM_KW, tariffOk, costOk, unitsOk, roiFinite, TARIFF_MAX, COST_PER_KW_MAX, UNITS_MAX,
+  systemMaxKw, isGross, defaultSystemKw,
 } from '../../src/scripts/climate-engine/solar-roi.ts';
-import { SOLAR_COST } from '../../src/scripts/climate-engine/solar-cost.ts';
+import { SOLAR_COST, paybackBasisFor, installedCostPerKw } from '../../src/scripts/climate-engine/solar-cost.ts';
+import { connectionOf, monthlyEnergyCharge } from '../../src/scripts/climate-engine/solar-tariff.ts';
+import { createHash } from 'node:crypto';
 
 const S = (value) => ({ value, source: 'test fixture source', as_of: '2026-09-30' });
 /* keep values integer-exact: paybackYear compares cumulative >= 0 exactly, and several goldens land on 0 */
@@ -268,4 +271,173 @@ test('the subsidy is capped at the gross cost: a 1 kW home at 20,000/kW gets 20,
   assert.equal(r.fast.subsidy, 20000);
   assert.equal(r.slow.subsidy, 20000);
   assert.equal(r.fast.upfront, 0);
+});
+
+/* ---- Hyderabad payback v2 ---- */
+
+/* PINS taken from the code before the v2 change (git show HEAD, 2026-12-17): a basis without `settlement` runs the old arithmetic unchanged. */
+const KOL = SOLAR_COST.kolkata;
+const HYD = paybackBasisFor('hyderabad');
+const HYD_OLD = { ...HYD, settlement: undefined, costBands: undefined, surplusCreditPerKwh: { ...HYD.surplusCreditPerKwh, value: 0 } };
+const csvHash = (r) => createHash('sha256').update(roiCsv(r, 'a')).digest('hex').slice(0, 16);
+const base = { kwhPerKw: [1287, 1591] };
+const PINS = [
+  ['home 3 kW, 300 units', { ...base, sizeKw: 3, owner: 'home', costPerKw: KOL.costPerKw.value, tariff: 8, unitsPerMonth: 300, basis: KOL },
+    { status: 'ok', sp: 5, fp: 4, sn: 492130.3659565705, fn: 567750, up: 132000, fu: 87000, sub: 78000, csv: '36151c113d7eda2b' }],
+  ['home 5 kW, no units', { ...base, sizeKw: 5, owner: 'home', costPerKw: KOL.costPerKw.value, tariff: 8, unitsPerMonth: null, basis: KOL },
+    { status: 'ok', sp: 6, fp: 4, sn: 776780.5672411671, fn: 1148377.7253152267, up: 272000, fu: 197000, sub: 78000, csv: 'c452ce0b48c27516' }],
+  ['society 40 kW, 900 units', { ...base, sizeKw: 40, owner: 'society', costPerKw: KOL.costPerKw.value, tariff: 9.5, unitsPerMonth: 900, basis: KOL },
+    { status: 'ok', sp: null, fp: 23, sn: -535000, fn: 215000, up: 2080000, fu: 1480000, sub: 720000, csv: 'b349475e9e21d60a' }],
+  ['business 100 kW, no units', { ...base, sizeKw: 100, owner: 'business', costPerKw: KOL.costPerKw.value, tariff: 8, unitsPerMonth: null, basis: KOL },
+    { status: 'ok', sp: 8, fp: 5, sn: 13975611.344823342, fn: 21407554.506304532, up: 7000000, fu: 5500000, sub: 0, csv: 'd652ba5b5c2bb06b' }],
+  ['business 800 kW, 5,000 units (Kolkata has no gross metering)', { ...base, sizeKw: 800, owner: 'business', costPerKw: KOL.costPerKw.value, tariff: 8, unitsPerMonth: 5000, basis: KOL },
+    { status: 'no_payback', sp: null, fp: null, sn: -64400000, fn: -49400000, up: 56000000, fu: 44000000, sub: 0, csv: 'ff966d0ca9fe4f24' }],
+  ['Hyderabad basis with the new fields removed: home 3 kW, 100 units', { sizeKw: 3, kwhPerKw: [1400, 1500], owner: 'home', costPerKw: HYD.costPerKw.value, tariff: 7.5, unitsPerMonth: 100, basis: HYD_OLD },
+    { status: 'ok', sp: 23, fp: 16, sn: 16500, fn: 72750, up: 132000, fu: 87000, sub: 78000, csv: '33bffd3d7528b6b4' }],
+  ['Hyderabad basis with the new fields removed: business 10 kW', { ...base, sizeKw: 10, owner: 'business', costPerKw: HYD.costPerKw.value, tariff: 9, unitsPerMonth: null, basis: HYD_OLD },
+    { status: 'ok', sp: 7, fp: 5, sn: 1691631.2762926258, fn: 2504287.38195926, up: 700000, fu: 550000, sub: 0, csv: 'ae783e493baf7bdd' }],
+];
+for (const [name, inp, pin] of PINS) {
+  test(`unchanged: ${name}`, () => {
+    const r = computeRoi(inp);
+    assert.deepEqual({ status: r.status, sp: r.slow.paybackYear, fp: r.fast.paybackYear, sn: r.slow.net, fn: r.fast.net,
+      up: r.slow.upfront, fu: r.fast.upfront, sub: r.slow.subsidy, csv: csvHash(r) }, pin);
+  });
+}
+
+test('unchanged: a connection passed to a basis with no settlement is ignored', () => {
+  const inp = PINS[0][1];
+  assert.deepEqual(computeRoi({ ...inp, connection: connectionOf('home') }), computeRoi(inp));
+  assert.equal(isGross(800, KOL), false);
+  assert.equal(systemMaxKw(1200, KOL), 1200);
+});
+
+/* A settled basis whose month shares are binary-exact, so the monthly sums are hand-computable. */
+const SET = (share, over = {}) => ({ ...FLAT, settlement: {
+  creditPerKwh: S(2), netMaxKw: S(500), grossMaxKw: S(1000), monthShare: S(share), ...over } });
+const FOUR = [0.25, 0.25, 0.125, 0.125, 0.0625, 0.0625, 0.0625, 0.0625, 0, 0, 0, 0];   // 12 kW x 1,000 = 12,000 kWh: 3000, 3000, 1500, 1500, 750 x4
+const EIGHT = [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0, 0, 0, 0];
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} !~ ${b}`);
+const y1 = (inp) => computeRoi(inp).fast.years[0].value;
+
+test('settlement: monthly, a month\'s surplus is paid the credit and is never carried over', () => {
+  const b = SET(FOUR);
+  const monthly = y1(input({ sizeKw: 12, owner: 'business', unitsPerMonth: 1000, basis: b }));
+  /* used 1000,1000,1000,1000,750 x4 = 7,000 at 10; surplus 2000+2000+500+500 = 5,000 at 2 */
+  near(monthly, 70000 + 10000);
+  /* the old annual arithmetic would count all 12,000 kWh against 12 x 1,000 units of use */
+  near(y1(input({ sizeKw: 12, owner: 'business', unitsPerMonth: 1000, basis: FLAT })), 12000 * 10);
+  assert.ok(monthly < 120000);
+});
+
+test('settlement: with no units every kWh is worth the connection rate (or the reader\'s own)', () => {
+  const b = SET(FOUR);
+  near(y1(input({ sizeKw: 12, owner: 'business', basis: b, connection: connectionOf('ht-office') })), 12000 * 8.3);
+  near(y1(input({ sizeKw: 12, owner: 'business', basis: b, connection: connectionOf('home') })), 12000 * 10);
+  near(y1(input({ sizeKw: 12, owner: 'business', basis: b, connection: null, tariff: 9 })), 12000 * 9);
+  near(y1(input({ sizeKw: 12, owner: 'business', basis: b, tariff: 9 })), 12000 * 9);
+});
+
+test('settlement: a flat connection values used units at its rate and surplus at the credit', () => {
+  const b = SET(EIGHT);                                       // 3 kW x 1,000 = 3,000 kWh: 375 a month for 8 months
+  near(y1(input({ basis: b, unitsPerMonth: 200, connection: connectionOf('lt-school') })), 8 * (200 * 8.3 + 175 * 2));
+  near(y1(input({ basis: b, unitsPerMonth: 500, connection: connectionOf('ht-industry') })), 8 * 375 * 7.15);
+  near(y1(input({ basis: b, unitsPerMonth: 200, connection: null, tariff: 9 })), 8 * (200 * 9 + 175 * 2));
+});
+
+test('settlement: a home whose net units fall into a cheaper slab set saves the DIFFERENCE of the two bills', () => {
+  const b = SET(EIGHT);
+  const home = connectionOf('home');
+  /* 500 units, solar covers 375: net 125 is in the 101-200 set */
+  near(monthlyEnergyCharge(125, home.sets), 100 * 3.4 + 25 * 4.8);
+  const expected = 8 * ((3640) - (100 * 3.4 + 25 * 4.8));
+  near(y1(input({ basis: b, unitsPerMonth: 500, connection: home })), expected);
+  assert.ok(expected / (8 * 375) < 10 && expected / (8 * 375) > 8, 'between the average and the top slab');
+  /* 300 units: the roof covers it all (375 a month), so the bill is zero and 75 a month is surplus */
+  near(y1(input({ basis: b, unitsPerMonth: 300, connection: home })), 8 * (1790 + 75 * 2));
+});
+
+test('settlement: LT-II(A) -> (B) edge: use 50 vs 51 units a month with the roof covering nothing extra', () => {
+  const b = SET(EIGHT);
+  const lt = connectionOf('lt-office');
+  /* 50 units, all covered: bill 50 x 7.00 saved; 51 units: 51 x 8.50 */
+  near(y1(input({ basis: b, unitsPerMonth: 50, connection: lt })), 8 * (350 + 325 * 2));
+  near(y1(input({ basis: b, unitsPerMonth: 51, connection: lt })), 8 * (433.5 + 324 * 2));
+});
+
+test('gross metering: above 500 kW every kWh is sold at the credit, whatever the connection, use or tariff', () => {
+  const b = SET(FOUR);
+  const gross = (over) => y1(input({ sizeKw: 501, basis: b, owner: 'business', ...over }));
+  near(gross({}), 501 * 1000 * 2);
+  near(gross({ unitsPerMonth: 100000 }), 501 * 1000 * 2);
+  near(gross({ connection: connectionOf('ht-office'), tariff: 50 }), 501 * 1000 * 2);
+  /* at 500 kW it is still net metering */
+  near(y1(input({ sizeKw: 500, basis: b, owner: 'business', tariff: 10 })), 500 * 1000 * 10);
+  assert.equal(isGross(500, b), false);
+  assert.equal(isGross(500.5, b), true);
+  assert.equal(isGross(501, b), true);
+});
+
+test('gross metering never beats net metering of the same energy (credit 2 < rate)', () => {
+  const b = SET(FOUR);
+  assert.ok(y1(input({ sizeKw: 500, basis: b, owner: 'business', tariff: 10 })) / 500 > y1(input({ sizeKw: 501, basis: b, owner: 'business', tariff: 10 })) / 501);
+});
+
+test('systemMaxKw: the roof, or the gross ceiling where the basis has one', () => {
+  assert.equal(systemMaxKw(1200, HYD), 1000);
+  assert.equal(systemMaxKw(1000, HYD), 1000);
+  assert.equal(systemMaxKw(800, HYD), 800);
+  assert.equal(systemMaxKw(7.3, HYD), 7.3);
+  assert.equal(systemMaxKw(1200, KOL), 1200);
+});
+
+test('government: no subsidy at any size, and otherwise the same arithmetic as a business', () => {
+  for (const kw of [1, 3, 10, 100, 500]) assert.equal(subsidyFor('government', kw, HYD), 0);
+  assert.equal(subsidyFor('government', 3, KOL), 0);
+  const inp = { sizeKw: 100, kwhPerKw: [1287, 1591], costPerKw: [40000, 60000], tariff: 8.3, unitsPerMonth: null, basis: HYD };
+  const g = computeRoi({ ...inp, owner: 'government' });
+  assert.equal(g.fast.subsidy, 0);
+  assert.deepEqual(g, computeRoi({ ...inp, owner: 'business' }));
+});
+
+const PV_V2 = { kwp: [20.3, 2, 900, 0.4], loss: [0, 0, 0, 0], loss_strict: [0, 0, 0, 0],
+  tiers: { packing_range: [0.28, 0.4], yield_bracket_kwh_per_kwp: [1300, 1600] } };
+
+test('defaultSystemKw: homes and societies as before; business and government start at the roof\'s low capacity, capped at 500', () => {
+  /* roof 0: low 20.3 kW, top 29 kW; roof 1: low 2, top 2.86; roof 2: low 900; roof 3: low 0.4, top 0.57 */
+  assert.deepEqual([0, 1, 2, 3].map((i) => defaultSystemKw('home', PV_V2, i, HYD)), [3, 2.5, 3, 0.5]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => defaultSystemKw('society', PV_V2, i, HYD)), [3, 2.5, 3, 0.5]);
+  for (const owner of ['business', 'government']) {
+    assert.deepEqual([0, 1, 2, 3].map((i) => defaultSystemKw(owner, PV_V2, i, HYD)), [20, 2.5, 500, 0.5], owner);
+  }
+  /* never below the old default */
+  assert.equal(defaultSystemKw('business', PV_V2, 1, HYD), defaultSizeKw(roofMaxKw(PV_V2, 1)));
+  /* a basis without a settlement keeps the old default for everyone */
+  assert.deepEqual([0, 1, 2].map((i) => defaultSystemKw('business', PV_V2, i, KOL)), [3, 2.5, 3]);
+});
+
+test('payback inputs are finite across the whole 1-1,000 kW range on the real Hyderabad basis', () => {
+  for (const kw of [1, 5, 56, 100, 500, 501, 1000]) {
+    for (const [owner, conn] of [['home', 'home'], ['business', 'lt-office'], ['government', 'ht-office']]) {
+      const r = computeRoi({ sizeKw: kw, kwhPerKw: [1287, 1591], owner, costPerKw: installedCostPerKw(HYD, kw), tariff: 9,
+        unitsPerMonth: kw < 100 ? 400 : null, basis: HYD, connection: connectionOf(conn) });
+      assert.ok(roiFinite(r), `${owner} ${kw}`);
+    }
+  }
+});
+
+test('Hyderabad: units that are negative or not a number are refused (not finite), never "pays back in year 1"', () => {
+  const conn = connectionOf('lt-school');
+  const at = (unitsPerMonth) => computeRoi({ sizeKw: 5, kwhPerKw: [1300, 1600], owner: 'business', costPerKw: installedCostPerKw(HYD, 5), tariff: 8.3,
+    unitsPerMonth, connection: conn, basis: HYD });
+  for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const r = at(bad);
+    assert.equal(roiFinite(r), false, `units ${bad}`);
+    assert.equal(r.fast.paybackYear, null, `units ${bad} must not pay back in year 1`);
+    assert.equal(r.slow.paybackYear, null);
+  }
+  for (const ok of [0, 1, 300]) assert.equal(roiFinite(at(ok)), true, `units ${ok}`);
+  /* above the net-metering limit the units do not matter, so they cannot spoil the figure */
+  assert.equal(roiFinite(computeRoi({ sizeKw: 600, kwhPerKw: [1300, 1600], owner: 'business', costPerKw: installedCostPerKw(HYD, 600), tariff: 8.3,
+    unitsPerMonth: -5, connection: conn, basis: HYD })), true);
 });

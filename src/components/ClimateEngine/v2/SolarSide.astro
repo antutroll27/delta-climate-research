@@ -64,6 +64,8 @@ const hasBasis = costBasisFor(scope.city.id) !== null;   // no basis: no assumed
           ponytail: a city-id test, because one city has the datum and one does not. It becomes a registry field the moment a second tariff is sourced. */}
       <p class="foot sl-note" id="solTariffNote">{scope.city.id === 'kolkata'
         ? 'CESC domestic slabs run 4.07–9.21 per unit (2025-26 tariff order); a solar unit displaces the top of the bill. Not a rate we assert.'
+        : scope.city.id === 'hyderabad'
+        ? "Rates differ by type of building, so the box above starts empty. Enter a rate to see what the whole area's yield would be worth. For one roof, open its payback: the official rates are filled in there."
         : 'No local tariff is sourced for this city yet, so the box above starts empty. Enter your own rate to see what the yield would be worth; it is your rate, not one we assert.'}</p>
       <div class="sl-listh"><span class="micro">Best roofs by annual yield</span><span class="foot">kWh/yr</span></div>
       <div class="roofs-scroll">

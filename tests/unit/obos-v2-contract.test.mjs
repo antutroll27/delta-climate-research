@@ -154,3 +154,17 @@ test('F11: no source or test file carries the string that Tailwind turns into a 
   const hits = [...walk('src'), ...walk('tests')].filter((f) => /\.(ts|tsx|mjs|js|astro|css|html)$/.test(f) && readFileSync(f, 'utf8').includes(needle));
   assert.deepEqual(hits, []);
 });
+
+/* Hyderabad's payback sheet (spec 2026-12-17): the connection select, its note, the gross warning and the sanctioned-load note are Hyderabad's alone. */
+test("Hyderabad's sheet has its own controls, once, and no other city's page carries them", () => {
+  const HYD_ONLY = ['spConn', 'spConnNote', 'spGross', 'spLoad'];
+  const hyd = idsIn(pageParts('heat-map/in/hyderabad/jubilee-hills').v2);
+  for (const id of HYD_ONLY) assert.equal(hyd.filter((x) => x === id).length, 1, `#${id} is not on Hyderabad's page exactly once`);
+  for (const path of ['heat-map/in/kolkata/ballygunge', 'heat-map/in/bengaluru/mg-road', 'heat-map/nl/amsterdam/canal-ring']) {
+    const ids = new Set(idsIn(pageParts(path).v2));
+    for (const id of HYD_ONLY) assert.ok(!ids.has(id), `${path} carries #${id}`);
+  }
+  const sheet = pageParts('heat-map/in/hyderabad/jubilee-hills').v2;
+  assert.match(sheet, /name="spOwner" value="government"/, "Hyderabad's sheet has no Government owner");
+  assert.ok(!/name="spOwner" value="government"/.test(pageParts('heat-map/in/kolkata/ballygunge').v2), "Kolkata's sheet offers a Government owner");
+});

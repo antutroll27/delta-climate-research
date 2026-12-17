@@ -5,6 +5,7 @@ import RoofInspector from './RoofInspector.astro';
 import { currencyMark } from '../../../scripts/climate-engine/money.ts';
 import { currencyCostsOrNull, type ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import { paybackBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
+import { HYDERABAD_CONNECTIONS } from '../../../scripts/climate-engine/solar-tariff.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
 /* The roof calculator and its installer brief share the roof calculation basis. */
@@ -12,6 +13,8 @@ const hasBasis = paybackBasisFor(scope.city.id) !== null;
 const costs = currencyCostsOrNull(scope);
 const currency = costs ? currencyMark(costs) : '';
 const isHyderabad = scope.city.id === 'hyderabad';
+/* Hyderabad's size is also described by the metering warning that appears above the net-metering limit. */
+const sizeNotes = isHyderabad ? 'spSizeOut spGross' : 'spSizeOut';
 ---
 {hasBasis && <RoofInspector />}
 {/* S6: direct children of .stage (app:1077). UNCONDITIONAL, as in v1 (stage :847–962 sit outside the data gate). */}
@@ -29,11 +32,20 @@ const isHyderabad = scope.city.id === 'hyderabad';
     <div class="sp-inputs">
       <div class="sp-sec">
         <label class="sp-k" for="spSize">System size</label>
-        <span class="sp-size"><input id="spSize" type="range" min="1" step="0.5" value="3" aria-describedby="spSizeOut">
-        <input id="spSizeNum" type="number" inputmode="decimal" min="1" step="0.5" value="3" aria-label="System size in kW" aria-describedby="spSizeOut"> <b>kW</b></span>
+        <span class="sp-size"><input id="spSize" type="range" min="1" step="0.5" value="3" aria-describedby={sizeNotes}>
+        <input id="spSizeNum" type="number" inputmode="decimal" min="1" step="0.5" value="3" aria-label="System size in kW" aria-describedby={sizeNotes}> <b>kW</b></span>
         <p class="sp-note" id="spSizeOut">—</p>
+        {isHyderabad && <p class="sp-note sp-warn" id="spGross" hidden></p>}
       </div>
       <div class="sp-sec">
+        {isHyderabad && <Fragment>
+          <label class="sp-k" for="spConn">Electricity connection</label>
+          <select id="spConn" aria-describedby="spConnNote">
+            {HYDERABAD_CONNECTIONS.value.map((c) => <option value={c.id}>{c.label}</option>)}
+            <option value="own">My own rate</option>
+          </select>
+          <p class="sp-note" id="spConnNote" hidden></p>
+        </Fragment>}
         <label class="sp-k" for="spTariff">Your tariff · {currency} per kWh</label>
         <input placeholder="Enter rate" id="spTariff" type="number" inputmode="decimal" min="0" step={isHyderabad ? "any" : "0.25"} required={isHyderabad} aria-describedby="spTariffNote">
         <p class="sp-note" id="spTariffNote">—</p>
@@ -66,24 +78,26 @@ const isHyderabad = scope.city.id === 'hyderabad';
       <div class="sp-panel" data-generation hidden>
         <div class="row"><span class="micro">First-year generation</span><Sym shape="dome" c="solar" kind="modelled" size={26} /></div>
         <output class="sp-money"></output>
-        <p class="sp-note">Estimated for the selected system size. Enter your rate per kWh to see how this translates into savings.</p>
+        <p class="sp-note">{isHyderabad ? 'Estimated for the selected system size. The savings appear once the missing detail is entered.' : 'Estimated for the selected system size. Enter your rate per kWh to see how this translates into savings.'}</p>
       </div>
       <p class="sp-assume" id="spAssume">—</p>
     </div>
     <div class="sp-options">
-      <fieldset class="sp-sec sp-owner">
+      <fieldset class="sp-sec sp-owner" aria-describedby={isHyderabad ? 'spSubsidy spLoad' : undefined}>
         <legend class="sp-k">Who owns the roof</legend>
         <label><input type="radio" name="spOwner" value="home" checked={!isHyderabad}> Home</label>
         <label><input type="radio" name="spOwner" value="society"> Housing society</label>
-        <label><input type="radio" name="spOwner" value="business" checked={isHyderabad}> {isHyderabad ? 'Business / public building' : 'Business'}</label>
+        {isHyderabad && <label><input type="radio" name="spOwner" value="government"> Government building</label>}
+        <label><input type="radio" name="spOwner" value="business" checked={isHyderabad}> Business</label>
         <p class="sp-note" id="spSubsidy">—</p>
+        {isHyderabad && <p class="sp-note" id="spLoad">—</p>}
       </fieldset>
       <div class="sp-sec">
         <span class="sp-k">Installed cost · {currency} per kW</span>
         <span class="sp-pair"><input id="spCostLo" type="number" inputmode="numeric" min="0" step="1000" aria-label="Lowest cost per kW" aria-describedby="spCostNote">
         – <input id="spCostHi" type="number" inputmode="numeric" min="0" step="1000" aria-label="Highest cost per kW" aria-describedby="spCostNote"></span>
         <p class="sp-note" id="spCostNote">—</p>
-        {isHyderabad && <p class="sp-note" id="spHyderabadBasis">Enter the rate per kWh from your bill. Installed prices are illustrative estimates for India. The annual calculation excludes export revenue, tariff slabs and fixed charges. Residential subsidies depend on eligibility.</p>}
+        {isHyderabad && <p class="sp-note" id="spHyderabadBasis">Rates are the energy charge in Telangana's tariff order for 2026-27. Fixed and demand charges, electricity duty, fuel adjustments and the yearly true-up are left out.</p>}
         <p class="sp-note sp-warn" id="spFlat" hidden></p>
       </div>
     </div>

@@ -134,6 +134,9 @@ test('no cost basis, no assumed rate: the box starts empty, worth is withdrawn, 
   const side = read('src/components/ClimateEngine/v2/SolarSide.astro');
   assert.match(side, /value=\{hasBasis \? '8\.00' : ''\}/);
   assert.match(side, /starts empty\. Enter your own rate to see what the yield would be worth; it is your rate, not one we assert\./);
+  /* Hyderabad's note: rates differ by building, the roof's payback fills in the official ones; the old "no tariff is sourced" is Bengaluru's alone */
+  assert.ok(side.includes("scope.city.id === 'hyderabad'\n        ? \"Rates differ by type of building, so the box above starts empty. Enter a rate to see what the whole area's yield would be worth. For one roof, open its payback: the official rates are filled in there.\"\n        : 'No local tariff"),
+    "Hyderabad's tariff note is not its own, or Bengaluru lost the old one");
 });
 
 test('the card note and tier are repainted on every paint, not only when the rung changes (item 1)', () => {

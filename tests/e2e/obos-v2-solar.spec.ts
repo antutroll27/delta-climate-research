@@ -248,7 +248,7 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solHeightNote')).toHaveText('Building heights mostly come from satellite data. Tall buildings can read low, which understates shading; buildings with no height data are set to 2.5 m, which can overstate it.');
     /* item 4: the box starts empty (a Kolkata rate is not Hyderabad's) and no figure is worth anything yet */
     await expect(page.locator('#solTariff')).toHaveValue('');
-    await expect(page.locator('#solTariffNote')).toContainText('No local tariff is sourced for this city yet');
+    await expect(page.locator('#solTariffNote')).toContainText('Rates differ by type of building');
     await expect(page.locator('#solPaneRs')).toBeHidden();
     await expect(page.locator('#solPanePay')).toBeHidden();
     await expect(page.locator('[data-v2-card="ward-payback"]')).toBeHidden();
@@ -268,8 +268,33 @@ test.describe('@v2 solar', () => {
     await page.locator('#bcPay').click();
     await expect(page.locator('#solPay')).toBeVisible();
     await expect(page.locator('#spTariff')).toHaveValue('');
-    await expect(page.getByRole('radio', { name: 'Business / public building' })).toBeChecked();
-    await expect(page.locator('#spHyderabadBasis')).toContainText('Enter the rate per kWh from your bill.');
+    await expect(page.getByRole('radio', { name: 'Business', exact: true })).toBeChecked();
+    await expect(page.locator('#spHyderabadBasis')).toContainText('Rates are the energy charge in Telangana');
+    await expect(page.locator('#spHyderabadBasis')).toContainText('Fixed and demand charges');
+    /* v2: a business roof opens PRICED. The default is an office connection (high voltage above 56 kW), at a size read from the roof, not a household's 3 kW */
+    const sizeKw = Number(await page.locator('#spSizeNum').inputValue());
+    const roofIdx = Number((await page.locator('#bcId').innerText()).replace(/^#/, ''));
+    const kwp0 = (JSON.parse(await readFile(fileURLToPath(new URL(`../../public/heat-map/data/pv-${a}.json`, import.meta.url)), 'utf8')) as { kwp: number[] }).kwp[roofIdx];
+    expect(sizeKw, 'the size follows the roof').toBeGreaterThanOrEqual(Math.min(Math.floor(kwp0 * 2) / 2, 500));
+    expect(sizeKw).toBeLessThanOrEqual(500);
+    await expect(page.locator('#spConn')).toHaveValue(sizeKw > 44.8 ? 'ht-office' : 'lt-office');
+    await expect(page.locator('#spPayback')).not.toHaveText('Enter your tariff to estimate payback.');
+    await expect(page.locator('#spPayback')).toContainText(/\byears?\b|pay back/i);
+    await expect(page.locator('#spCsv')).toBeVisible();
+    await expect(page.locator('#spTariff')).toBeHidden();
+    await expect(page.locator('#spGross')).toBeHidden();
+    await expect(page.locator('#spLoad')).toContainText('80%');
+    /* a building rate is the sheet's own: choosing each one never fills the pane's box or the saved Hyderabad rate */
+    for (const c of ['home', 'lt-office', 'lt-school', 'ht-office', 'ht-industry']) {
+      await page.locator('#spConn').selectOption(c);
+      await expect(page.locator('#spTariff'), `${c}: the own-rate box stays away`).toBeHidden();
+      await expect(page.locator('#solTariff'), `${c}: the pane's box stays empty`).toHaveValue('');
+      expect(await page.evaluate(() => localStorage.getItem('delta:hm-tariff:hyderabad')), `${c}: nothing saved`).toBeNull();
+    }
+    /* "My own rate" is the only choice that asks for a rate, and until one is typed there is no figure */
+    await page.locator('#spConn').selectOption('own');
+    await expect(page.locator('#spTariff')).toBeVisible();
+    await expect(page.locator('#spTariff')).toHaveValue('');
     await expect(page.locator('#spPayback')).toHaveText('Enter your tariff to estimate payback.');
     await expect(page.locator('#spSaving')).toBeEmpty();
     await expect(page.locator('#spCsv')).toBeHidden();
@@ -358,7 +383,10 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('[data-payback-values]')).toContainText('Year 1 ·');
     await expect(page.locator('#spPayback')).toContainText(/\byears?\b/);
     await page.locator('#spUnits').fill('500');
-    await expect(page.locator('#spAssume')).toContainText('export revenue excluded');
+    await expect(page.locator('#spAssume')).toContainText('My own rate');
+    await expect(page.locator('#spAssume')).toContainText('settled month by month');
+    await expect(page.locator('#spAssume')).toContainText('energy charge only');
+    await expect(page.locator('#spAssume')).not.toContainText('export revenue excluded');
     await expect(page.locator('#spAssume')).not.toContainText('West Bengal');
     await expect(page.locator('#spSubsidy')).toContainText('no subsidy assumed');
     const download = page.waitForEvent('download');
@@ -368,10 +396,14 @@ test.describe('@v2 solar', () => {
     const years = (await read(year)).trim().split('\n');
     expect(years[0]).toMatch(/^year,kwh_slow,/);
     expect(years.length).toBeGreaterThan(20);
+    expect(years[1], 'the year CSV carries the connection and the monthly settlement on its rows').toMatch(/My own rate.*settled month by month/);
     await page.locator('#spPrint').click();
     await expect(page.locator('#solBrief')).toBeVisible();
     await expect(page.locator('#brPay')).toContainText(/\byears?\b/);
     await expect(page.locator('#brPayAssume')).toContainText('estimate, not a quote');
+    await expect(page.locator('#brPayAssume')).toContainText('My own rate');
+    await expect(page.locator('#brPayAssume')).toContainText('settled month by month');
+    expectNoWords([await page.locator('#brPayAssume').innerText()]);
     await expect(page.locator('#brIdx')).toHaveText(`#${roofId}`);
     await page.locator('#brClose').click();
     await expect(page.locator('#solTariff')).toHaveValue('10');
@@ -402,6 +434,73 @@ test.describe('@v2 solar', () => {
     await inspector.getByRole('button', { name: 'Calculate payback', exact: true }).click();
     await expect(inspector).toBeHidden();
     await expect(page.locator('#solPay')).toBeVisible();
+
+    /* ── payback v2, on this 389 kWp roof: the owner, the size, the cost and the connection move together ── */
+    const conn = page.locator('#spConn'), size = page.locator('#spSizeNum'), payback = page.locator('#spPayback');
+    const owner = (name: string) => page.getByRole('radio', { name, exact: true });
+    const sizeNow = async (): Promise<number> => Number(await size.inputValue());
+    expect(await sizeNow(), 'a business opens at the roof\'s size, not 3 kW').toBeGreaterThan(300);
+    expect(await sizeNow()).toBeLessThanOrEqual(500);
+    await expect(conn).toHaveValue('ht-office');
+    await expect(payback).toContainText(/\byears?\b|pay back/i);
+    await expect(page.locator('#spSubsidy')).toContainText('no subsidy assumed');
+    /* a government building: no central subsidy, and its own load limit */
+    await owner('Government building').check();
+    await expect(page.locator('#spSubsidy')).toHaveText('No central subsidy for government buildings.');
+    await expect(page.locator('#spLoad')).toContainText('100%');
+    await expect(payback).toContainText(/\byears?\b|pay back/i);
+    await expect(page.locator('#spAssume'), 'high voltage names its daytime rate').toContainText('daytime rate');
+    /* at low voltage a government building is a school-type connection, not an office */
+    await size.fill('3');
+    await size.blur();
+    await expect(conn).toHaveValue('lt-school');
+    await owner('Housing society').check();
+    await expect(page.locator('#spLoad')).toContainText('100%');
+    await expect(page.locator('#spLoad')).toContainText('80%');
+    /* a home asks for its units first, then gives a figure */
+    await owner('Home').check();
+    await expect(conn).toHaveValue('home');
+    await expect(payback).toHaveText('Enter your average monthly units to estimate payback.');
+    await expect(page.locator('#spCsv')).toBeHidden();
+    await page.locator('#spUnits').fill('300');
+    await expect(payback).not.toHaveText('Enter your average monthly units to estimate payback.');
+    await expect(payback).toContainText(/\byears?\b|pay back/i);
+    await expect(page.locator('#spCsv')).toBeVisible();
+    await expect(page.locator('#solTariff'), 'no connection ever fills the pane\'s box').toHaveValue('');
+    /* the cost pair follows the size until the reader edits a box */
+    await owner('Business').check();
+    await page.locator('#spSizeNum').fill('3');
+    await page.locator('#spSizeNum').blur();
+    const hiSmall = Number(await page.locator('#spCostHi').inputValue());
+    await page.locator('#spSizeNum').fill('50');
+    await page.locator('#spSizeNum').blur();
+    expect(Number(await page.locator('#spCostHi').inputValue()), 'a bigger system costs less per kW').toBeLessThan(hiSmall);
+    await page.locator('#spCostLo').fill('45000');
+    await page.locator('#spCostLo').blur();
+    await expect(page.locator('#spCostNote')).toContainText('Your figures');
+    await page.locator('#spSizeNum').fill('200');
+    await page.locator('#spSizeNum').blur();
+    await expect(page.locator('#spCostLo'), 'an edited cost stops following the size').toHaveValue('45000');
+    await expect(page.locator('#spAssume')).toContainText('user-entered installed costs');
+
+    /* above 500 kW only gross metering is allowed: the warning shows past 500 kW and not at it */
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#solPay')).toBeHidden();
+    await page.locator('#solList tr[data-idx="5881"]').click();
+    await page.locator('#bcPay').click();
+    await expect(page.locator('#solPay')).toBeVisible();
+    await expect(size).toHaveValue('500');
+    await expect(conn).toHaveValue('ht-office');
+    await expect(page.locator('#spGross')).toBeHidden();
+    await size.fill('501');
+    await size.blur();
+    await expect(page.locator('#spGross')).toBeVisible();
+    await expect(page.locator('#spGross')).toContainText('net metering stops at 500 kW');
+    await expect(page.locator('#spGross')).toContainText('2.57');
+    await expect(page.locator('#spAssume')).toContainText('gross metering');
+    await size.fill('500');
+    await size.blur();
+    await expect(page.locator('#spGross')).toBeHidden();
   });
 
   test('@v2 [H] Hyderabad: a solar file that is missing or malformed costs the area its screen, never the map, and says so truthfully (items 3 and 5)', async ({ page }) => {
@@ -457,6 +556,20 @@ test.describe('@v2 solar', () => {
       await page.locator('#bcPay').click();
       await expect(page.locator('#solPay')).toBeVisible();
       await expect(page.locator('#spTariff')).toHaveValue('');
+      /* payback v2: the connection select is usable on a phone, inside the screen, and the sheet does not scroll sideways */
+      await expect(page.locator('#spConn')).toBeVisible();
+      await page.locator('#spConn').selectOption('ht-industry');
+      await expect(page.locator('#spConn')).toHaveValue('ht-industry');
+      await expect(page.locator('#solTariff')).toHaveValue('');
+      const fit = await page.evaluate(() => {
+        const box = document.querySelector('#spConn')!.getBoundingClientRect(), sheet = document.querySelector('#solPay')!;
+        return { page: document.documentElement.scrollWidth - window.innerWidth, sheet: sheet.scrollWidth - sheet.clientWidth, left: box.left, right: box.right, height: box.height, width: window.innerWidth };
+      });
+      expect(fit.page, 'the page does not scroll sideways').toBeLessThanOrEqual(0);
+      expect(fit.sheet, 'the sheet does not scroll sideways').toBeLessThanOrEqual(1);
+      expect(fit.left).toBeGreaterThanOrEqual(0);
+      expect(fit.right).toBeLessThanOrEqual(fit.width);
+      expect(fit.height, 'a thumb-sized select').toBeGreaterThanOrEqual(40);
       expectNoWords([await page.locator('#bcSol').evaluate((e) => (e as HTMLElement).textContent ?? ''),
         await page.locator('#v2Drawer [data-side-pane="solar"]').evaluate((e) => (e as HTMLElement).textContent ?? '')]);
     });

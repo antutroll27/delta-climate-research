@@ -47,8 +47,30 @@ export interface SolarCostBasis {
   readonly sizingByUnits: Cited<readonly SizingBand[]>;
 }
 
+/** One installed-cost band: systems up to `maxKw` (inclusive; null = no upper bound) cost `perKw` [low, high] per kW. */
+export interface CostBand {
+  readonly maxKw: number | null;
+  readonly perKw: readonly [number, number];
+}
+
+/** How a state settles rooftop solar (Hyderabad only; a basis without it keeps the old annual arithmetic). */
+export interface Settlement {
+  /** per kWh paid for exported units, and for every unit under gross metering */
+  readonly creditPerKwh: Cited<number>;
+  /** largest system allowed net metering, kW */
+  readonly netMaxKw: Cited<number>;
+  /** largest system the rooftop regulation covers, kW; above netMaxKw it names gross metering only */
+  readonly grossMaxKw: Cited<number>;
+  /** 12 shares of a year's generation, January to December, summing to 1 */
+  readonly monthShare: Cited<readonly number[]>;
+}
+
 /** Cost and production assumptions. The sheet takes the tariff as a separate input. */
-export type PaybackBasis = Omit<SolarCostBasis, 'tariff'>;
+export type PaybackBasis = Omit<SolarCostBasis, 'tariff'> & {
+  /** ascending by maxKw, the null band last; when present, `installedCostPerKw` prices by size instead of `costPerKw` */
+  readonly costBands?: Cited<readonly CostBand[]>;
+  readonly settlement?: Settlement;
+};
 
 const PSG_PDF = 'PM Surya Ghar CFA structure, official PDF 7 Mar 2024: '
   + 'https://pmsg-production-public.s3.ap-south-1.amazonaws.com/CFA_structure20240307.pdf';
@@ -125,16 +147,59 @@ export const SOLAR_COST: Readonly<Record<string, SolarCostBasis>> = {
   },
 };
 
+const TGERC_RTS = 'Telangana Electricity Regulatory Commission, Rooftop Solar PV Grid Interactive Systems Regulation No. 1 of 2025 (15 Nov 2025): '
+  + 'https://www.tgerc.telangana.gov.in/file_upload/uploads/Regulations/Final/tserc/2025/Final%20Solar%20Roof%20top%20Regulation%201%20of%202025%2015112025.pdf';
+const HYD_READ = '2026-12-17';
+
+/* The shares come from scripts/hyderabad-month-share.py, written to
+   data/cities/hyderabad/payback-month-share.json; a unit test keeps the two equal. */
+const HYDERABAD_MONTH_SHARE = [0.0857, 0.0932, 0.0989, 0.0916, 0.0912, 0.0784, 0.0661, 0.0723, 0.0703, 0.0897, 0.0796, 0.083] as const;
+
 const HYDERABAD_PAYBACK: PaybackBasis = {
   ...INDIA_PAYBACK,
   city: 'hyderabad',
   surplusCreditPerKwh: {
-    value: 0,
-    source: 'Model assumption: export revenue is excluded from this screening estimate. '
-      + 'Local metering context: Telangana Electricity Regulatory Commission, Rooftop Solar PV Grid Interactive Systems '
-      + 'Regulation No. 1 of 2025 (15 Nov 2025): '
-      + 'https://www.tgerc.telangana.gov.in/file_upload/uploads/Regulations/Final/tserc/2025/Final%20Solar%20Roof%20top%20Regulation%201%20of%202025%2015112025.pdf',
-    as_of: '2026-12-17',
+    value: 2.57,
+    source: 'TGERC Proceeding No. TGERC/Secy/22/2025 (29.12.2025) s.4: settlement rate Rs 2.57 per unit (the NLC India 200 MW solar agreement approved 17.05.2025, the lowest Section 63 solar rate of the previous financial year), '
+      + 'for net, gross, group and virtual net metering, until revised: https://www.tgerc.telangana.gov.in/file_upload/uploads/Regulations/Final/tserc/2025/Proceeding%20Solar.pdf. '
+      + `Units exported beyond the month's use are paid that rate: ${TGERC_RTS}cl. 8.1.3(a)`,
+    as_of: HYD_READ,
+  },
+  costBands: {
+    value: [
+      { maxKw: 10, perKw: [55000, 70000] },
+      { maxKw: 100, perKw: [39507, 63700] },
+      { maxKw: 500, perKw: [37271, 63700] },
+      { maxKw: null, perKw: [36185, 63700] },
+    ],
+    source: 'Low end, above 10 kW: Uttarakhand Electricity Regulatory Commission, suo-moto benchmark capital cost for grid-interactive rooftop solar, Petition 56/2024 (19.11.2024) s.7.1 pp. 6-7, '
+      + 'Rs 39,507 (10-100 kW), 37,271 (100-500 kW), 36,185 (500 kW-1 MW) per kW including taxes, FY 2024-25 onward: '
+      + 'https://cdnbbsr.s3waas.gov.in/s3cf05968255451bdefe3c5bc64d550517/uploads/2025/07/202507151320678087.pdf; another state, and before the September 2025 GST cut on solar equipment. '
+      + 'High end, above 10 kW: the 2026 Telangana Renewable Energy Development Corporation award for 46.7 MW of rooftop solar on 9,937 government schools (2-10 kW each). '
+      + 'Rs 2,731.9 million EXCLUDING GST (pv-magazine India, 23.09.2026, SECONDARY: https://www.pv-magazine-india.com/2026/09/23/oswal-pumps-wins-tgredco-order-for-46-7-mw-rooftop-solar-projects-across-government-schools-in-telangana/); '
+      + 'Rs 2,975 million INCLUDING GST (exchange-filing coverage of the letter of intent, SECONDARY: https://mercomindia.com/telangana-announces-winner-of-46-7-mw-rooftop-solar-auction). '
+      + 'The two differ by an effective GST of 8.9 % (5 % on goods, 70:30 goods-to-services split: CERC Suo-moto Order 13/SM/2025, 04.11.2025, pp. 2, 6-7), so Rs 2,975 million is about Rs 63,700 per kW including GST '
+      + '(Rs 2,731.9 million is about Rs 58,500 excluding it). It includes 5 years of maintenance; the 1 % upkeep is still charged from year 1, which is cautious. '
+      + 'The only Telangana price found, for small systems, so an upper bound for larger ones. Up to 10 kW: the national range already used for every city (see the cost range). '
+      + 'The total cost never falls as the system grows: each band is priced at no less than the largest system of every smaller band',
+    as_of: HYD_READ,
+  },
+  settlement: {
+    creditPerKwh: {
+      value: 2.57,
+      source: 'TGERC Proceeding No. TGERC/Secy/22/2025 (29.12.2025) s.4: Rs 2.57 per unit; '
+        + `${TGERC_RTS}cl. 8.1.3(a) (net metering: the month's excess is settled at the rate) and cl. 8.3.3 (gross metering: the whole output is bought at the rate)`,
+      as_of: HYD_READ,
+    },
+    netMaxKw: { value: 500, source: `${TGERC_RTS}cl. 4.2: net metering up to 500 kWp`, as_of: HYD_READ },
+    grossMaxKw: { value: 1000, source: `${TGERC_RTS}cl. 4.4: the rooftop rules cover gross metering up to 1 MWp; cl. 4.2 limits net metering to 500 kWp`, as_of: HYD_READ },
+    monthShare: {
+      value: HYDERABAD_MONTH_SHARE,
+      source: 'Delta Climate, scripts/hyderabad-month-share.py (data/cities/hyderabad/payback-month-share.json): NASA POWER hourly irradiance and air temperature 2020-2024 at 17.43 N 78.41 E, '
+        + 'Erbs decomposition, Hay-Davies transposition onto 21 degrees facing south, nominal cell temperature, 12.9 % system loss, the same chain as the area yields; '
+        + 'an unshaded series: shading scales the year, not the shape',
+      as_of: HYD_READ,
+    },
   },
 };
 
@@ -158,7 +223,40 @@ export function isComplete(b: PaybackBasis): boolean {
     b.upkeepPerYear, b.inverter, b.horizonYears, b.sizingByUnits,
   ];
   if (!required.every(sourced)) return false;
-  return citedLeaves(b).every(sourced);
+  if (!citedLeaves(b).every(sourced)) return false;
+  return bandsOk(b.costBands) && settlementOk(b.settlement);
+}
+
+/* The new optional fields are checked whole: a missing citation, a missing key, or a malformed value refuses the basis. */
+const MONTH_SHARE_TOLERANCE = 1e-6;
+function bandsOk(f: PaybackBasis['costBands']): boolean {
+  if (f === undefined) return true;
+  const bands = f.value;
+  return sourced(f) && bands.length > 0
+    && bands.every((x, i) => (x.maxKw === null) === (i === bands.length - 1)
+      && x.perKw.every((v) => Number.isFinite(v) && v > 0) && (i === 0 || x.maxKw === null || x.maxKw > (bands[i - 1].maxKw ?? 0)));
+}
+function settlementOk(s: Settlement | undefined): boolean {
+  if (s === undefined) return true;
+  const share = s.monthShare?.value;
+  return [s.creditPerKwh, s.netMaxKw, s.grossMaxKw, s.monthShare].every(sourced)
+    && s.netMaxKw.value > 0 && s.grossMaxKw.value >= s.netMaxKw.value
+    && Array.isArray(share) && share.length === 12 && share.every((v) => v >= 0)
+    && Math.abs(share.reduce((a, v) => a + v, 0) - 1) < MONTH_SHARE_TOLERANCE;
+}
+
+/** Installed cost per kW before subsidy, [low, high]. With bands the TOTAL cost never falls as the system grows,
+    so a size just above a band's edge is priced at no less than the biggest system of every cheaper-per-kW band below it. */
+export function installedCostPerKw(basis: PaybackBasis, sizeKw: number): readonly [number, number] {
+  const bands = basis.costBands?.value;
+  if (bands === undefined || !(sizeKw > 0)) return basis.costPerKw.value;
+  const k = Math.max(0, bands.findIndex((b) => b.maxKw === null || sizeKw <= b.maxKw));
+  const perKw = (end: 0 | 1): number => {
+    const rate = bands[k].perKw[end];
+    const floor = Math.max(0, ...bands.slice(0, k).map((b) => (b.maxKw ?? 0) * b.perKw[end]));
+    return floor > sizeKw * rate ? floor / sizeKw : rate;
+  };
+  return [perKw(0), perKw(1)];
 }
 
 /** The city's basis with a sourced local tariff, or null. */

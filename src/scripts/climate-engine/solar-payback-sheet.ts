@@ -14,10 +14,13 @@
 import { paintPaybackChart } from './solar-payback-chart.ts';
 import type { PvFile } from './types';
 import type { PaybackBasis } from './solar-cost.ts';
-import { degradationFactor, computeRoi, roofKwhPerKw, roofMaxKw, defaultSizeKw, suggestedSize, roiCsv, MIN_SYSTEM_KW,
+import { degradationFactor, computeRoi, roofKwhPerKw, roofMaxKw, defaultSizeKw, defaultSystemKw, systemMaxKw, isGross, suggestedSize, roiCsv, MIN_SYSTEM_KW,
   tariffOk, costOk, unitsOk, roiFinite, TARIFF_MAX, COST_PER_KW_MAX, UNITS_MAX,
   type Owner, type RoiResult, type ScenarioResult } from './solar-roi.ts';
-import { paybackText, savingText, subsidyLine, assumptionsLine, sizingText, surplusText, flatCaveat, ESTIMATE_TAG, capFirst } from './solar-copy.ts';
+import { installedCostPerKw } from './solar-cost.ts';
+import { connectionOf, defaultConnection, type ConnectionId } from './solar-tariff.ts';
+import { paybackText, savingText, subsidyLine, assumptionsLine, sizingText, surplusText, flatCaveat, ESTIMATE_TAG, capFirst,
+  NEEDS_UNITS, grossWarning, loadLimitNote, connectionNote, daytimeRateNote } from './solar-copy.ts';
 
 export interface SheetDeps {
   readonly el: (id: string) => HTMLElement | null;
@@ -50,6 +53,8 @@ const SURPLUS_WARN = 0.10;
 /** The slider spans the household and small-business band; the number box beside it
     covers the whole roof (spec D5 refined: a 700 kW slider cannot be moved in half-kW). */
 const SLIDER_MAX_KW = 20;
+/** Hyderabad: a roof past 100 kW moves in 5 kW steps, so one drag crosses the whole range; the box beside it takes any size. */
+const COARSE_STEP_ABOVE_KW = 100;
 /** painted in place of a payback that did not compute to a finite number */
 const OUT_OF_RANGE = 'Not computed: an input is out of range. Check the tariff, the cost and the units.';
 
@@ -58,8 +63,23 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   const input = (id: string) => el(id) as HTMLInputElement | null;
   const H = d.basis.horizonYears.value;
   const needsUserTariff = d.basis.city === 'hyderabad';
+  /** Hyderabad: connections, monthly settlement, a cost that follows size. Any other basis keeps the old sheet. */
+  const settled = d.basis.settlement !== undefined;
   let owner: Owner = needsUserTariff ? 'business' : 'home';
-  let cost: [number, number] = [d.basis.costPerKw.value[0], d.basis.costPerKw.value[1]];
+  /** the cost the basis proposes for a size, in whole rupees so the boxes and the comparison agree */
+  const defaultCost = (kw: number): [number, number] => {
+    if (!settled) return [d.basis.costPerKw.value[0], d.basis.costPerKw.value[1]];
+    const [lo, hi] = installedCostPerKw(d.basis, kw);
+    return [Math.round(lo), Math.round(hi)];
+  };
+  let cost: [number, number] = defaultCost(3);
+  /** the reader has typed a cost; until then the pair follows the size */
+  let costEdited = false;
+  /** the reader has moved the size; until then it follows the owner */
+  let sizePicked = false;
+  /** the electricity connection; follows owner and size until the reader picks one */
+  let conn: ConnectionId = 'own';
+  let connPicked = false;
   /** the last edit entered the pair high–low and it was swapped */
   let swapped = false;
   /** the cost boxes hold something that is not a positive number; the last good pair stands */
@@ -80,13 +100,28 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   const invalid = (id: string, bad: boolean) => input(id)?.setAttribute('aria-invalid', bad ? 'true' : 'false');
   const billUnits = (): number | null => (units !== null && units > 0 ? units : null);
 
+  /** What the estimate still needs from the reader, Hyderabad only: a home needs its units, "my own rate" needs the rate. */
+  function missing(): 'units' | 'tariff' | null {
+    if (!settled || !roof || isGross(size, d.basis)) return null;
+    if (owner === 'home' && billUnits() === null) return 'units';
+    if (conn === 'own') { const t = d.tariff(); if (t === null || !tariffOk(t)) return 'tariff'; }
+    return null;
+  }
   function assumptionsInputs() {
+    if (settled) {
+      if (missing() !== null) return null;
+      /* above the net-metering limit every unit is sold at the settlement rate; the rate fed in is unused */
+      const tariff = isGross(size, d.basis) ? d.basis.settlement!.creditPerKwh.value : conn === 'own' ? d.tariff()! : connectionOf(conn)!.rate;
+      return { owner, tariff, connection: conn };
+    }
     const tariff = d.tariff();
     return tariff !== null && tariffOk(tariff) ? { owner, tariff } : null;
   }
   type AssumptionsInputs = NonNullable<ReturnType<typeof assumptionsInputs>>;
   function result(r: SheetRoof, sizeKw: number, assumptions: AssumptionsInputs): RoiResult {
-    return computeRoi({ sizeKw, kwhPerKw: roofKwhPerKw(r.pv, r.idx), ...assumptions,
+    const { owner: who, tariff, connection } = assumptions;
+    return computeRoi({ sizeKw, kwhPerKw: roofKwhPerKw(r.pv, r.idx), owner: who, tariff,
+      connection: connection === undefined ? undefined : connectionOf(connection),
       costPerKw: cost, unitsPerMonth: billUnits(), basis: d.basis });
   }
   function assume(r: RoiResult, sizeKw: number, assumptions: AssumptionsInputs): string {
@@ -98,15 +133,23 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     if (csvUrl) { URL.revokeObjectURL(csvUrl); csvUrl = ''; }
     el('spCsv')?.setAttribute('href', '#');
   }
+  /** Hyderabad above its first cost band: the default comes from a tender and a regulator, not the installer guides */
+  const banded = (): boolean => {
+    const first = d.basis.costBands?.value[0]?.maxKw;
+    return first !== undefined && first !== null && size > first;
+  };
+  const costSource = (): string => (settled && banded() ? d.basis.costBands!.source : d.basis.costPerKw.source);
   function costNote(): string {
     const [lo, hi] = cost;
-    const def = d.basis.costPerKw.value;
+    const def = defaultCost(size);
     const parts: string[] = [];
     if (costBad) parts.push(`A cost must be a positive number up to ${d.money(COST_PER_KW_MAX)} per kW; using the last good pair.`);
     if (swapped) parts.push('Entered high to low, so the two were swapped.');
     if (lo < UNUSUAL_LO || hi > UNUSUAL_HI) parts.push('An unusual cost per kW; still computed.');
     else if (lo === def[0] && hi === def[1]) {
-      parts.push(`Default ${d.money(def[0])}–${d.money(def[1])} per kW, from 2026 installer price guides. Edit it to match an installer's price.`);
+      parts.push(banded()
+        ? `Default ${d.money(def[0])}–${d.money(def[1])} per kW at this size, from a 2026 Telangana schools tender and an Uttarakhand regulator benchmark. The price per kW falls as the system grows. Edit it to match an installer's price.`
+        : `Default ${d.money(def[0])}–${d.money(def[1])} per kW, from 2026 installer price guides. Edit it to match an installer's price.`);
     } else parts.push(`Your figures; the default was ${d.money(def[0])}–${d.money(def[1])} per kW.`);
     return parts.join(' ');
   }
@@ -138,11 +181,42 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     });
   }
 
+  /** Hyderabad's controls that depend on the owner, the size and the connection. */
+  function paintControls(): void {
+    if (!settled || !roof) return;
+    const st = d.basis.settlement!;
+    const gross = isGross(size, d.basis);
+    const sel = el('spConn') as unknown as HTMLSelectElement | null;
+    if (sel) sel.value = conn;
+    /* the rate box belongs to "My own rate" alone */
+    const own = conn === 'own';
+    show('spTariff', own); show('spTariffNote', own);
+    sheet?.querySelector('label[for="spTariff"]')?.toggleAttribute('hidden', !own);
+    const g = grossWarning(st.netMaxKw.value, st.creditPerKwh.value, d.rate);
+    setText('spGross', gross ? g : '');
+    show('spGross', gross);
+    const c = connectionOf(conn);
+    const note = gross ? '' : [c === null ? '' : daytimeRateNote(c, d.rate), connectionNote(conn, size, owner)].filter((t) => t !== '').join(' ');
+    setText('spConnNote', note);
+    show('spConnNote', note !== '');
+    setText('spLoad', loadLimitNote(owner));
+    /* the label says what the box is for; a home cannot be estimated without it */
+    const home = owner === 'home';
+    const lab = sheet?.querySelector('label[for="spUnits"]');
+    if (lab) lab.textContent = home ? 'Use my bill: units a month (needed for a home)' : 'Use my bill (optional): units a month';
+    input('spUnits')?.setAttribute('aria-required', home ? 'true' : 'false');
+  }
+
   function paint(): void {
     if (!roof) return;
-    const max = roofMaxKw(roof.pv, roof.idx);
-    setText('spSizeOut', `${size.toFixed(1)} kW, of up to ${max.toFixed(1)} kW this roof can take`
-      + (clamped ? `; sizes run from ${MIN_SYSTEM_KW} kW to the roof's ${max.toFixed(1)} kW, so yours was clamped` : ''));
+    const roofMax = roofMaxKw(roof.pv, roof.idx);
+    const max = systemMaxKw(roofMax, d.basis);
+    const one = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    setText('spSizeOut', (max < roofMax
+      ? `${one(size)} kW; the rooftop rules cover systems up to ${one(max)} kW (this roof could take ${one(roofMax)} kW)`
+      : `${size.toFixed(1)} kW, of up to ${max.toFixed(1)} kW this roof can take`)
+      + (clamped ? `; sizes run from ${MIN_SYSTEM_KW} kW to ${max < roofMax ? one(max) : max.toFixed(1)} kW, so yours was clamped` : ''));
+    paintControls();
     const assumptions = assumptionsInputs();
     calculatedRate = assumptions?.tariff ?? null;
     /* A sentence drops the big gold numeral style. */
@@ -151,24 +225,23 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       paintFigures(null);
       show('spCsv', false);
       show('spPrint', false);
-      setText('spPayback', 'Enter your tariff to estimate payback.');
+      setText('spPayback', missing() === 'units' ? NEEDS_UNITS : 'Enter your tariff to estimate payback.');
       setText('spSaving', '');
       words('spPayback', true);
       words('spSaving', true);
       setText('spAssume', '');
-      setText('spSubsidy', owner === 'business' ? 'Business / public building: no subsidy assumed' : 'The residential subsidy depends on eligibility.');
+      setText('spSubsidy', owner === 'home' || owner === 'society' ? 'The residential subsidy depends on eligibility.' : subsidyLine(owner, 0, d.money));
       setText('spCostNote', costNote());
-      el('spCostNote')?.setAttribute('title', d.basis.costPerKw.source);
+      el('spCostNote')?.setAttribute('title', costSource());
       show('spFlat', false);
-      show('spSizing', false);
+      setText('spSizing', unitsBad ? `Units must be a positive number up to ${UNITS_MAX.toLocaleString()} a month.` : '');
+      show('spSizing', unitsBad);
       show('spWarn', false);
       clearCsv();
       return;
     }
     const r = result(roof, size, assumptions);
-    setText('spSubsidy', needsUserTariff && owner === 'business'
-      ? 'Business / public building: no subsidy assumed'
-      : subsidyLine(owner, r.status === 'too_small' ? 0 : r.fast.subsidy, d.money));
+    setText('spSubsidy', subsidyLine(owner, r.status === 'too_small' ? 0 : r.fast.subsidy, d.money));
     /* An overflowed figure is invalid input, never "∞": the ceilings should make this unreachable. */
     if (!roiFinite(r)) {
       paintFigures(null);
@@ -190,20 +263,28 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     words('spSaving', r.status === 'too_small' || r.slow.net < 0);
     setText('spAssume', assume(r, size, assumptions));
     setText('spCostNote', costNote());
-    el('spCostNote')?.setAttribute('title', d.basis.costPerKw.source);
+    el('spCostNote')?.setAttribute('title', costSource());
     /* Flat mode flatters a home in West Bengal (surplus earns nothing): say so, and point at the bill box. */
     const bill = billUnits();
-    const caveat = bill === null ? flatCaveat(owner, d.basis) : '';
+    const gross = isGross(size, d.basis);
+    const caveat = bill === null && !gross ? flatCaveat(owner, d.basis, d.rate) : '';
     setText('spFlat', caveat);
     show('spFlat', caveat !== '');
-    if (bill !== null && r.status !== 'too_small') {
+    if (gross) {
+      /* every unit is sold: neither the units nor the connection change the figure */
+      show('spSizing', false); show('spWarn', false);
+    } else if (bill !== null && r.status !== 'too_small') {
       const own = bill * 12;
+      const monthShare = d.basis.settlement?.monthShare.value;
+      /* Hyderabad settles each month, so a month's extra power is judged against that month's generation */
       const share = (s: ScenarioResult) => {
         const k = s.years[0]?.kwh ?? 0;
-        return k > 0 ? Math.max(0, k - own) / k : 0;
+        if (k <= 0) return 0;
+        if (monthShare !== undefined) return monthShare.reduce((sum, m) => sum + Math.max(0, k * m - bill), 0) / k;
+        return Math.max(0, k - own) / k;
       };
-      const sizing = needsUserTariff && owner !== 'home'
-        ? `Annual consumption used for the estimate is ${(bill * 12).toLocaleString()} kWh.`
+      const sizing = settled && owner !== 'home'
+        ? `Your use is taken as ${bill.toLocaleString()} units in every month.`
         : sizingText(bill, suggestedSize(bill, d.basis));
       setText('spSizing', sizing);
       show('spSizing', true);
@@ -221,11 +302,41 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     clearCsv();
   }
 
-  /* One size, two controls. The slider stops at SLIDER_MAX_KW; a bigger size typed in
-     the box parks the thumb at its end while the box's value is what is computed. */
+  /* One size, two controls. The slider stops at SLIDER_MAX_KW (Hyderabad: at the roof's limit, in coarser steps for a big roof,
+     and for a home still at SLIDER_MAX_KW so a 3 kW system keeps its fine steps); a bigger size typed in the box parks the thumb at
+     its end while the box's value is what is computed. */
+  function sliderTop(max: number): number {
+    return settled && owner !== 'home' ? max : Math.min(SLIDER_MAX_KW, max);
+  }
+  function configSlider(max: number): void {
+    const s = input('spSize');
+    if (!s) return;
+    if (!settled) { s.max = String(Math.min(SLIDER_MAX_KW, Math.floor(max * 2) / 2)); return; }
+    const top = sliderTop(max);
+    const step = top > COARSE_STEP_ABOVE_KW ? 5 : top > SLIDER_MAX_KW ? 1 : 0.5;
+    /* 0 on a 5 kW step: the thumb's left end reads 1 kW, because setSize lifts anything below the minimum */
+    s.step = String(step);
+    s.min = step === 5 ? '0' : '1';
+    s.max = String(Math.floor(top / step) * step);
+  }
+  /** Hyderabad: the cost pair follows the size until the reader types one */
+  function followCost(): void {
+    if (!settled || costEdited) return;
+    cost = defaultCost(size);
+    const lo = input('spCostLo'), hi = input('spCostHi');
+    if (lo) lo.value = String(cost[0]);
+    if (hi) hi.value = String(cost[1]);
+    invalid('spCostLo', false); invalid('spCostHi', false);
+    costBad = false;
+    swapped = false;
+  }
+  /** Hyderabad: the connection follows owner and size until the reader picks one */
+  function followConnection(): void {
+    if (settled && !connPicked) conn = defaultConnection(owner, size);
+  }
   function setSize(v: number, from: 'slider' | 'box' | 'open'): void {
     if (!roof) return;
-    const max = roofMaxKw(roof.pv, roof.idx);
+    const max = systemMaxKw(roofMaxKw(roof.pv, roof.idx), d.basis);
     const c = Math.min(max, Math.max(MIN_SYSTEM_KW, v));
     clamped = from === 'box' && c !== v;
     size = c;
@@ -234,10 +345,13 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     if (n && (from !== 'box' || clamped)) n.value = String(size);
     s?.setAttribute('aria-valuetext', `${size} kW`);
     n?.setAttribute('aria-invalid', 'false');
+    followCost();
+    followConnection();
   }
   const onSize = () => {
     const v = Number(input('spSize')?.value);
-    if (Number.isFinite(v) && v > 0) setSize(v, 'slider');
+    /* a 5 kW step starts at 0, which setSize lifts to the minimum */
+    if (Number.isFinite(v)) { sizePicked = true; setSize(v, 'slider'); }
     paint();
   };
   /* `change` (commit), not `input`: clamping a half-typed "5" for "50" would fight the reader */
@@ -250,12 +364,32 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       setText('spSizeOut', 'Size must be a number of kW; keeping the last good size.');
       return;
     }
+    sizePicked = true;
     setSize(v, 'box');
     paint();
   };
   const onOwner = (e: Event) => {
     const v = (e.target as HTMLInputElement).value;
-    if (v === 'home' || v === 'society' || v === 'business') { owner = v; paint(); }
+    if (v === 'home' || v === 'society' || v === 'business' || (v === 'government' && settled)) {
+      owner = v;
+      if (settled && roof) {
+        /* the size and the connection follow the owner until the reader has chosen their own */
+        if (!sizePicked) setSize(defaultSystemKw(owner, roof.pv, roof.idx, d.basis), 'open');
+        followConnection();
+        configSlider(systemMaxKw(roofMaxKw(roof.pv, roof.idx), d.basis));
+        const s = input('spSize');
+        if (s) s.value = String(Math.min(size, Number(s.max) || SLIDER_MAX_KW));
+      }
+      paint();
+    }
+  };
+  const onConn = () => {
+    const v = (input('spConn') as unknown as HTMLSelectElement | null)?.value;
+    if (v === 'home' || v === 'lt-office' || v === 'lt-school' || v === 'ht-office' || v === 'ht-industry' || v === 'own') {
+      conn = v;
+      connPicked = true;
+      paint();
+    }
   };
   const onCost = () => {
     const a = Number(input('spCostLo')?.value), b = Number(input('spCostHi')?.value);
@@ -264,6 +398,8 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     invalid('spCostHi', !okB);
     costBad = !(okA && okB);
     if (!costBad) {
+      /* only an accepted entry is the reader's: a refused one leaves the cost following the size */
+      costEdited = true;
       swapped = a > b;
       cost = swapped ? [b, a] : [a, b];
       /* the boxes show the pair as computed, so the note's "swapped" is visible */
@@ -341,6 +477,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   input('spCostHi')?.addEventListener('change', onCost);
   input('spTariff')?.addEventListener('input', onTariff);
   input('spUnits')?.addEventListener('input', onUnits);
+  el('spConn')?.addEventListener('change', onConn);
   el('spCsv')?.addEventListener('click', onCsv);
   el('spPrint')?.addEventListener('click', onPrint);
   el('spClose')?.addEventListener('click', close);
@@ -351,9 +488,14 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       const max = roofMaxKw(r.pv, r.idx);
       if (max < MIN_SYSTEM_KW) return;
       if (!roof || roof.idx !== r.idx || roof.pv !== r.pv) {
-        size = defaultSizeKw(max);
+        if (needsUserTariff) owner = 'business';
+        size = settled ? defaultSystemKw(owner, r.pv, r.idx, d.basis) : defaultSizeKw(max);
+        costEdited = false;
+        sizePicked = false;
+        /* a rate already in the pane opens the sheet on "My own rate"; otherwise the connection follows owner and size */
+        connPicked = settled && d.tariff() !== null;
+        conn = connPicked ? 'own' : defaultConnection(owner, size);
         if (needsUserTariff) {
-          owner = 'business';
           units = null;
           unitsBad = false;
           const bill = input('spUnits');
@@ -363,10 +505,12 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       }
       roof = r;
       opener = from;
-      const s = input('spSize'), n = input('spSizeNum');
-      if (s) s.max = String(Math.min(SLIDER_MAX_KW, Math.floor(max * 2) / 2));
-      if (n) n.max = String(max);
+      const n = input('spSizeNum');
+      const top = systemMaxKw(max, d.basis);
+      configSlider(top);
+      if (n) n.max = String(top);
       setSize(size, 'open');
+      if (settled) followCost();
       const lo = input('spCostLo'), hi = input('spCostHi');
       if (lo) lo.value = String(cost[0]);
       if (hi) hi.value = String(cost[1]);
@@ -389,7 +533,8 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       const max = roofMaxKw(r.pv, r.idx);
       if (max < MIN_SYSTEM_KW) return null;
       const sameRoof = roof?.idx === r.idx && roof.pv === r.pv;
-      if (needsUserTariff && (!sameRoof || calculatedRate !== d.tariff())) return null;
+      /* only the reader's own rate comes from the pane; a building rate does not depend on it */
+      if (needsUserTariff && (!sameRoof || (conn === 'own' && calculatedRate !== d.tariff()))) return null;
       const sz = sameRoof ? size : defaultSizeKw(max);
       const assumptions = assumptionsInputs();
       if (!assumptions) return null;
@@ -405,6 +550,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       input('spCostHi')?.removeEventListener('change', onCost);
       input('spTariff')?.removeEventListener('input', onTariff);
       input('spUnits')?.removeEventListener('input', onUnits);
+      el('spConn')?.removeEventListener('change', onConn);
       el('spCsv')?.removeEventListener('click', onCsv);
       el('spPrint')?.removeEventListener('click', onPrint);
       el('spClose')?.removeEventListener('click', close);
