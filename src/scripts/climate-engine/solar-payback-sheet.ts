@@ -11,9 +11,10 @@
  * the tariff goes through the pane's own handler, which refuses anything outside
  * (0, TARIFF_MAX]. A result that is still not finite is not painted (`roiFinite`).
  */
+import { paintPaybackChart } from './solar-payback-chart.ts';
 import type { PvFile } from './types';
 import type { PaybackBasis } from './solar-cost.ts';
-import { computeRoi, roofKwhPerKw, roofMaxKw, defaultSizeKw, suggestedSize, roiCsv, MIN_SYSTEM_KW,
+import { degradationFactor, computeRoi, roofKwhPerKw, roofMaxKw, defaultSizeKw, suggestedSize, roiCsv, MIN_SYSTEM_KW,
   tariffOk, costOk, unitsOk, roiFinite, TARIFF_MAX, COST_PER_KW_MAX, UNITS_MAX,
   type Owner, type RoiResult, type ScenarioResult } from './solar-roi.ts';
 import { paybackText, savingText, subsidyLine, assumptionsLine, sizingText, surplusText, flatCaveat, ESTIMATE_TAG, capFirst } from './solar-copy.ts';
@@ -110,6 +111,33 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     return parts.join(' ');
   }
 
+  const sheet = el('solPay');
+  const installed = sheet?.querySelector<HTMLElement>('[data-installed]');
+  const generation = sheet?.querySelector<HTMLElement>('[data-generation]');
+  const timeline = sheet?.querySelector<HTMLElement>('[data-years]');
+  const net = sheet?.querySelector<HTMLElement>('[data-net]');
+  const chart = sheet?.querySelector<HTMLElement>('[data-chart]');
+  function paintFigures(r: RoiResult | null) {
+    if (installed) installed.textContent = cost.map(price => d.money(size * price)).join(' – ');
+    if (generation && roof) {
+      generation.hidden = r !== null || calculatedRate !== null;
+      if (!generation.hidden) {
+        const kwh = roofKwhPerKw(roof.pv, roof.idx).map(yieldPerKw =>
+          Math.round(size * yieldPerKw * degradationFactor(1, d.basis)).toLocaleString());
+        generation.querySelector('output')!.textContent = kwh.join('–') + ' kWh';
+      }
+    }
+    if (net) net.hidden = !r || r.status === 'too_small';
+    if (chart) paintPaybackChart(chart, r, d.money);
+    if (!timeline) return;
+    const first = r?.fast?.paybackYear, last = r?.slow?.paybackYear;
+    timeline.hidden = first == null || last == null;
+    if (first == null || last == null) return;
+    timeline.querySelectorAll('rect').forEach((tick, i) => {
+      tick.setAttribute('fill', i + 1 < first ? 'var(--ink-1)' : i + 1 <= last ? 'var(--sym-solar)' : 'var(--line)');
+    });
+  }
+
   function paint(): void {
     if (!roof) return;
     const max = roofMaxKw(roof.pv, roof.idx);
@@ -120,6 +148,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     /* A sentence drops the big gold numeral style. */
     const words = (id: string, on: boolean) => el(id)?.classList.toggle('is-words', on);
     if (!assumptions) {
+      paintFigures(null);
       show('spCsv', false);
       show('spPrint', false);
       setText('spPayback', 'Enter your tariff to estimate payback.');
@@ -142,6 +171,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       : subsidyLine(owner, r.status === 'too_small' ? 0 : r.fast.subsidy, d.money));
     /* An overflowed figure is invalid input, never "∞": the ceilings should make this unreachable. */
     if (!roiFinite(r)) {
+      paintFigures(null);
       show('spCsv', false);
       show('spPrint', false);
       setText('spPayback', OUT_OF_RANGE);
@@ -151,6 +181,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       clearCsv();
       return;
     }
+    paintFigures(r);
     show('spCsv', true);
     show('spPrint', true);
     setText('spPayback', paybackText(r, H));

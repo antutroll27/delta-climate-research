@@ -346,7 +346,16 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#spPayback')).toHaveText('Enter your tariff to estimate payback.');
     await expect(page.locator('#spCsv')).toBeHidden();
     await expect(page.locator('#spPrint')).toBeHidden();
+    await expect(page.locator('#solPay [data-generation] output')).toContainText('kWh');
+    await expect(page.locator('#solPay [data-chart]')).toBeHidden();
     await page.locator('#spTariff').fill('10');
+    await expect(page.locator('#solPay [data-years] rect')).toHaveCount(25);
+    await expect(page.locator('#solPay [data-generation]')).toBeHidden();
+    const yearSlider = page.locator('#solPay [data-chart] input');
+    await yearSlider.press('Home');
+    await expect(page.locator('[data-payback-values]')).toContainText('Year 0 ·');
+    await yearSlider.press('ArrowRight');
+    await expect(page.locator('[data-payback-values]')).toContainText('Year 1 ·');
     await expect(page.locator('#spPayback')).toContainText(/\byears?\b/);
     await page.locator('#spUnits').fill('500');
     await expect(page.locator('#spAssume')).toContainText('export revenue excluded');
