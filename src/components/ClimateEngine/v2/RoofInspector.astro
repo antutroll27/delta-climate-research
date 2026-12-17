@@ -1,0 +1,43 @@
+---
+import Sym from './Sym.astro';
+---
+<dialog class="glass" id="roofInspector" aria-labelledby="riName">
+  <header class="row">
+    <div><small class="micro">Rooftop solar · <span id="riArea"></span></small><h2 class="name-xl" id="riName"></h2></div>
+    <button class="pill" id="riClose" type="button" autofocus aria-label="Close roof inspector">Close ✕</button>
+  </header>
+  <div class="layout">
+    <div class="viewport">
+      <div id="riScene" role="img" aria-label="Illustrative solar array on the mapped roof"></div>
+      <div class="seg tools" role="group" aria-label="Panel mounting height">
+        <button id="riBase" type="button">Roof level</button>
+        <button id="riRaise" type="button">Raised 2 m</button>
+      </div>
+      <div class="camera row"><span class="foot" id="riHelp">Loading roof…</span><button type="button" class="pill" id="riDetail" hidden>Panel detail</button><button type="button" class="pill" id="riReset">Reset view</button></div>
+    </div>
+    <div class="readout">
+      <div class="row">
+        <h3 class="name-xl">Annual <span>shade loss</span></h3>
+        <Sym shape="square" c="solar" kind="modelled" size={30} />
+      </div>
+      <span class="kind modelled">Screened</span>
+      <div class="hero thin num" id="riLoss" aria-live="polite"></div>
+      <div class="comparison">
+        <span>Roof level</span><strong id="riFlatLoss"></strong>
+        <div class="track"><i id="riFlatBar"></i></div>
+        <span>Raised 2 m</span><strong id="riHighLoss"></strong>
+        <div class="track"><i id="riHighBar"></i></div>
+      </div>
+      <p class="body-s" id="riDelta"></p>
+      <div class="estimates">
+        <small class="micro">Roof-level estimates</small>
+        <p>Installable capacity<b id="riCapacity"></b></p>
+        <p>Annual generation<b id="riEnergy"></b></p>
+        <p class="foot">Minimum shade loss under strict roof mask <strong id="riMin"></strong></p>
+      </div>
+      <button class="pill" id="riPay" type="button">Calculate payback</button>
+      <p class="foot" id="riBasis">Payback uses the roof-level estimate.</p>
+    </div>
+  </div>
+  <footer class="foot">Illustrative layout on a mapped footprint. Shade estimates cover the whole roof. Verify obstacles and structural capacity on site.</footer>
+</dialog>

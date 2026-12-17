@@ -58,6 +58,7 @@ import {
   dayOfYearUtc, maplibreSky, representativeSolarHour, skyElevationStep, sunPlacement, wardMonthHour,
 } from './explore/sun-lighting';
 import { createCoreFieldLayer, CORE_FIELD_SOURCE, WARD_OUTLINE_SOURCE } from './explore/core-field-layer';
+import { bindRoofInspector } from './v2/roof-inspector.ts';
 import { bindSolarRelief, filterRoofs, solarCoordinates } from './v2/atlas.ts';
 import { CLASSIC, LAB_HOOK } from './explore/look';
 import { paperStyle } from './explore/look-paper';
@@ -1777,6 +1778,11 @@ export function mountHeatMap(): () => void {
       printBrief: onBriefClick,
     });
   }
+  const closeInspector = bindRoofInspector(cleanup, () => {
+    solarRelief.stopTour();
+    const pv = pvCache[state.ward];
+    return selected && pv && !isNotRoof(pv, selected.idx) ? { roof: selected, pv } : null;
+  });
   const onPayClick = (e: Event) => {
     const pv = pvCache[state.ward];
     if (!selected || !pv || !paySheet) return;
@@ -2033,6 +2039,7 @@ export function mountHeatMap(): () => void {
    * building's citation being shown beside the next building the reader selects.
    */
   function select(b: BuildingMeta | null, landmark: LandmarkPick | null = null) {
+    if (b !== selected) closeInspector();
     selected = b;
     selectedLandmark = b ? landmark : null;
     paintLandmark(selectedLandmark);

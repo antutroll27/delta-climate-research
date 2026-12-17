@@ -1,0 +1,41 @@
+/* The inspector uses the same plate, glass, marks and type as SolarCards. */
+html[data-ui="v2"] .obos-v2 #roofInspector {
+  width:min(1080px,96vw); max-width:none; max-height:94dvh; padding:0; margin:auto;
+  color:var(--ink-1); border:1px solid var(--line); border-radius:22px;
+  font: 14px/1.45 var(--sans); font-variant-numeric:tabular-nums;
+  overflow:auto; overscroll-behavior:contain;
+}
+html[data-ui="v2"] .obos-v2 #roofInspector::backdrop { background:var(--scrim-entry); backdrop-filter:blur(6px) }
+html[data-ui="v2"] .obos-v2 #roofInspector header { padding:16px 20px }
+html[data-ui="v2"] .obos-v2 #roofInspector h2 { margin:4px 0 0 }
+html[data-ui="v2"] .obos-v2 #roofInspector .layout { display:grid; grid-template-columns:minmax(0,1fr) 308px; padding:0 16px; gap:20px }
+html[data-ui="v2"] .obos-v2 #roofInspector .viewport { position:relative; overflow:hidden; min-height:380px; background:var(--well); border-radius:16px }
+html[data-ui="v2"] .obos-v2 #roofInspector #riScene { position:absolute; inset:0; cursor:grab; touch-action:none }
+html[data-ui="v2"] .obos-v2 #roofInspector #riScene canvas { display:block; width:100%; height:100% }
+html[data-ui="v2"] .obos-v2 #roofInspector button { min-height:36px; padding:6px 13px; font-size:12.5px }
+html[data-ui="v2"] .obos-v2 #roofInspector .tools { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:var(--plate); box-shadow:var(--shadow) }
+html[data-ui="v2"] .obos-v2 #roofInspector .camera { position:absolute; inset:auto 12px 12px; gap:6px; pointer-events:none }
+html[data-ui="v2"] .obos-v2 #roofInspector .camera button { pointer-events:auto; background:var(--plate); color:var(--plate-ink-1) }
+html[data-ui="v2"] .obos-v2 #roofInspector #riHelp { margin-right:auto; padding:6px 10px; border-radius:16px; background:var(--plate); color:var(--plate-ink-2) }
+html[data-ui="v2"] .obos-v2 #roofInspector .readout { padding:0 6px 4px 0 }
+html[data-ui="v2"] .obos-v2 #roofInspector .hero { margin:14px 0 }
+html[data-ui="v2"] .obos-v2 #roofInspector .comparison { display:grid; grid-template-columns:1fr auto; row-gap:4px; font-size:12px }
+html[data-ui="v2"] .obos-v2 #roofInspector .track { grid-column:1/-1; height:4px; border-radius:5px; background:var(--line); margin-bottom:6px }
+html[data-ui="v2"] .obos-v2 #roofInspector .track i { display:block; height:100%; background:var(--ink-3); border-radius:inherit }
+html[data-ui="v2"] .obos-v2 #roofInspector[data-raised="false"] #riFlatBar,
+html[data-ui="v2"] .obos-v2 #roofInspector[data-raised="true"] #riHighBar { background:var(--sym-solar) }
+html[data-ui="v2"] .obos-v2 #roofInspector p { margin:8px 0 }
+html[data-ui="v2"] .obos-v2 #roofInspector .estimates { border-top:1px solid var(--line); padding:14px 0 6px; margin-top:14px; font-size:12px; color:var(--ink-2) }
+html[data-ui="v2"] .obos-v2 #roofInspector .estimates b { display:block; color:var(--ink-1); font-size:16px; font-weight:500 }
+html[data-ui="v2"] .obos-v2 #roofInspector #riPay { width:100%; color:var(--on-ink); background:var(--ink-1); min-height:44px }
+html[data-ui="v2"] .obos-v2 #roofInspector #riBasis { margin:6px 0 0; text-align:center }
+html[data-ui="v2"] .obos-v2 #roofInspector footer { padding:12px 20px }
+@media(max-width:760px) {
+  html[data-ui="v2"] .obos-v2 #roofInspector .layout { display:block; padding:0 8px }
+  html[data-ui="v2"] .obos-v2 #roofInspector header { padding:12px 16px; position:sticky; top:0; z-index:2; background:var(--plate) }
+  html[data-ui="v2"] .obos-v2 #roofInspector .viewport { min-height:clamp(285px,42dvh,420px) }
+  html[data-ui="v2"] .obos-v2 #roofInspector .readout { padding:12px }
+  html[data-ui="v2"] .obos-v2 #roofInspector .hero { font-size:38px; margin:10px 0 }
+  html[data-ui="v2"] .obos-v2 #roofInspector .camera:has(#riDetail:not([hidden])) #riHelp { display:none }
+  html[data-ui="v2"] .obos-v2 #roofInspector button { min-height:44px }
+}

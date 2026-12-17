@@ -1,5 +1,6 @@
 ---
 // src/components/ClimateEngine/v2/SolarSheets.astro — OBOS v2 spec §3.10, §4.6. Owner: Track B. A1 S2.9 (cut verbatim from HeatMapStageV2; zero DOM change).
+import RoofInspector from './RoofInspector.astro';
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import { paybackBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
@@ -8,6 +9,7 @@ const { scope } = Astro.props;
 const hasBasis = paybackBasisFor(scope.city.id) !== null;
 const isHyderabad = scope.city.id === 'hyderabad';
 ---
+{hasBasis && <RoofInspector />}
 {/* S6: direct children of .stage (app:1077). UNCONDITIONAL, as in v1 (stage :847–962 sit outside the data gate). */}
 {hasBasis && (
 <section class="solpay sheet" id="solPay" hidden role="dialog" aria-modal="true" aria-labelledby="spHead">

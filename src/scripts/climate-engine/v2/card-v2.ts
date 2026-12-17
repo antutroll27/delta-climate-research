@@ -24,7 +24,7 @@ const DRAG_PX = 36;
 const LEAD_PAD = 6;
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 /** the sheets the card opens (payback, installer brief, street view) are modals of their own, on top of it: the grown card's trap leaves them alone */
-const SHEETS = '#solPay, #solBrief, #svModal';
+const SHEETS = '#roofInspector, #solPay, #solBrief, #svModal';
 
 export function bindCard(ctx: ShellCtx): void {
   const { root, cleanup } = ctx;

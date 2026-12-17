@@ -368,6 +368,33 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#solTariff')).toHaveValue('10');
   });
 
+  test('@v2 Hyderabad: inspect a roof in 3D, raise its panels and open payback', async ({ page }) => {
+    await openV2(page, '/heat-map/in/hyderabad/hitec-madhapur/');
+    await openSolar(page);
+    // This ranked roof has modeled shade loss, so raising the panels is a meaningful comparison.
+    await page.locator('#solList tr[data-idx="7851"]').click();
+    await page.locator('#bcInspect').click();
+
+    const inspector = page.locator('#roofInspector');
+    await expect(inspector).toBeVisible();
+    await expect(inspector.locator('canvas')).toBeVisible();
+    await expect(inspector.locator('#riLoss')).toHaveText('15.2%');
+    await inspector.getByRole('button', { name: 'Panel detail' }).click();
+    await inspector.getByRole('button', { name: 'Raised 2 m', exact: true }).click();
+    await expect(inspector).toHaveAttribute('data-raised', 'true');
+    await expect(inspector.locator('#riLoss')).toHaveText('6.4%');
+    await page.keyboard.press('Escape');
+    await expect(inspector).toBeHidden();
+    await expect(page.locator('#bcard')).toBeVisible();
+    await page.locator('#bcInspect').click();
+    await expect(inspector).toHaveAttribute('data-raised', 'false');
+    await inspector.locator('#riRaise').click();
+
+    await inspector.getByRole('button', { name: 'Calculate payback', exact: true }).click();
+    await expect(inspector).toBeHidden();
+    await expect(page.locator('#solPay')).toBeVisible();
+  });
+
   test('@v2 [H] Hyderabad: a solar file that is missing or malformed costs the area its screen, never the map, and says so truthfully (items 3 and 5)', async ({ page }) => {
     /* the first shipping area has its file missing, the second a hole, the third (when there is one) is good and recovers in place */
     const [missing, holedArea, goodArea] = HYD_AREAS;
@@ -414,6 +441,10 @@ test.describe('@v2 solar', () => {
       await expect(page.locator('#bcExpand')).toHaveText('All details and payback');
       await page.locator('#bcExpand').click();
       await expect(page.locator('#bcPay')).toBeVisible();
+      await page.locator('#bcInspect').click();
+      await expect(page.locator('#riScene canvas')).toBeVisible();
+      await page.locator('#riClose').click();
+      await expect(page.locator('#roofInspector')).toBeHidden();
       await page.locator('#bcPay').click();
       await expect(page.locator('#solPay')).toBeVisible();
       await expect(page.locator('#spTariff')).toHaveValue('');
