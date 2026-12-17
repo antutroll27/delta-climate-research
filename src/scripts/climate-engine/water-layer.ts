@@ -396,8 +396,11 @@ export function createWaterLayer(
 
   return {
     mesh,
-    setTime(seconds: number, speed = 3, heading = 0) {
+    setTime(seconds: number, windSpeed = 3, windHeading = 0) {
       timeU.value = seconds;
+      // A missing or non-finite reading is the default, never NaN in the shader.
+      const speed = Number.isFinite(windSpeed) ? windSpeed : 3;
+      const heading = Number.isFinite(windHeading) ? windHeading : 0;
       if (!ripples) return;
       if (heading !== lastHeading) {
         const radians = heading * Math.PI / 180;

@@ -166,7 +166,7 @@ const newCity = scope.area.hasData
   {scope.area.hasData && <MapChips scope={scope} />}
   <PhoneChrome sheet={scope.area.hasData} />
   <RailV2 current="overview" hasData={scope.area.hasData} areaName={scope.area.name} unavailable={declaresOptional(scope.key, 'pv') ? undefined : { solar: NO_SOLAR_REASON }} />
-  <ToolbarV2 sceneLighting={scope.area.hasData} />
+  <ToolbarV2 />
   <aside class="side-panel" id="v2Side" data-hud aria-label="Section panel">
     <ExploreSide scope={scope} />
     <SolarSide scope={scope} />

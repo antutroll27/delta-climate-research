@@ -383,7 +383,7 @@ test('the stepped height is the nearest step, and noon and night are untouched',
 /** The wiring: the page's `syncSky` must ask for the sky THROUGH the step. */
 test('heat-map-app asks for the sky at the stepped height', async () => {
   const app = await read('src/scripts/climate-engine/heat-map-app.ts');
-  assert.match(app, /maplibreSky\(\s*skyElevationStep\(currentSun\(\)\.placement\.elevationDeg\),/,
+  assert.match(app, /maplibreSky\(\s*skyElevationStep\(sceneSun\(\)\.placement\.elevationDeg\),/,
     'an unstepped elevation here is a new spec every frame, and setSky on every render');
   const calls = app.match(/\bmaplibreSky\(/g) ?? [];
   assert.equal(calls.length, 1, `maplibreSky is called ${calls.length} times; each one needs the step`);
@@ -403,6 +403,34 @@ test('heat-map-app computes the sun exactly once', async () => {
   assert.equal(calls.length, 1, `sunPlacement is called ${calls.length} times; the dial, the key light and the sky must share one`);
   assert.match(app, /representativeSolarHour/, 'and the hour rule is the shared one, not a re-typed ternary');
   assert.doesNotMatch(app, /phase === 'night' \? 22 : 13/, 'the inline copy of the hour rule must be gone');
+});
+
+/**
+ * TWO NAMED SUNS, ONE CALL SITE. A lighting preset changes the 3-D light, water and
+ * sky and nothing that is printed: the compass dot and the Sun card read the thermal
+ * sun (the real one in Now, the phase's sun otherwise, exactly as before presets
+ * existed); the key light and the sky read the scene sun. The scene and the read-outs
+ * differ only through a preset, and the preset is explicit in the code.
+ */
+test('read-outs take the thermal sun and the scene takes the scene sun', async () => {
+  const app = await read('src/scripts/climate-engine/heat-map-app.ts');
+  assert.doesNotMatch(app, /\bcurrentSun\b/, 'the unnamed shared sun is gone: say which sun you mean');
+  const body = (name) => {
+    const at = app.indexOf(`function ${name}(`);
+    assert.ok(at > 0, `${name} exists`);
+    let depth = 0, i = app.indexOf('{', app.indexOf(')', at));
+    for (const start = i; i < app.length; i++) {
+      if (app[i] === '{') depth++;
+      if (app[i] === '}' && --depth === 0) return app.slice(start, i + 1);
+    }
+    throw new Error(`${name} never closes`);
+  };
+  assert.match(body('syncSunBearing'), /thermalSun\(\)/, 'the compass dot and the Sun card line read the real sun');
+  assert.doesNotMatch(body('syncSunBearing'), /sceneSun|sceneMode|sceneHour/);
+  assert.doesNotMatch(body('writeSunLine'), /sceneSun|sceneHour/, 'the printed sun line never reads a preset hour');
+  assert.match(body('syncSky'), /sceneSun\(\)/, 'the visible sky follows the scene light');
+  assert.match(app, /const lit = sceneSun\(\);[\s\S]{0,4000}sun: lit\.placement/, 'the 3-D key light follows the scene light');
+  assert.match(body('sceneSun'), /sceneMode === 'auto'\) return thermalSun\(\)/, 'Auto IS the thermal sun, not a copy of it');
 });
 
 /**

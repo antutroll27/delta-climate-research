@@ -640,7 +640,9 @@ export class ThreeReliefRenderer implements ReliefRenderer {
          It was `keyBase` here, which threw away the elevation term every frame the
          live ambient existed — i.e. every frame — and would have left the 22:00
          phase lit by a sun that had set. */
-      this.key.intensity = this.keyLevel * this.clouds.sunFactor(this.visual.live);
+      const through = this.clouds.sunFactor(this.visual.live);
+      this.key.intensity = this.keyLevel * through;
+      this.transmission.value = through;   // the water reads the same cloud as the key, every frame
     }
     if (this.roofRevealStart !== null) {
       this.roofReveal.value = Math.min(1, (performance.now() - this.roofRevealStart) / 1100);
@@ -1127,8 +1129,13 @@ export class ThreeReliefRenderer implements ReliefRenderer {
        both what happens outdoors and what stops the 22:00 phase going black. */
     this.hemi.intensity = this.hemiBase * lighting.fillFactor;
     if (!CLASSIC) {
-      const { daylight, warmth, morning } = sceneLight(sun);
+      const lit = sceneLight(sun, this.visual.sunEdgeHours ?? (sun.up ? 12 : -12));
       const studio = this.studio.value > 0.5;
+      /* The bright Clay map is paper at every hour, so Auto keeps its calm daytime
+         materials after dark (as the live site does): no navy buildings, no window
+         glow. Night and Evening reach Clay only when someone picks them. */
+      const daylight = studio && !this.visual.previewLight ? 1 : lit.daylight;
+      const { warmth, morning } = lit;
       const dusk = 1 - daylight;
       this.lightMix.value.set(daylight, warmth, Number(morning), sun.y);
       this.key.color.setRGB(1, 1 - warmth * (morning ? 0.34 : 0.55), 1 - warmth * 0.78);
@@ -1423,7 +1430,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
           }
           diffuseColor.rgb=body;`)
           .replace('#include <opaque_fragment>', `
-            if(uAtlas>.5&&!wall) outgoingLight=mix(outgoingLight,body,uAtlas>3.5?.46*uSceneLight.x:(uAtlas>1.5?.88:.52));
+            if(uAtlas>.5&&!wall) outgoingLight=mix(outgoingLight,body,uAtlas>3.5?mix(.46,.88,uSceneLight.x):(uAtlas>1.5?.88:.52));
             outgoingLight+=vec3(1.,.59,.25)*windowGlow*(1.-uSceneLight.x);
             #include <opaque_fragment>`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=mix(.86,1.08,vRnd);')
