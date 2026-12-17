@@ -679,7 +679,10 @@ export function mountHeatMap(): () => void {
   /* Whether MapLibre has fired `load`. The one thing `syncSky` is allowed to wait
      on — see the note inside it for what happens when it does not. */
   let mapHasLoaded = false;
+  // A render can arrive between setStyle and style.load even after the initial load.
+  let replacingStyle = false;
   function syncSky(): void {
+    if (replacingStyle) return;
     const spec = maplibreSky(
       skyElevationStep(currentSun().placement.elevationDeg),
       (state.live?.cloud ?? 0) / 100,
@@ -4471,6 +4474,7 @@ export function mountHeatMap(): () => void {
     /* Clay's positron is recoloured to the paper palette on the way in (look-paper.ts);
        `?look=classic` keeps stock positron. */
     /* Every basemap goes through the boundary policy (country lines hidden, sub-national lines scrubbed), Clay's paper recolour first. */
+    replacingStyle = true;
     map.setStyle(STYLES[e as 'dark' | 'studio'], { diff: false, transformStyle: withBoundaryPolicy(!CLASSIC && s ? paperStyle : undefined) });
   }
   document.querySelectorAll('#envchip button').forEach(b => onEl(b, 'click', () => setEnv((b as HTMLElement).dataset.e!)));
@@ -4762,6 +4766,7 @@ export function mountHeatMap(): () => void {
   ];
 
   const onStyleLoad = () => {
+    replacingStyle = false;
     /* FIRST, before anything is drawn on the new style: the basemap's OSM country lines must never reach a frame. */
     applyBoundaryPolicy(map);
     for (const { restore } of STYLE_ADDITIONS) restore();

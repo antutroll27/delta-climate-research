@@ -31,6 +31,7 @@ import { decodeBuildingModel, fetchBuildingModelBytes, hasBuildingModel, type La
 import { releaseCpuCopyAfterUpload } from './gpu-resident.ts';
 import { G_RANGE_M, H_RANGE_M } from '../streaming/prism-mesh.ts';
 import { buildRegistry, pickBuilding, projectWard, type BuildingMeta } from './building-pick.ts';
+import { ARCHITECTURAL_FACADE_GLSL } from './architectural-facade.ts';
 import { SOLAR_ROOF_GLSL } from './solar-roof-material.ts';
 import {
   createLandmarkLayer,
@@ -148,6 +149,8 @@ export class ThreeReliefRenderer implements ReliefRenderer {
   private skyLoading = false;
   private firstPaint = false;
   private modelTransform: { x: number; y: number; z: number; frame: ReliefWardBundle['frame'] } | null = null;
+  private readonly inversePick = new THREE.Matrix4();
+  private readonly facadeEye = { value: new THREE.Vector4() };
   private pickMatrix = new THREE.Matrix4();
   private northFlip = new THREE.Matrix4().makeScale(1, 1, -1);
   private heatData: Float32Array;
@@ -594,6 +597,10 @@ export class ThreeReliefRenderer implements ReliefRenderer {
       .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     this.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix).multiply(local);
     this.pickMatrix.copy(this.camera.projectionMatrix).multiply(this.northFlip);
+    // MapLibre supplies a combined projection. Recover the perspective centre in
+    // ward metres, keeping a direction (w = 0) for orthographic projections.
+    const eye = this.facadeEye.value.set(0, 0, 1, 0).applyMatrix4(this.inversePick.copy(this.pickMatrix).invert());
+    if (Math.abs(eye.w) > 1e-12) eye.multiplyScalar(1 / eye.w);
     if (this.water) {
       this.water.setView(this.options.map.getBearing(), this.options.map.getPitch());
       if (!this.options.reducedMotion) this.water.setTime(performance.now() / 1000);
@@ -1305,17 +1312,19 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     const material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0.0 });
     const clay = srgbLinear(CLAY.building), roof = srgbLinear(CLAY.roof);
     const v3 = (c: THREE.Color): string => `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`;
+    material.customProgramCacheKey = () => `editorial-${kind}-${packed}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uGrow = this.grow; shader.uniforms.uStudio = this.studio; shader.uniforms.uSize = this.size; shader.uniforms.uTintMode = this.tint;
       shader.uniforms.tField = this.heatUniform; shader.uniforms.uHeatMin = this.heatMin; shader.uniforms.uHeatMax = this.heatMax; shader.uniforms.uSelCtr = this.selected;
       shader.uniforms.tAO = this.aoTex; shader.uniforms.uHaze = this.haze; shader.uniforms.uHazeCol = this.hazeCol;
       shader.uniforms.uClayK = this.clayK;
+      shader.uniforms.uFacadeEye = this.facadeEye;
       shader.uniforms.uAtlas = this.atlas;
       shader.uniforms.uRoofAxis = this.roofAxis;
       shader.uniforms.uRoofSweep = this.roofSweep;
       shader.uniforms.uRoofReveal = this.roofReveal;
       if (kind === 'model') { shader.uniforms.uSelR = this.selRadius; shader.uniforms.uExtrude = this.modelExtrude; }
-      const varyings = 'varying vec2 vSolar; varying vec3 vFp; varying vec3 vFn; varying float vTop; varying float vT; varying float vSel; varying float vH; varying float vRnd; varying float vIn;\n';
+      const varyings = 'varying vec2 vStoreys; varying vec2 vSolar; varying vec3 vFp; varying vec3 vFn; varying float vTop; varying float vT; varying float vSel; varying float vH; varying float vRnd; varying float vIn;\n';
       const declare = kind === 'model'
         ? varyings + 'uniform float uGrow; uniform float uSize; uniform sampler2D tField; uniform vec2 uSelCtr; uniform float uSelR; attribute float aGround; uniform float uExtrude;\nfloat mdh(vec2 p){float h=sin(p.x*127.1+p.y*311.7)*43758.5453;return h-floor(h);}\n'
         : (packed
@@ -1329,7 +1338,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
         ? `#include <begin_vertex>
           float aDelay=min(1.,length(position.xz)/max(uSize*.5,1.))*.72+mdh(floor(position.xz))*.28;
           float gT=clamp((uGrow-aDelay*.55)/.45,0.,1.); float gE=1.+2.70158*pow(gT-1.,3.)+1.70158*pow(gT-1.,2.);
-          float lift=(transformed.y-aGround)*gE*uExtrude;transformed.y=aGround+lift;vFp=transformed;vFp.y=lift;vFn=normal;vTop=0.;vH=lift;
+          float lift=(transformed.y-aGround)*gE*uExtrude;transformed.y=aGround+lift;vFp=transformed;vStoreys=vec2(position.y-aGround,0.);vFn=normal;vTop=0.;vH=lift;
           vec2 q=position.xz/40.;vec2 qi=floor(q),qf=fract(q);qf=qf*qf*(3.-2.*qf);
           vRnd=mix(mix(mdh(qi),mdh(qi+vec2(1,0)),qf.x),mix(mdh(qi+vec2(0,1)),mdh(qi+vec2(1,1)),qf.x),qf.y);
           vT=texture2D(tField,clamp(position.xz/uSize+.5,0.,1.)).g;
@@ -1337,12 +1346,12 @@ export class ThreeReliefRenderer implements ReliefRenderer {
         : `#include <begin_vertex>${packed ? `
           float aH=aHn*${H_RANGE_M.toFixed(1)}; float aG=aGn*${G_RANGE_M.toFixed(1)};` : ''}
           float gT=clamp((uGrow-aDelay*.55)/.45,0.,1.); float gE=1.+2.70158*pow(gT-1.,3.)+1.70158*pow(gT-1.,2.);
-          transformed.y*=gE;vFp=transformed;vFn=normal;vTop=position.y/max(aH,.001);vH=(position.y-aG)*gE;vIn=aIn;
+          transformed.y*=gE;vFp=transformed;vFn=normal;vStoreys=vec2(position.y-aG,aH);vTop=vStoreys.x/max(aH,.001);vH=(position.y-aG)*gE;vIn=aIn;
           vRnd=fract(sin(dot(aCtr,vec2(12.9898,78.233)))*43758.5453);
           vT=texture2D(tField,clamp(aCtr/uSize+.5,0.,1.)).g;vSel=1.-step(.5,distance(aCtr,uSelCtr));`;
       shader.vertexShader = declare + shader.vertexShader.replace('#include <begin_vertex>', place +
         (kind === 'extruded' && !packed ? '\n vSolar=uv;' : '\n vSolar=vec2(-1.);'));
-      shader.fragmentShader = varyings + SOLAR_ROOF_GLSL + 'uniform float uAtlas,uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
+      shader.fragmentShader = varyings + ARCHITECTURAL_FACADE_GLSL + SOLAR_ROOF_GLSL + 'uniform vec4 uFacadeEye; uniform float uAtlas,uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
         + 'vec3 rampc(float t){vec3 c0=vec3(.435,.792,.839),c1=vec3(.624,.725,.541),c2=vec3(.690,.553,.341),c3=vec3(.831,.420,.290),c4=vec3(.898,.282,.302);return t<.35?mix(c0,c1,t/.35):t<.6?mix(c1,c2,(t-.35)/.25):t<.8?mix(c2,c3,(t-.6)/.2):mix(c3,c4,min((t-.8)/.2,1.));}\n'
         + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
@@ -1353,24 +1362,28 @@ export class ThreeReliefRenderer implements ReliefRenderer {
           vec3 tone=stu?mix(vec3(.985,.99,1.0),vec3(1.015,1.0,.978),vRnd)*mix(.97,1.03,r2):vec3(mix(.90,1.10,vRnd));
           vec3 clay=(stu?${v3(clay)}:vec3(.30,.325,.335))*tone;vec3 body=mix(clay,rampc(t),heatW*(stu?uClayK.x:1.));
           float hgt=max(vH,0.);
-          if(wall){float fy=fract(vFp.y/3.3);float floorLine=1.-smoothstep(.05,.11,min(fy,1.-fy));float colAxis=abs(fn.x)>abs(fn.z)?vFp.z:vFp.x;float fx=fract(colAxis/3.4);float mull=1.-smoothstep(.035,.075,min(fx,1.-fx));float stroke=max(floorLine,mull*.55);
+          if(wall && uAtlas>.5){
+            float neighbors=texture2D(tAO,clamp((vFp.xz+fn.xz*3.)/uSize+.5,0.,1.)).g;
+            vec3 eye=normalize(uFacadeEye.xyz-vFp*uFacadeEye.w);
+            // Merged models have no footprint IDs. Keep their grid spacing constant.
+            body=twinFacade(vFp,fn,vStoreys.x,vStoreys.y,${kind === 'model' ? '.5' : 'vRnd'},stu,neighbors,eye);
+          }else if(wall){float fy=fract(vFp.y/3.3);float floorLine=1.-smoothstep(.05,.11,min(fy,1.-fy));float colAxis=abs(fn.x)>abs(fn.z)?vFp.z:vFp.x;float fx=fract(colAxis/3.4);float mull=1.-smoothstep(.035,.075,min(fx,1.-fx));float stroke=max(floorLine,mull*.55);
             vec3 lineCol=stu?body*uClayK.y:body*1.7+vec3(.015);body=mix(body,lineCol,stroke*(stu?uClayK.z:.8));body=mix(body,stu?clay*1.04:body*1.55,smoothstep(.945,.985,vTop));
             body*=mix(stu?uClayK.w:.50,1.,1.-exp(-hgt/(stu?4.:5.)));
             float nb=texture2D(tAO,clamp((vFp.xz+fn.xz*3.)/uSize+.5,0.,1.)).g;body*=1.-nb*(stu?.30:.38)*(1.-smoothstep(0.,24.,hgt));}
           else{body=stu?mix(body,${v3(roof)}*tone,${CLAY.roofMix.toFixed(3)}*(1.-heatW)):body*.90;}
           // Neutral walls separate the surface reading from the building height.
           // Solar never borrows the thermal texture, including at the ward edge.
-          if(uAtlas>.5){
-            if(wall){
-              vec3 stone=stu?vec3(.53,.58,.57):vec3(.065,.148,.17);
-              body=stone*tone*mix(.55,1.,smoothstep(0.,12.,hgt));
-            }else if(uAtlas>3.5){body=clay;}
+          if(uAtlas>.5 && !wall){
+            if(uAtlas>3.5){body=clay;}
             else if(uAtlas>1.5){
               float q=uAtlas<2.5?vSolar.x:vSolar.y;
               vec3 lo=mix(vec3(.035,.205,.23),vec3(.28,.57,.42),smoothstep(0.,.36,q));
               vec3 hi=mix(vec3(.98,.71,.15),vec3(1.,.22,.035),smoothstep(.68,1.,q));
               body=q<0.?vec3(.10,.16,.17):mix(lo,hi,smoothstep(.34,.69,q));
             }else{body=mix(clay,rampc(t),.94);}
+            // Highlight only the physical chamfer. Leave flat data caps untouched.
+            ${kind === 'extruded' && !packed ? 'if(fn.y>.5 && fn.y<.96) body=mix(body,stu?vec3(.88,.87,.81):vec3(.36,.47,.49),.48);' : ''}
           }
           if(vIn<.5){body=mix(body,vec3(dot(body,vec3(.299,.587,.114))),${WARD.buildingDesat.toFixed(3)});body=stu?mix(body,uHazeCol,${WARD.buildingFadeClay.toFixed(3)}):body*${WARD.buildingDimDark.toFixed(3)};}
           if(vSel>.5){
