@@ -2078,3 +2078,51 @@ test("the sheet's saving cell begins with a capital (audit fix 7)", async () => 
   assert.match(controller, /setText\('spSaving', capFirst\(savingText\(r, d\.money, H\)\)\);/,
     '#spSaving can begin "a loss of …" in lower case');
 });
+
+test("Hyderabad's payback sheet: a connection select, owners, notes and the gross warning, and none of it on Kolkata's sheet", async () => {
+  const markup = await readFile(new URL('../../src/components/ClimateEngine/v2/SolarSheets.astro', import.meta.url), 'utf8');
+  const controller = await readFile(new URL('../../src/scripts/climate-engine/solar-payback-sheet.ts', import.meta.url), 'utf8');
+  const copy = await readFile(new URL('../../src/scripts/climate-engine/solar-copy.ts', import.meta.url), 'utf8');
+  /* the select is labelled, lists the connections from the engine, and ends with the reader's own rate */
+  assert.match(markup, /<label class="sp-k" for="spConn">Electricity connection<\/label>/, '#spConn has no label');
+  assert.match(markup, /<select id="spConn" aria-describedby="spConnNote">/, '#spConn is missing or points at no note');
+  assert.match(markup, /HYDERABAD_CONNECTIONS\.value\.map\(\(c\) => <option value=\{c\.id\}>\{c\.label\}<\/option>\)\}\s*<option value="own">My own rate<\/option>/,
+    'the select does not list the connections and then "My own rate"');
+  /* every Hyderabad-only control sits behind isHyderabad, so Kolkata\'s markup is the one it has always had */
+  for (const id of ['spConn', 'spGross', 'spLoad']) {
+    assert.match(markup, new RegExp(`\\{isHyderabad && [^\\n]*id="${id}"|\\{isHyderabad && <Fragment>[\\s\\S]*?id="${id}"`), `#${id} can reach another city's sheet`);
+  }
+  assert.match(markup, /\{isHyderabad && <label><input type="radio" name="spOwner" value="government"> Government building<\/label>\}/, 'the Government owner is missing or is not Hyderabad-only');
+  assert.match(markup, /<label><input type="radio" name="spOwner" value="business" checked=\{isHyderabad\}> Business<\/label>/, 'Business is no longer the preselected owner');
+  /* the old Hyderabad sentences are gone */
+  for (const gone of ['illustrative estimates for India', 'export revenue', 'excludes revenue', 'Business / public building']) {
+    for (const [name, src] of [['SolarSheets.astro', markup], ['solar-payback-sheet.ts', controller], ['solar-copy.ts', copy]]) {
+      assert.ok(!src.includes(gone), `${name} still says "${gone}"`);
+    }
+  }
+  /* the controller reaches the engine's functions and does not write its own */
+  for (const fn of ['systemMaxKw', 'isGross', 'defaultSystemKw', 'defaultConnection', 'installedCostPerKw', 'connectionOf']) {
+    assert.match(controller, new RegExp(`\\b${fn}\\b`), `the sheet does not use ${fn}`);
+  }
+  assert.doesNotMatch(controller, /function (systemMaxKw|isGross|defaultSystemKw|defaultConnection|installedCostPerKw|monthlyEnergyCharge)\b/, 'the sheet carries its own copy of an engine function');
+  /* the rate box belongs to "My own rate" alone, and a building rate never writes the pane's box */
+  assert.match(controller, /show\('spTariff', own\); show\('spTariffNote', own\);/, 'the rate box is not tied to "My own rate"');
+  assert.match(controller, /connPicked = settled && d\.tariff\(\) !== null;\s*conn = connPicked \? 'own' : defaultConnection\(owner, size\);/,
+    'a rate already in the pane does not open the sheet on "My own rate"');
+  assert.equal(controller.match(/d\.setTariff\(/g)?.length, 1, 'something other than the sheet\'s own rate box writes the pane\'s tariff');
+  /* a home is asked for its units instead of being shown a figure */
+  assert.match(controller, /missing\(\) === 'units' \? NEEDS_UNITS/, 'a home with no units is shown a figure');
+  assert.match(controller, /if \(owner === 'home' && billUnits\(\) === null\) return 'units';/, 'a home does not need its units');
+  /* the cost pair follows the size until the reader edits it; the size runs to the engine's limit */
+  assert.match(controller, /function followCost\(\): void \{\s*if \(!settled \|\| costEdited\) return;\s*cost = defaultCost\(size\);/, 'the cost boxes do not follow the size');
+  assert.match(controller, /costEdited = true;/, 'an edited cost still follows the size');
+  assert.match(controller, /const max = systemMaxKw\(roofMaxKw\(roof\.pv, roof\.idx\), d\.basis\);\s*const c = Math\.min\(max,/, 'the size does not stop at systemMaxKw');
+  /* Kolkata's slider is still the 20 kW one */
+  assert.match(controller, /if \(!settled\) \{ s\.max = String\(Math\.min\(SLIDER_MAX_KW, Math\.floor\(max \* 2\) \/ 2\)\); return; \}/, "Kolkata's slider changed");
+  /* the notes the contract asks for */
+  assert.match(controller, /grossWarning\(st\.netMaxKw\.value, st\.creditPerKwh\.value, d\.rate\)/, 'the gross warning is not painted');
+  assert.match(controller, /setText\('spLoad', loadLimitNote\(owner\)\)/, 'the sanctioned-load note is not painted');
+  assert.match(copy, /No central subsidy for government buildings\./, 'the government subsidy note is missing');
+  /* a roof's controls keep their labels, never faded by opacity */
+  assert.doesNotMatch(await v2Css(), /#solPay[^{]*\{[^}]*opacity/, 'a sheet rule fades text with opacity');
+});

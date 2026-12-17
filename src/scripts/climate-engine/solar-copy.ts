@@ -1,6 +1,8 @@
 import type { PvFile } from './types';
 import type { Owner, RoiResult } from './solar-roi.ts';
-import { citedLeaves, type PaybackBasis } from './solar-cost.ts';
+import { citedLeaves, installedCostPerKw, type PaybackBasis } from './solar-cost.ts';
+import { connectionOf, type ConnectionId } from './solar-tariff.ts';
+import { isGross } from './solar-roi.ts';
 import type { CityKey } from './scope/registry.ts';
 import { canopyDateSentence, SUN_POSITIONS } from '../../data/hyderabad-copy.ts';
 
@@ -127,7 +129,7 @@ export const ESTIMATE_TAG = 'screened · estimate, not a quote';
 /** Words that turn an estimate into a promise. No payback sentence may use them. */
 export const BANNED_PAYBACK_WORDS = /guarantee|assured|\bROI of\b|\breturns?\b/i;
 
-const OWNER_LABEL: Record<Owner, string> = { home: 'Home', society: 'Housing society', business: 'Business' };
+const OWNER_LABEL: Record<Owner, string> = { home: 'Home', society: 'Housing society', government: 'Government building', business: 'Business' };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -168,18 +170,44 @@ export const capFirst = (s: string): string => s.charAt(0).toUpperCase() + s.sli
 export function subsidyLine(owner: Owner, subsidy: number, money: (n: number) => string): string {
   if (owner === 'home') return `Home: assumes the PM Surya Ghar subsidy of ${money(subsidy)}, if eligible`;
   if (owner === 'society') return `Housing society: assumes ${money(subsidy)} for common areas, if eligible`;
+  if (owner === 'government') return 'No central subsidy for government buildings.';
   return 'Business: no subsidy assumed';
 }
 
-/** What flat valuation quietly assumes. Empty where it is not an assumption (business) or where surplus is paid. */
-export function flatCaveat(owner: Owner, basis: PaybackBasis): string {
-  if (basis.city === 'hyderabad') {
-    return 'This estimate assumes you use all the generation and excludes revenue from electricity sent to the grid. '
-      + 'Add average monthly units under "Use my bill" to estimate the share you use over a year.';
+/** What flat valuation quietly assumes. Empty where it is not an assumption (business) or where surplus is paid.
+    Hyderabad pays for surplus (monthly settlement), so its caveat says what the reader gains by adding units. */
+export function flatCaveat(owner: Owner, basis: PaybackBasis, rate?: (n: number) => string): string {
+  if (basis.settlement !== undefined) {
+    const credit = rate ? rate(basis.settlement.creditPerKwh.value) : String(basis.settlement.creditPerKwh.value);
+    return 'This estimate assumes you use all the generation. '
+      + `Add average monthly units under "Use my bill" to count the extra power each month, which is paid ${credit} a unit.`;
   }
   if (owner === 'business' || basis.surplusCreditPerKwh.value !== 0) return '';
   return 'In West Bengal, power beyond your own yearly use earns nothing. '
     + 'Add your monthly units under "Use my bill" to see the payback on what you actually use.';
+}
+
+/** Hyderabad only. What the sheet says in place of a payback when a home has no units. */
+export const NEEDS_UNITS = 'Enter your average monthly units to estimate payback.';
+
+/** Hyderabad only (TGERC Reg. 1 of 2025 cl. 4.2, 4.4, 8.3.3): above the net-metering limit all power is sold at the settlement rate. */
+export function grossWarning(netMaxKw: number, creditPerKwh: number, rate: (n: number) => string): string {
+  return `Above ${netMaxKw.toLocaleString('en-US')} kW Telangana allows gross metering only: all power is sold to the grid at ${rate(creditPerKwh)} a unit.`;
+}
+
+/** Hyderabad only (cl. 4.9). The load is the reader's, not ours, so this is a note and never a calculation. */
+export function loadLimitNote(owner: Owner): string {
+  const share = owner === 'home' || owner === 'government' ? '100%' : '80%';
+  return `The system may be at most ${share} of your sanctioned load, the load approved on your connection. We do not know your load: check it before you buy.`;
+}
+
+/** Hyderabad only. Supply is at high voltage above 56 kW of contracted load, so a bigger system on a low-voltage connection is worth a question. */
+export const HIGH_VOLTAGE_ABOVE_KW = 56;
+export function connectionNote(connection: ConnectionId, sizeKw: number): string {
+  const low = connection === 'lt-office' || connection === 'lt-school' || connection === 'home';
+  return low && sizeKw > HIGH_VOLTAGE_ABOVE_KW
+    ? `Telangana supplies above ${HIGH_VOLTAGE_ABOVE_KW} kW of load at high voltage, so a system this size usually means a high-voltage connection. Check yours.`
+    : '';
 }
 
 export interface AssumptionInputs {
@@ -190,6 +218,38 @@ export interface AssumptionInputs {
   readonly tariff: number;
   readonly unitsPerMonth: number | null;
   readonly basis: PaybackBasis;
+  /** Hyderabad only: the electricity connection the rate comes from; 'own' means `tariff` is the reader's */
+  readonly connection?: ConnectionId;
+}
+
+/** Hyderabad's valuation clause: the connection, its rate, and how the month is settled. Gross metering needs no rate. */
+function settlementValuation(a: AssumptionInputs, rate: (n: number) => string): string {
+  const s = a.basis.settlement;
+  if (s === undefined) throw new Error('no settlement');
+  const credit = rate(s.creditPerKwh.value);
+  if (isGross(a.sizeKw, a.basis)) return `gross metering: all power sold to the grid at ${credit} per unit (kWh)`;
+  const id = a.connection ?? 'own';
+  const conn = connectionOf(id);
+  const perUnit = (n: number) => `${rate(n)} per unit (kWh)`;
+  let rateText: string;
+  if (conn === null) rateText = perUnit(a.tariff);
+  else if (conn.sets !== null && a.unitsPerMonth !== null) rateText = 'slab rates on net units (your use less the solar you use)';
+  else if (conn.sets !== null) rateText = `top slab rate, ${perUnit(conn.rate)}`;
+  else rateText = perUnit(conn.rate);
+  const name = conn === null ? 'My own rate' : conn.label;
+  if (a.unitsPerMonth === null) return `connection: ${name}, ${rateText}, assuming you use all the generation`;
+  return `connection: ${name}, ${rateText}; ${plural(Math.round(a.unitsPerMonth), 'unit')} a month, settled month by month, `
+    + `extra power paid ${credit} per unit (kWh)`;
+}
+
+/** Where the installed cost came from, in plain words: the default for this size, or the reader's own. */
+function costSourceText(a: AssumptionInputs, lo: number, hi: number): string {
+  const [dLo, dHi] = installedCostPerKw(a.basis, a.sizeKw);
+  if (Math.round(dLo) !== lo || Math.round(dHi) !== hi) return 'user-entered installed costs';
+  const bands = a.basis.costBands?.value;
+  return bands !== undefined && bands[0].maxKw !== null && a.sizeKw > bands[0].maxKw
+    ? 'cost from a 2026 Telangana schools tender (upper) and an Uttarakhand regulator benchmark (lower)'
+    : 'cost from 2026 national installer price guides';
 }
 
 /** Every input the result depends on, in one line. It travels with every figure. */
@@ -197,27 +257,26 @@ export function assumptionsLine(a: AssumptionInputs, money: (n: number) => strin
   const b = a.basis;
   const [lo, hi] = [Math.min(...a.costPerKw), Math.max(...a.costPerKw)];
   const d = b.degradation.value;
+  const settled = b.settlement !== undefined;
   const allUse = `every kWh valued at ${rate(a.tariff)} per unit (kWh), assuming you use all of it`;
   let valuation = allUse;
-  if (a.unitsPerMonth !== null) {
+  if (settled) valuation = settlementValuation(a, rate);
+  else if (a.unitsPerMonth !== null) {
     const monthly = plural(Math.round(a.unitsPerMonth), 'unit');
-    valuation = b.city === 'hyderabad'
-      ? `${rate(a.tariff)} per unit (kWh) used, annual use estimated at 12 × ${monthly} a month`
-      : `${rate(a.tariff)} per unit (kWh) for your own use, ${monthly} a month, `
+    valuation = `${rate(a.tariff)} per unit (kWh) for your own use, ${monthly} a month, `
         + (b.surplusCreditPerKwh.value === 0 ? 'surplus not paid' : `surplus at ${rate(b.surplusCreditPerKwh.value)}`);
   }
   const parts = [
-    b.city === 'hyderabad' && a.owner === 'business' ? 'Business / public building' : OWNER_LABEL[a.owner],
+    OWNER_LABEL[a.owner],
     kwText(a.sizeKw),
     `installed cost ${money(lo)}–${money(hi)} per kW`,
     /* assumed, never promised: eligibility is the scheme's to decide */
     a.subsidy > 0 ? `subsidy ${money(a.subsidy)} if eligible` : 'no subsidy',
     valuation,
-    ...(b.city === 'hyderabad' ? [
-      'export revenue excluded',
-      lo === b.costPerKw.value[0] && hi === b.costPerKw.value[1]
-        ? 'national residential cost references'
-        : 'user-entered installed costs',
+    ...(settled ? [
+      costSourceText(a, lo, hi),
+      /* gross metering sells every unit at the settlement rate: no tariff is involved */
+      ...(isGross(a.sizeKw, b) ? [] : ['energy charge only: fixed and demand charges, electricity duty, fuel adjustment and the yearly true-up left out']),
     ] : []),
     `output falls ${pctText(d.firstYear)} in year 1, then ${pctText(d.perYear)} a year`,
     `upkeep ${pctText(b.upkeepPerYear.value)} of cost a year`,
@@ -238,10 +297,11 @@ export function surplusText(sizeKw: number, share: readonly [number, number], ta
   const credit = basis.surplusCreditPerKwh.value;
   const [a, b] = [Math.round(share[0] * 100), Math.round(share[1] * 100)];
   const pct = a === b ? `${a}%` : `${a}–${b}%`;
-  const lead = `At ${kwText(sizeKw)} about ${pct} of your generation is beyond your own yearly use`;
-  if (basis.city === 'hyderabad') {
-    return `${lead}, estimated from your average monthly units. This estimate excludes revenue from electricity sent to the grid.`;
+  if (basis.settlement !== undefined) {
+    return `At ${kwText(sizeKw)} about ${pct} of your generation is beyond your use in the same month, estimated from your average monthly units. `
+      + `That extra power is paid ${rate(basis.settlement.creditPerKwh.value)} a unit.`;
   }
+  const lead = `At ${kwText(sizeKw)} about ${pct} of your generation is beyond your own yearly use`;
   if (credit === 0) {
     return `${lead}. Under West Bengal's 2025 rooftop solar rules (WBERC), credit for it is set to zero at the end of each year and nothing is paid.`;
   }

@@ -8,8 +8,10 @@
 import type { PaybackBasis, SolarCostBasis } from './solar-cost.ts';
 import type { PvFile } from './types';
 import { pvRanges } from './solar-ranges.ts';
+import { monthlyEnergyCharge, type Connection } from './solar-tariff.ts';
 
-export type Owner = 'home' | 'society' | 'business';
+/** 'government' gets no central subsidy (MNRE Annual Report 2025-26, PM Surya Ghar covers homes and housing societies). */
+export type Owner = 'home' | 'society' | 'business' | 'government';
 
 /** Below this the sheet does not open: panels, inverter and paperwork do not scale down. */
 export const MIN_SYSTEM_KW = 1;
@@ -42,6 +44,8 @@ export interface RoiInput {
   /** average monthly consumption; null = every kWh valued at the tariff */
   readonly unitsPerMonth: number | null;
   readonly basis: PaybackBasis;
+  /** the building's electricity connection; used only with `basis.settlement`. null/absent = the reader's own `tariff` */
+  readonly connection?: Connection | null;
 }
 
 export interface RoiYear {
@@ -86,6 +90,30 @@ export function degradationFactor(year: number, basis: PaybackBasis): number {
   return (1 - d.firstYear) * (1 - d.perYear) ** (year - 1);
 }
 
+/** Value of one year's generation under a basis with `settlement` (Hyderabad). */
+function settledValue(inp: RoiInput, kwh: number): number {
+  const st = inp.basis.settlement;
+  if (st === undefined) throw new Error('settledValue needs basis.settlement');
+  const credit = st.creditPerKwh.value;
+  /* Gross metering (above the net-metering ceiling): every unit is sold, whatever the use or the connection. */
+  if (inp.sizeKw > st.netMaxKw.value) return kwh * credit;
+  const conn = inp.connection ?? null;
+  const rate = conn?.rate ?? inp.tariff;
+  if (inp.unitsPerMonth === null) return kwh * rate;
+  const sets = conn?.sets ?? null;
+  const units = inp.unitsPerMonth;
+  let value = 0;
+  /* Settlement is per billing month: a month's surplus is paid the credit, never carried to a month of shortfall. */
+  for (const share of st.monthShare.value) {
+    const gen = kwh * share;
+    const used = Math.min(gen, units);
+    /* The slab set follows NET units, so the saving is the bill at the old use minus the bill at the net use. */
+    value += (sets === null ? used * rate : monthlyEnergyCharge(units, sets) - monthlyEnergyCharge(units - used, sets))
+      + (gen - used) * credit;
+  }
+  return value;
+}
+
 function runScenario(inp: RoiInput, kwhPerKw: number, costPerKw: number): ScenarioResult {
   const b = inp.basis;
   const gross = inp.sizeKw * costPerKw;
@@ -102,9 +130,10 @@ function runScenario(inp: RoiInput, kwhPerKw: number, costPerKw: number): Scenar
   const years: RoiYear[] = [];
   for (let t = 1; t <= b.horizonYears.value; t += 1) {
     const kwh = inp.sizeKw * kwhPerKw * degradationFactor(t, b);
-    const value = ownUse === null
-      ? kwh * inp.tariff
-      : Math.min(kwh, ownUse) * inp.tariff + Math.max(0, kwh - ownUse) * credit;
+    const value = b.settlement !== undefined ? settledValue(inp, kwh)
+      : ownUse === null
+        ? kwh * inp.tariff
+        : Math.min(kwh, ownUse) * inp.tariff + Math.max(0, kwh - ownUse) * credit;
     const upkeep = gross * b.upkeepPerYear.value;
     const inverter = t === inv.year ? inp.sizeKw * inv.perKw : 0;
     cumulative += value - upkeep - inverter;
@@ -149,6 +178,24 @@ export function roofMaxKw(pv: PvRoofs, i: number): number {
     The caller opens the sheet only when roofMaxKw >= MIN_SYSTEM_KW; below that this may return < 1. */
 export function defaultSizeKw(maxKw: number): number {
   return Math.min(3, Math.floor(maxKw * 2) / 2);
+}
+
+/** The largest system the sheet offers: the roof's top, or the gross-metering ceiling where the basis has one. */
+export function systemMaxKw(roofMax: number, basis: PaybackBasis): number {
+  return basis.settlement === undefined ? roofMax : Math.min(roofMax, basis.settlement.grossMaxKw.value);
+}
+
+/** Above the net-metering ceiling only gross metering is allowed: every unit is sold. */
+export function isGross(sizeKw: number, basis: PaybackBasis): boolean {
+  return basis.settlement !== undefined && sizeKw > basis.settlement.netMaxKw.value;
+}
+
+/** The sheet's starting size. Homes and societies: as ever. Business and government (with a settlement): the roof's LOW capacity
+    in half-kW steps, capped at the net-metering ceiling, never below the old default. */
+export function defaultSystemKw(owner: Owner, pv: PvRoofs, i: number, basis: PaybackBasis): number {
+  const old = defaultSizeKw(roofMaxKw(pv, i));
+  if (basis.settlement === undefined || owner === 'home' || owner === 'society') return old;
+  return Math.max(old, Math.min(Math.floor(pv.kwp[i] * 2) / 2, basis.settlement.netMaxKw.value));
 }
 
 /** The official sizing suggestion for a monthly consumption (PM Surya Ghar table). */
