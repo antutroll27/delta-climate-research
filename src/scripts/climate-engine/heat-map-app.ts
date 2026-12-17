@@ -649,17 +649,17 @@ export function mountHeatMap(): () => void {
        sceneSun   — the sun the 3-D light, water and sky are drawn with. It is the
          thermal sun until someone picks a lighting preset. It never reaches the
          heat model, the readings or a printed number. */
-  function sunAt(hour: number) {
+  function sunForHour(hour: number) {
     const lat = wardOf(state.ward)?.lat ?? 22.55;
     const doy = dayOfYearUtc(now());
     return { hour, lat, doy, placement: sunPlacement(hour, doy, lat), edge: sunEdgeHours(hour, doy, lat) };
   }
   function thermalHour() { return representativeSolarHour(state.sunNow, wardSolarHour(), state.phase); }
-  function thermalSun() { return sunAt(thermalHour()); }
+  function thermalSun() { return sunForHour(thermalHour()); }
   function sceneSun() {
     if (sceneMode === 'auto') return thermalSun();
     const lat = wardOf(state.ward)?.lat ?? 22.55;
-    return sunAt(sceneHour(sceneMode, thermalHour(), dayOfYearUtc(now()), lat));
+    return sunForHour(sceneHour(sceneMode, thermalHour(), dayOfYearUtc(now()), lat));
   }
 
   /**

@@ -640,9 +640,8 @@ export class ThreeReliefRenderer implements ReliefRenderer {
          It was `keyBase` here, which threw away the elevation term every frame the
          live ambient existed — i.e. every frame — and would have left the 22:00
          phase lit by a sun that had set. */
-      const through = this.clouds.sunFactor(this.visual.live);
-      this.key.intensity = this.keyLevel * through;
-      this.transmission.value = through;   // the water reads the same cloud as the key, every frame
+      this.key.intensity = this.keyLevel * this.clouds.sunFactor(this.visual.live);
+      this.transmission.value = this.clouds.sunFactor(this.visual.live);   // the water reads the same cloud as the key, every frame
     }
     if (this.roofRevealStart !== null) {
       this.roofReveal.value = Math.min(1, (performance.now() - this.roofRevealStart) / 1100);

@@ -97,7 +97,7 @@ test('the water and roof fixes are in the shaders as specified', async () => {
   // neutral roofs are exactly the live .88 whenever the scene is in daylight
   assert.match(renderer, /uAtlas>3\.5\?mix\(\.46,\.88,uSceneLight\.x\)/);
   // cloud transmission follows each weather reading, not only the sun
-  assert.match(renderer, /this\.transmission\.value = through/);
+  assert.match(renderer, /this\.transmission\.value = this\.clouds\.sunFactor\(this\.visual\.live\)/);
   const water = await read('src/scripts/climate-engine/water-layer.ts');
   assert.match(water, /Number\.isFinite\(windSpeed\) \? windSpeed : 3/);
   assert.match(water, /Number\.isFinite\(windHeading\) \? windHeading : 0/);
