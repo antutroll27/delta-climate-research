@@ -89,6 +89,8 @@ export interface ReliefVisualState {
    * It changes NO physics. `sun` and `kRad` in the solve are ward-wide scalars.
    */
   sun: SunPlacement;
+  /** Preview changes the light and cloud appearance, never the solved phase. */
+  previewLight?: boolean;
 }
 
 export interface ReliefSelection {

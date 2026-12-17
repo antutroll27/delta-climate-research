@@ -36,8 +36,14 @@ import { CLAY } from './explore/look';
 export interface WaterLook {
   eye: { value: THREE.Vector4 };
   studio: { value: number };
-  /** unit vector, scene frame (+x east, +y up, +z north) — the real sun */
+  /** Reflection direction in the scene frame (+x east, +y up, +z north). */
   sun: { value: THREE.Vector3 };
+  /** Daylight, warm light, dawn weight, and sine of the real solar elevation. */
+  lighting?: { value: THREE.Vector4 };
+  transmission?: { value: number };
+  /** Borrowed footprint proximity texture. The renderer owns its lifetime. */
+  banks?: { value: THREE.Texture };
+  size?: { value: number };
   /** what a grazing view reflects: the environment's horizon */
   sky: { value: THREE.Color };
   haze: { value: number };
@@ -176,7 +182,9 @@ const FRAG_CLASSIC = /* glsl */ `
 const FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tDepth, tRipple;
-  uniform vec4 uEye;
+  uniform vec4 uEye, uLighting;
+  uniform sampler2D tBanks;
+  uniform float uBankSize, uTransmission;
   uniform vec3 uWind;
   uniform float uTime, uGrow, uFieldSize, uStudio, uHaze, uMaxDistM, uKS;
   uniform vec3 uView, uSun, uSky, uHazeCol;
@@ -215,13 +223,56 @@ const FRAG = /* glsl */ `
     float horizon = 1.0 - smoothstep(0.0, 0.95, reflected.y);
     vec3 sky = mix(uSky * vec3(0.47, 0.66, 0.86), uSky, horizon);
     float exposure = smoothstep(0.0, 15.0, dM);
-    col = mix(col, sky, (0.09 + 0.24 * horizon + 0.56 * fres) * mix(0.45, 1.0, exposure));
+    float daylight = uLighting.x;
+    float warmth = uLighting.y;
+    float dawn = uLighting.z;
+    float night = 1.0 - daylight;
+    col *= mix(vec3(0.30, 0.40, 0.56), vec3(1.0), daylight);
+    float skyWeight = 0.09 + (0.24 + 0.13 * night) * horizon + 0.56 * fres;
+    col = mix(col, sky, clamp(skyWeight, 0.0, 1.0) * mix(0.45, 1.0, exposure));
 
     vec3 sun = normalize(uSun);
+    float sunElevation = uLighting.w > 1.0 ? sun.y : uLighting.w;
+    // Undo the legacy elevation floor near sunset. Keep the bearing, and
+    // use the actual sine for the reflected ray and its horizon cutoff.
+    if (sunElevation > 0.0 && sunElevation < 0.25) {
+      sun.xz = normalize(sun.xz) * sqrt(1.0 - sunElevation * sunElevation);
+      sun.y = sunElevation;
+    }
+    float lit = uTransmission * smoothstep(0.0, mix(0.25, 0.055, warmth), sunElevation);
     float alignSun = clamp(dot(reflected, sun), 0.0, 1.0);
-    float glint = 0.12 * pow(alignSun, 18.0) + 0.52 * pow(alignSun, 240.0);
-    col += vec3(1.0, 0.96, 0.85) * glint * smoothstep(0.0, 0.25, sun.y) * mix(0.25, 1.0, exposure);
+    vec3 sunTint = mix(vec3(1.0, 0.96, 0.85),
+      mix(vec3(1.0, 0.63, 0.32), vec3(1.0, 0.78, 0.51), dawn), warmth);
+    // Wind broadens the reflected solar disc. Retain a tight core in
+    // calm water and a softer tail across the unresolved facets at sunset.
+    float rough = clamp(uWind.z * 0.5 + 0.35 * warmth, 0.0, 1.0);
+    float spread = mix(0.004, 0.035, rough * rough);
+    float lobe = spread / (spread + 1.0 - alignSun);
+    float glint = 0.10 * pow(alignSun, 18.0) + (0.56 + warmth * 0.42) * lobe * lobe;
+    col += sunTint * glint * lit * mix(0.25, 1.0, exposure);
 
+    // Small gaps in the reflected path come from the same filtered slopes
+    // that animate the broader surface. Mask off both the bank and open water.
+    float shallows = smoothstep(2.0, 7.0, dM) * (1.0 - smoothstep(8.0, 25.0, dM));
+    float sparkle = smoothstep(0.025, 0.14, fine.y + 0.55 * wave.x + 0.35 * swell.y);
+    col += sunTint * (0.19 * warmth * lit * shallows * sparkle * pow(alignSun, 14.0));
+
+    if (night > 0.0) {
+      // The reflected sky breaks into small silver streaks on steeper facets.
+      float silver = smoothstep(0.04, 0.24, dot(slope, v.xz));
+      col += vec3(0.13, 0.21, 0.30) * silver * night * exposure;
+      if (uBankSize > 0.0 && dM < 110.0) {
+        // Project across the bank toward the reflected view. The green channel
+        // estimates nearby building cover, not measured lights or occupancy.
+        vec2 ray = reflected.xz / max(length(reflected.xz), 0.25);
+        vec2 bankUV = (vPos + ray * (dM + 36.0 + swell.x * 24.0)) / uBankSize + 0.5;
+        vec2 inside = abs(bankUV - 0.5);
+        float edgeFade = 1.0 - smoothstep(0.47, 0.5, max(inside.x, inside.y));
+        float built = texture2D(tBanks, bankUV).g * edgeFade;
+        float trail = built * (1.0 - smoothstep(18.0, 110.0, dM)) * night;
+        col += vec3(1.0, 0.57, 0.22) * trail * (0.1 + sparkle * 0.85);
+      }
+    }
     col = mix(col, uHazeCol, lookHaze() * uHaze);
     /* The margin fades in over its first ~5 m, so the edge is soft, not cut. */
     float shore = smoothstep(0.0, 5.0, dM);
@@ -324,6 +375,10 @@ export function createWaterLayer(
         tRipple: { value: ripples }, uEye: look.eye, uWind: windU,
         uMaxDistM: { value: Math.max(1, tDepth.maxDistM ?? 1) },
         uStudio: look.studio, uSun: look.sun, uSky: look.sky, uHaze: look.haze, uHazeCol: look.hazeCol,
+        // Elevation outside the sine range selects uSun.y for older callers.
+        uTransmission: look.transmission ?? { value: 1 },
+        tBanks: look.banks ?? { value: tDepth }, uBankSize: look.size ?? { value: 0 },
+        uLighting: look.lighting ?? { value: new THREE.Vector4(1, 0, 0, 2) },
         /* Clay: a soft teal-green shallows into a deep teal (CLAY.water*). */
         uShallowS: { value: displayColor(CLAY.waterShallow) }, uDeepS: { value: displayColor(CLAY.waterDeep) },
         uKS: { value: CLAY.waterK },

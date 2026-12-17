@@ -56,6 +56,17 @@ html[data-ui="v2"] .obos-v2:not([data-side-shown="1"]) .side-panel { display: no
 /* ── the display toolbar (twin: top right, Light|Dark + Glass|Plates, and the Key) (sys.css :252) ── */
 html[data-ui="v2"] .obos-v2 .toolbar { position: absolute; z-index: 50; top: 12px; right: 16px; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 14px; }
 html[data-ui="v2"] .obos-v2 .toolbar .seg { background: var(--well); }
+html[data-ui="v2"] .obos-v2 .scene-light { position: relative; flex: none; color: var(--ink-2); }
+html[data-ui="v2"] .obos-v2 .scene-light select {
+  appearance: none; display: block; min-height: 28px; padding: 0 22px 0 28px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--well); color: var(--ink-1); font: 550 11px/1 var(--sans); cursor: pointer;
+}
+html[data-ui="v2"] .obos-v2 .scene-light select:hover { background: var(--well-2); }
+html[data-ui="v2"] .obos-v2 .scene-light select:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
+html[data-ui="v2"] .obos-v2 .scene-light svg { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; }
+html[data-ui="v2"] .obos-v2 .scene-light-icon { left: 8px; }
+html[data-ui="v2"] .obos-v2 .scene-light-chevron { right: 7px; }
+html[data-ui="v2"] .obos-v2 #v2Drawer .scene-light select { min-height: 44px; }
 /* the place pill (also the Key button): sys.css :371–378 */
 html[data-ui="v2"] .obos-v2 .place { border: 0; height: 30px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px 0 4px; border-radius: 99px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--ink-2); white-space: nowrap; }
 html[data-ui="v2"] .obos-v2 .place small { font-weight: 300; color: var(--ink-3); margin-left: 1px; }

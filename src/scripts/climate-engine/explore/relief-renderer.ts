@@ -21,6 +21,7 @@ import { createRoadLayer, type RoadLayer } from '../road-layer.ts';
 import { terrainDrawAt } from '../terrain.ts';
 import { requireGrid } from '../types.ts';
 import { createVegetationLayer, type VegetationLayer } from '../vegetation-layer.ts';
+import { sceneLight } from './scene-light.ts';
 import { createWaterLayer, type WaterLayer } from '../water-layer.ts';
 import { CLASSIC, CLAY, clayFor, DARK, glintSun, isPhone, lookAmounts, STUDIO_LIGHT, watchPhone, WARD } from './look.ts';
 import { makeHeatOverlay } from './heat-overlay.ts';
@@ -63,6 +64,16 @@ function readyLatch(settled: boolean): { promise: Promise<void>; resolve: () => 
 
 /** How tall a "footprints, no heights" building is: a 30 m block becomes 0.45 m. */
 const FLAT_BUILDING_SCALE = 0.015;
+
+const NIGHT_FILL = new THREE.Color(0x668acc);
+const NIGHT_RIM = new THREE.Color(0x739ce9);
+const DAWN_FILL = new THREE.Color(0xc3aedc);
+const SUNSET_FILL = new THREE.Color(0xffb276);
+const PAPER_HORIZON = displayColor(CLAY.horizon);
+const DARK_HORIZON = displayColor(DARK.horizon);
+const NIGHT_HORIZON = displayColor('#455e8a');
+const DAWN_HORIZON = displayColor('#f2acac');
+const SUNSET_HORIZON = displayColor('#ffac5b');
 
 export class ThreeReliefRenderer implements ReliefRenderer {
   readonly layer: maplibregl.CustomLayerInterface;
@@ -201,7 +212,9 @@ export class ThreeReliefRenderer implements ReliefRenderer {
   /** The water's glint direction. A placeholder until `applySun` aims it at the REAL
       sun, which `onAdd` does (via `applyEnvironment`) before the first frame. */
   private sunDir = { value: new THREE.Vector3(0, 1, 0) };
-  /** What a grazing view of the water reflects: the environment's horizon. */
+  /** Shared lighting for surface reflections and building facades. */
+  private transmission = { value: 1 };
+  private lightMix = { value: new THREE.Vector4(1, 0, 0, 1) };
   private skyCol = { value: displayColor(CLAY.horizon) };
   private visual: ReliefVisualState = {
     mode: 'relief', environment: 'dark', tintMode: 1, grow: 1,
@@ -617,7 +630,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
       this.clouds.update(
         this.options.reducedMotion ? 0 : performance.now() / 1000,
         this.visual.live.cloud / 100, this.visual.live.wind, this.visual.live.windFrom ?? 0,
-        this.visual.phase === 'night',
+        this.visual.previewLight ? !this.visual.sun.up : this.visual.phase === 'night',
         /* THE SAME SUN THAT AIMS THE KEY LIGHT, so the deck's shadows and the
            scene's lighting cannot disagree about where the light is coming from.
            They used to: the key followed the hour and the shadows were a literal. */
@@ -673,7 +686,8 @@ export class ThreeReliefRenderer implements ReliefRenderer {
        `?look=classic`, which makes each layer take its classic shader. */
     const look = CLASSIC
       ? undefined
-      : { studio: this.studio, eye: this.facadeEye, sun: this.sunDir, sky: this.skyCol, haze: this.haze, hazeCol: this.hazeCol };
+      : { studio: this.studio, eye: this.facadeEye, lighting: this.lightMix, transmission: this.transmission,
+          banks: this.aoTex, size: this.size, sun: this.sunDir, sky: this.skyCol, haze: this.haze, hazeCol: this.hazeCol };
     if (this.water) { this.scene.remove(this.water.mesh); this.water.dispose(); this.water = null; }
     const water = createWaterLayer(bundle.water, this.grow, (x, y) => terrainDrawAt(bundle.terrain, x, y), look);
     if (water) { this.water = water; this.scene.add(water.mesh); }
@@ -1104,14 +1118,27 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     if (!this.scene) return;
     const lighting = sunLighting(sun.elevationDeg);
     this.key.position.set(sun.x, sun.y, sun.z);
-    /* The water's glint follows the same sun (look.ts, `glintSun`); below the
-       horizon it holds a high sun so a night lake still has a faint sheen. */
+    // Water takes its bearing here. lightMix.w restores the true elevation.
     this.sunDir.value.set(...glintSun(sun));
+    this.transmission.value = this.clouds && this.visual.live ? this.clouds.sunFactor(this.visual.live) : 1;
     this.keyLevel = this.keyBase * lighting.keyFactor;
     this.key.intensity = this.keyLevel;
     /* Below the horizon the key is zero and the hemisphere takes over, which is
        both what happens outdoors and what stops the 22:00 phase going black. */
     this.hemi.intensity = this.hemiBase * lighting.fillFactor;
+    if (!CLASSIC) {
+      const { daylight, warmth, morning } = sceneLight(sun);
+      const studio = this.studio.value > 0.5;
+      const dusk = 1 - daylight;
+      this.lightMix.value.set(daylight, warmth, Number(morning), sun.y);
+      this.key.color.setRGB(1, 1 - warmth * (morning ? 0.34 : 0.55), 1 - warmth * 0.78);
+      this.hemi.color.set(studio ? STUDIO_LIGHT.sky : 0xbfe2e8)
+        .lerp(NIGHT_FILL, dusk).lerp(morning ? DAWN_FILL : SUNSET_FILL, warmth * 0.46);
+      this.hemi.intensity *= 1 - 0.35 * dusk;
+      this.rim.color.set(0x6fcad6).lerp(NIGHT_RIM, dusk);
+      this.skyCol.value.copy(studio ? PAPER_HORIZON : DARK_HORIZON)
+        .lerp(NIGHT_HORIZON, dusk).lerp(morning ? DAWN_HORIZON : SUNSET_HORIZON, warmth * 0.93);
+    }
     this.scene.environmentIntensity = lighting.environmentIntensity;
     this.wantedSky = skyEnvironment(sun.elevationDeg);
     this.ensureEnvironment();
@@ -1204,8 +1231,6 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     this.opBoost.value = amounts.overlayBoost;
     this.aoW.value.set(amounts.aoNear, amounts.aoFar);
     this.haze.value = amounts.haze;
-    /* The horizon colour each basemap's sky is painted with at midday (sun-lighting.ts). */
-    this.skyCol.value.copy(displayColor(amounts.horizon));
   }
 
   /** The facade's phone-dependent Clay amounts, from the current frame. */
@@ -1322,6 +1347,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
       shader.uniforms.tAO = this.aoTex; shader.uniforms.uHaze = this.haze; shader.uniforms.uHazeCol = this.hazeCol;
       shader.uniforms.uClayK = this.clayK;
       shader.uniforms.uFacadeEye = this.facadeEye;
+      shader.uniforms.uSceneLight = this.lightMix;
       shader.uniforms.uAtlas = this.atlas;
       shader.uniforms.uRoofAxis = this.roofAxis;
       shader.uniforms.uRoofSweep = this.roofSweep;
@@ -1354,7 +1380,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
           vT=texture2D(tField,clamp(aCtr/uSize+.5,0.,1.)).g;vSel=1.-step(.5,distance(aCtr,uSelCtr));`;
       shader.vertexShader = declare + shader.vertexShader.replace('#include <begin_vertex>', place +
         (kind === 'extruded' && !packed ? '\n vSolar=uv;' : '\n vSolar=vec2(-1.);'));
-      shader.fragmentShader = varyings + ARCHITECTURAL_FACADE_GLSL + SOLAR_ROOF_GLSL + 'uniform vec4 uFacadeEye; uniform float uAtlas,uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
+      shader.fragmentShader = varyings + ARCHITECTURAL_FACADE_GLSL + SOLAR_ROOF_GLSL + 'uniform vec4 uFacadeEye, uSceneLight; uniform float uAtlas,uStudio,uSize,uHeatMin,uHeatMax,uTintMode,uHaze; uniform vec3 uHazeCol; uniform vec4 uClayK; uniform sampler2D tField,tAO;\n' + HAZE_GLSL
         + 'vec3 rampc(float t){vec3 c0=vec3(.435,.792,.839),c1=vec3(.624,.725,.541),c2=vec3(.690,.553,.341),c3=vec3(.831,.420,.290),c4=vec3(.898,.282,.302);return t<.35?mix(c0,c1,t/.35):t<.6?mix(c1,c2,(t-.35)/.25):t<.8?mix(c2,c3,(t-.6)/.2):mix(c3,c4,min((t-.8)/.2,1.));}\n'
         + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
@@ -1365,11 +1391,12 @@ export class ThreeReliefRenderer implements ReliefRenderer {
           vec3 tone=stu?mix(vec3(.985,.99,1.0),vec3(1.015,1.0,.978),vRnd)*mix(.97,1.03,r2):vec3(mix(.90,1.10,vRnd));
           vec3 clay=(stu?${v3(clay)}:vec3(.30,.325,.335))*tone;vec3 body=mix(clay,rampc(t),heatW*(stu?uClayK.x:1.));
           float hgt=max(vH,0.);
+          float windowGlow=0.;
           if(wall && uAtlas>.5){
             float neighbors=texture2D(tAO,clamp((vFp.xz+fn.xz*3.)/uSize+.5,0.,1.)).g;
             vec3 eye=normalize(uFacadeEye.xyz-vFp*uFacadeEye.w);
             // Merged models have no footprint IDs. Keep their grid spacing constant.
-            body=twinFacade(vFp,fn,vStoreys.x,vStoreys.y,${kind === 'model' ? '.5' : 'vRnd'},stu,neighbors,eye);
+            body=twinFacade(vFp,fn,vStoreys.x,vStoreys.y,${kind === 'model' ? '.5' : 'vRnd'},stu,neighbors,eye,windowGlow);
           }else if(wall){float fy=fract(vFp.y/3.3);float floorLine=1.-smoothstep(.05,.11,min(fy,1.-fy));float colAxis=abs(fn.x)>abs(fn.z)?vFp.z:vFp.x;float fx=fract(colAxis/3.4);float mull=1.-smoothstep(.035,.075,min(fx,1.-fx));float stroke=max(floorLine,mull*.55);
             vec3 lineCol=stu?body*uClayK.y:body*1.7+vec3(.015);body=mix(body,lineCol,stroke*(stu?uClayK.z:.8));body=mix(body,stu?clay*1.04:body*1.55,smoothstep(.945,.985,vTop));
             body*=mix(stu?uClayK.w:.50,1.,1.-exp(-hgt/(stu?4.:5.)));
@@ -1396,7 +1423,8 @@ export class ThreeReliefRenderer implements ReliefRenderer {
           }
           diffuseColor.rgb=body;`)
           .replace('#include <opaque_fragment>', `
-            if(uAtlas>.5&&!wall) outgoingLight=mix(outgoingLight,body,uAtlas>1.5?.88:.52);
+            if(uAtlas>.5&&!wall) outgoingLight=mix(outgoingLight,body,uAtlas>3.5?.46*uSceneLight.x:(uAtlas>1.5?.88:.52));
+            outgoingLight+=vec3(1.,.59,.25)*windowGlow*(1.-uSceneLight.x);
             #include <opaque_fragment>`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=mix(.86,1.08,vRnd);')
           .replace('#include <dithering_fragment>', 'gl_FragColor.rgb=mix(gl_FragColor.rgb,uHazeCol,lookHaze()*uHaze);\n#include <dithering_fragment>');
