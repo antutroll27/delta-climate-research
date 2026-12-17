@@ -10,7 +10,7 @@ float twinLines(float grid, float halfWidth, float pixelWidth) {
 }
 
 vec3 twinFacade(vec3 p, vec3 n, float heightAboveBase, float buildingHeight,
-  float seed, bool studio, float occlusion, vec3 eye) {
+  float seed, bool studio, float occlusion, vec3 eye, out float windowGlow) {
   float height = max(heightAboveBase, 0.);
   float highRise = smoothstep(21., 33., buildingHeight);
   float lowRise = 1. - smoothstep(8., 17., buildingHeight);
@@ -42,6 +42,9 @@ vec3 twinFacade(vec3 p, vec3 n, float heightAboveBase, float buildingHeight,
   vec2 glassEdge = smoothstep(-footprint, footprint, edge - vec2(.036, .022));
   float opening = openingEdge.x * openingEdge.y * resolveWindows;
   float pane = glassEdge.x * glassEdge.y * resolveWindows;
+  // Illustrative lighting only. Fade with glazing to prevent aliasing.
+  float room = fract(dot(floor(grid), vec2(.7548777, .5698403)) + seed * 49.);
+  windowGlow = pane * smoothstep(.68, .85, room) * (.45 + .55 * variation);
   float windowShare = (1. - 2. * jamb) * (head - sill);
   float frame = max(0., opening - pane);
   float fin = twinLines(grid.x, mix(.035, .062, curtainWall), footprint.x);

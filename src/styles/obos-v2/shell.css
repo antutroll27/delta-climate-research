@@ -56,6 +56,11 @@ html[data-ui="v2"] .obos-v2:not([data-side-shown="1"]) .side-panel { display: no
 /* ── the display toolbar (twin: top right, Light|Dark + Glass|Plates, and the Key) (sys.css :252) ── */
 html[data-ui="v2"] .obos-v2 .toolbar { position: absolute; z-index: 50; top: 12px; right: 16px; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 14px; }
 html[data-ui="v2"] .obos-v2 .toolbar .seg { background: var(--well); }
+/* Scene lighting lives in the Map & layers popover (a row beside Map look), so the toolbar keeps its live width and never reaches the toasts. */
+html[data-ui="v2"] .obos-v2 .lp-select { justify-self: start; max-width: 100%; min-height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); color: var(--ink-1); font: 500 11.5px/1 var(--sans); cursor: pointer; }
+html[data-ui="v2"] .obos-v2 .lp-select:hover { background: var(--well-2); }
+html[data-ui="v2"] .obos-v2 .lp-select:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
+html[data-ui="v2"] .obos-v2[data-phone] .lp-select { min-height: 44px; }
 /* the place pill (also the Key button): sys.css :371–378 */
 html[data-ui="v2"] .obos-v2 .place { border: 0; height: 30px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px 0 4px; border-radius: 99px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--ink-2); white-space: nowrap; }
 html[data-ui="v2"] .obos-v2 .place small { font-weight: 300; color: var(--ink-3); margin-left: 1px; }

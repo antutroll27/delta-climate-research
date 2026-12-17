@@ -28,6 +28,7 @@ import { describeWeather, fallbackAmbient, fixed, observedNow, placeWords, rankS
 import { nightAirMonthOffsetK } from '../../lib/weather/night-air.ts';
 import { METAR_STATIONS } from '../../data/metar-stations.ts';
 import { unmeasuredNote, isTransitionHour } from './accuracy';
+import { previewSky, sceneHour, sceneLights, sunEdgeHours, type SceneLight } from './explore/scene-light.ts';
 import { solarElevationFactor, solarDayHours } from './sky';
 import { loadLayerManifest } from './provenance';
 import * as U from './dc-urs';
@@ -619,13 +620,46 @@ export function mountHeatMap(): () => void {
    * were not: the dial read a real bearing while `relief-renderer.ts` lit the city
    * from a hard-coded `position.set(0.4, 1, 0.35)` that had never moved. A second
    * call to `sunPlacement` anywhere in this file re-opens exactly that gap, and
-   * tests/unit/heat-sun-lighting.test.mjs counts them.
+   * tests/unit/heat-sun-lighting.test.mjs counts them. The lighting presets make the
+   * one deliberate exception, and it is named below: thermalSun for the read-outs,
+   * sceneSun for the light, water and sky.
    */
-  function currentSun() {
+  const sceneSelect = document.querySelector<HTMLSelectElement>('#obosSceneLight');
+  const requestedLight = sceneSelect && new URLSearchParams(window.location.search).get('light');
+  let sceneMode: SceneLight = sceneLights.find(value => value === requestedLight) ?? 'auto';
+  function selectLight(mode: SceneLight) {
+    if (!sceneSelect) return;
+    sceneSelect.value = mode;
+    if (mode === sceneMode) return;
+    sceneMode = mode;
+    const url = new URL(window.location.href);
+    if (mode === 'auto') url.searchParams.delete('light');
+    else url.searchParams.set('light', mode);
+    history.replaceState(history.state, '', url);
+    syncSunBearing();
+    syncSky();
+    syncReliefVisual();
+    map.triggerRepaint();
+  }
+  /* THE ONE `sunPlacement` CALL. Two suns are built from it and they are named, so
+     the scene and the read-outs can differ only on purpose:
+       thermalSun — the sun of the thermal view being shown (Now, or the 13:00 / 22:00
+         phase). The compass dot and the Sun card read this, as does anything that
+         states a fact about the sky.
+       sceneSun   — the sun the 3-D light, water and sky are drawn with. It is the
+         thermal sun until someone picks a lighting preset. It never reaches the
+         heat model, the readings or a printed number. */
+  function sunForHour(hour: number) {
     const lat = wardOf(state.ward)?.lat ?? 22.55;
     const doy = dayOfYearUtc(now());
-    const hour = representativeSolarHour(state.sunNow, wardSolarHour(), state.phase);
-    return { hour, lat, doy, placement: sunPlacement(hour, doy, lat) };
+    return { hour, lat, doy, placement: sunPlacement(hour, doy, lat), edge: sunEdgeHours(hour, doy, lat) };
+  }
+  function thermalHour() { return representativeSolarHour(state.sunNow, wardSolarHour(), state.phase); }
+  function thermalSun() { return sunForHour(thermalHour()); }
+  function sceneSun() {
+    if (sceneMode === 'auto') return thermalSun();
+    const lat = wardOf(state.ward)?.lat ?? 22.55;
+    return sunForHour(sceneHour(sceneMode, thermalHour(), dayOfYearUtc(now()), lat));
   }
 
   /**
@@ -643,7 +677,7 @@ export function mountHeatMap(): () => void {
    */
   function syncSunBearing(): void {
     if (!sunEl) return;
-    const sun = currentSun();
+    const sun = thermalSun();
     sunEl.classList.toggle('is-below', !sun.placement.up);
     if (sun.placement.up) sunEl.setAttribute('transform', `rotate(${sun.placement.azimuthDeg} 24 24)`);
     writeSunLine(sun);
@@ -684,12 +718,12 @@ export function mountHeatMap(): () => void {
   let replacingStyle = false;
   function syncSky(): void {
     if (replacingStyle) return;
-    const spec = maplibreSky(
-      skyElevationStep(currentSun().placement.elevationDeg),
+    const spec = previewSky(sceneMode, maplibreSky(
+      skyElevationStep(sceneSun().placement.elevationDeg),
       (state.live?.cloud ?? 0) / 100,
       env,
       CLASSIC,
-    );
+    ));
     const key = JSON.stringify(spec);
     if (key === appliedSky) return;
 
@@ -740,7 +774,7 @@ export function mountHeatMap(): () => void {
    * relabelling them as clock time here would be a quiet 23-minute lie at Kolkata's
    * longitude.
    */
-  function writeSunLine(sun: ReturnType<typeof currentSun>): void {
+  function writeSunLine(sun: ReturnType<typeof thermalSun>): void {
     if (!sunLineEl || !sunTextEl) return;
     const day = solarDayHours(sun.doy, sun.lat);
     if (!day) { sunLineEl.setAttribute('hidden', ''); return; }   // polar; never here, but honest
@@ -760,7 +794,8 @@ export function mountHeatMap(): () => void {
     sunLineEl.dataset.sets = hhmm(day.sunset);
     sunLineEl.dataset.rises = hhmm(day.sunrise);
     sunNoteEl?.setAttribute('title',
-      'Solar geometry only, in local solar time. The surface-temperature model uses a '
+      (sceneMode === 'auto' ? '' : 'The Sun card shows the sun for the time shown; the lighting preset changes only the map’s light. ')
+      + 'Solar geometry only, in local solar time. The surface-temperature model uses a '
       + `single ${unitWord()}-wide sun term, not per-building shadow: adding shade was tested over `
       + '87 ward-scenes and failed its pre-registered night placebo (p = 5.4e-07), so it is '
       + 'not in the solve.');
@@ -2467,6 +2502,7 @@ export function mountHeatMap(): () => void {
 
   function reliefVisualState(): ReliefVisualState {
     const solar = solarReliefActive();
+    const lit = sceneSun();
 
     return {
       mode, environment: env, tintMode, grow: growProgress,
@@ -2485,9 +2521,9 @@ export function mountHeatMap(): () => void {
          handed the reading as THIS view uses it: scenarios run the calibrated physics. */
       live: state.sunNow != null ? state.live : M.asScenarioAmbient(state.live), phase: state.phase,
       /* The same computation the compass dial reads, handed to the renderer rather
-         than recomputed there — see currentSun. It aims the key light and nothing
+         than recomputed there — see sceneSun. It aims the key light and nothing
          else: the solve has never had a shade term and still does not. */
-      sun: currentSun().placement,
+      sun: lit.placement, sunEdgeHours: lit.edge, previewLight: sceneMode !== 'auto',
     };
   }
 
@@ -4429,6 +4465,12 @@ export function mountHeatMap(): () => void {
     /* The weather line names the night-air adjustment only while it applies. */
     if (state.phase !== was) paintWeatherLine(state.live);
   }
+  if (sceneSelect) {
+    sceneSelect.value = sceneMode;
+    onEl(sceneSelect, 'change', () => {
+      selectLight(sceneLights.find(value => value === sceneSelect.value) ?? 'auto');
+    });
+  }
   document.querySelectorAll('#segPhase button').forEach(b => onEl(b, 'click', () => {
     /* selectPhase decides; this only applies. An unrecognised data-p returns
        null and nothing moves — not the physics, and not even the highlight,
@@ -4436,8 +4478,10 @@ export function mountHeatMap(): () => void {
        `as 'peak' | 'night'` cast on a raw string. */
     const sel = selectPhase((b as HTMLElement).dataset.p ?? '', heatwaveP99);
     if (!sel) return;
+    // Explicitly selecting a thermal time returns the scene to its matching light.
     state.phase = sel.phase; state.sunNow = sel.sunNow; state.heatTairC = sel.heatTairC;
     if (sel.sunNow != null) refreshNowSun();
+    selectLight('auto');
     document.querySelectorAll('#segPhase button').forEach(x => x.classList.toggle('on', x === b));
     paintWeatherLine(state.live);
     updateCompareHref(); applyScenarioChange();
