@@ -1,7 +1,7 @@
 import type { PvFile } from './types';
 import type { Owner, RoiResult } from './solar-roi.ts';
 import { citedLeaves, installedCostPerKw, type PaybackBasis } from './solar-cost.ts';
-import { connectionOf, type ConnectionId } from './solar-tariff.ts';
+import { connectionOf, lowVoltageLimitKw, LT_MAX_KW, type Connection, type ConnectionId } from './solar-tariff.ts';
 import { isGross } from './solar-roi.ts';
 import type { CityKey } from './scope/registry.ts';
 import { canopyDateSentence, SUN_POSITIONS } from '../../data/hyderabad-copy.ts';
@@ -190,24 +190,47 @@ export function flatCaveat(owner: Owner, basis: PaybackBasis, rate?: (n: number)
 /** Hyderabad only. What the sheet says in place of a payback when a home has no units. */
 export const NEEDS_UNITS = 'Enter your average monthly units to estimate payback.';
 
-/** Hyderabad only (TGERC Reg. 1 of 2025 cl. 4.2, 4.4, 8.3.3): above the net-metering limit all power is sold at the settlement rate. */
+/** Hyderabad only (TGERC Reg. 1 of 2025 cl. 4.2, 8.3.3): net metering stops at `netMaxKw`. Above it the regulation names only gross metering, and it does not
+    say what applies to a system that exports nothing, so the sheet states what it does (it prices the whole output as sold) and not what Telangana "allows". */
 export function grossWarning(netMaxKw: number, creditPerKwh: number, rate: (n: number) => string): string {
-  return `Above ${netMaxKw.toLocaleString('en-US')} kW Telangana allows gross metering only: all power is sold to the grid at ${rate(creditPerKwh)} a unit.`;
+  return `Under Telangana's rooftop solar rules, net metering stops at ${netMaxKw.toLocaleString('en-US')} kW. `
+    + `This estimate uses gross metering: all power is sold to the grid at ${rate(creditPerKwh)} a unit.`;
 }
 
-/** Hyderabad only (cl. 4.9). The load is the reader's, not ours, so this is a note and never a calculation. */
+/** Hyderabad only (cl. 4.9). The load is the reader's, not ours, so this is a note and never a calculation. A society is billed as domestic or as another
+    category, and which one is not ours to know, so it gets both limits. */
 export function loadLimitNote(owner: Owner): string {
+  if (owner === 'society') {
+    return 'The system may be at most 100% of your sanctioned load if the society\'s connection is billed as domestic, otherwise 80%. '
+      + 'We do not know your load: check it before you buy.';
+  }
   const share = owner === 'home' || owner === 'government' ? '100%' : '80%';
   return `The system may be at most ${share} of your sanctioned load, the load approved on your connection. We do not know your load: check it before you buy.`;
 }
 
-/** Hyderabad only. Supply is at high voltage above 56 kW of contracted load, so a bigger system on a low-voltage connection is worth a question. */
-export const HIGH_VOLTAGE_ABOVE_KW = 56;
-export function connectionNote(connection: ConnectionId, sizeKw: number): string {
+/** `44.8`, `56`: whole numbers print whole. */
+const limitText = (kw: number): string => String(Number.isInteger(kw) ? kw : Number(kw.toFixed(1)));
+
+/** Hyderabad only. Supply is at high voltage above 56 kW of contracted load (cl. 4.1.3), and solar may not exceed the load (80 % of it for a business),
+    so a system above `lowVoltageLimitKw(owner)` on a low-voltage connection is worth a question. */
+export function connectionNote(connection: ConnectionId, sizeKw: number, owner: Owner): string {
   const low = connection === 'lt-office' || connection === 'lt-school' || connection === 'home';
-  return low && sizeKw > HIGH_VOLTAGE_ABOVE_KW
-    ? `Telangana supplies above ${HIGH_VOLTAGE_ABOVE_KW} kW of load at high voltage, so a system this size usually means a high-voltage connection. Check yours.`
+  const limit = lowVoltageLimitKw(owner);
+  return low && sizeKw > limit
+    ? `A system above ${limitText(limit)} kW usually means a connection above ${LT_MAX_KW} kW of load, which Telangana supplies at high voltage. Check yours.`
     : '';
+}
+
+/** Hyderabad only: why the high-voltage rate is 8.30 and not the 8.80 the order prints. */
+export function daytimeRateText(c: Connection, rate: (n: number) => string): string {
+  const d = c.daytime;
+  return d === undefined ? '' : `daytime rate ${rate(c.rate)} (${rate(d.normalRate)} less ${rate(d.rebate)} from ${d.hours})`;
+}
+
+/** The note under the connection select for a daytime-rate connection. */
+export function daytimeRateNote(c: Connection, rate: (n: number) => string): string {
+  const d = c.daytime;
+  return d === undefined ? '' : `Daytime rate ${rate(c.rate)} a unit: ${rate(d.normalRate)} less ${rate(d.rebate)} from ${d.hours}. The dearer morning and evening peaks are left out, which is the cautious choice.`;
 }
 
 export interface AssumptionInputs {
@@ -227,7 +250,7 @@ function settlementValuation(a: AssumptionInputs, rate: (n: number) => string): 
   const s = a.basis.settlement;
   if (s === undefined) throw new Error('no settlement');
   const credit = rate(s.creditPerKwh.value);
-  if (isGross(a.sizeKw, a.basis)) return `gross metering: all power sold to the grid at ${credit} per unit (kWh)`;
+  if (isGross(a.sizeKw, a.basis)) return `gross metering, used above ${s.netMaxKw.value.toLocaleString('en-US')} kW: all power sold to the grid at ${credit} per unit (kWh)`;
   const id = a.connection ?? 'own';
   const conn = connectionOf(id);
   const perUnit = (n: number) => `${rate(n)} per unit (kWh)`;
@@ -235,6 +258,7 @@ function settlementValuation(a: AssumptionInputs, rate: (n: number) => string): 
   if (conn === null) rateText = perUnit(a.tariff);
   else if (conn.sets !== null && a.unitsPerMonth !== null) rateText = 'slab rates on net units (your use less the solar you use)';
   else if (conn.sets !== null) rateText = `top slab rate, ${perUnit(conn.rate)}`;
+  else if (conn.daytime !== undefined) rateText = `${daytimeRateText(conn, rate)} per unit (kWh)`;
   else rateText = perUnit(conn.rate);
   const name = conn === null ? 'My own rate' : conn.label;
   if (a.unitsPerMonth === null) return `connection: ${name}, ${rateText}, assuming you use all the generation`;

@@ -24,6 +24,14 @@ export interface SlabSet {
   readonly slabs: readonly Slab[];
 }
 
+/** A high-voltage category's daytime rate is its normal rate less a rebate for a stretch of the day; the sheet explains the 8.30 by showing both. */
+export interface Daytime {
+  readonly normalRate: number;
+  readonly rebate: number;
+  /** e.g. '10 am to 6 pm' */
+  readonly hours: string;
+}
+
 export interface Connection {
   readonly id: Exclude<ConnectionId, 'own'>;
   readonly label: string;
@@ -31,6 +39,8 @@ export interface Connection {
   readonly rate: number;
   /** null = one flat rate */
   readonly sets: readonly SlabSet[] | null;
+  /** present where `rate` is a daytime rate: rate = normalRate - rebate */
+  readonly daytime?: Daytime;
 }
 
 const READ = '2026-12-17';
@@ -65,8 +75,10 @@ export const HYDERABAD_CONNECTIONS: Cited<readonly Connection[]> = {
       ],
     },
     { id: 'lt-school', label: 'Government school or charitable institution, low voltage', rate: 8.30, sets: null },
-    { id: 'ht-office', label: 'Office, hospital or public building, high voltage', rate: 8.30, sets: null },
-    { id: 'ht-industry', label: 'Industry, high voltage', rate: 7.15, sets: null },
+    { id: 'ht-office', label: 'Office, hospital or public building, high voltage', rate: 8.30, sets: null,
+      daytime: { normalRate: 8.80, rebate: 0.50, hours: '10 am to 6 pm' } },
+    { id: 'ht-industry', label: 'Industry, high voltage', rate: 7.15, sets: null,
+      daytime: { normalRate: 7.65, rebate: 0.50, hours: '10 am to 6 pm' } },
   ],
   source: `${ORDER}Table 3-52 pp. 241-244 (LT-I domestic slabs, LT-II(A) up to 50 units and LT-II(B) above 50 units, LT-VII(A) general purpose 8.30, HT-I(A) industry 11 kV 7.65, HT-II(A) others 11 kV 8.80); `
     + 'Table 3-53 p. 245 (time-of-day: 0.50 less from 10 am to 6 pm, applied to HT-I(A) and HT-II(A), so 8.80 - 0.50 = 8.30 and 7.65 - 0.50 = 7.15; '
@@ -74,7 +86,9 @@ export const HYDERABAD_CONNECTIONS: Cited<readonly Connection[]> = {
     + 'cl. 3.30.4 p. 230 (the slab set follows net units, import minus export, for net-metered rooftop consumers); '
     + 'cl. 4.3.1-4.3.4 pp. 247-248 (LT-II covers offices and public buildings; LT-II(A) not exceeding 50 units a month); '
     + 'cl. 4.8.1 (LT-VII(A) covers government educational institutions and charitable institutions); '
-    + 'cl. 4.1.3 p. 246 (low tension is a contracted load of 56 kW or below). '
+    + 'cl. 4.17.4 p. 273 (HT-II(A) 11 kV, 10 AM to 6 PM, prints 8.30); '
+    + 'cl. 4.1.3 p. 246 (low tension is a contracted load of 56 kW or below); '
+    + 'and, for a high-voltage consumer, TGERC Rooftop Solar PV Regulation No. 1 of 2025 cl. 8.1.3(b) (use in each time block is first offset by exports in the same block, so daytime exports meet daytime use). '
     + 'Energy charge only: fixed and demand charges, electricity duty of 6 paise, fuel adjustment and the true-up charge are not included',
   as_of: READ,
 };
@@ -99,12 +113,22 @@ export function monthlyEnergyCharge(units: number, sets: readonly SlabSet[]): nu
   return charge;
 }
 
-/** Supply is high voltage above 56 kW of contracted load (cl. 4.1.3), and solar may not exceed the load, so a larger system implies a high-voltage building. */
+/** Supply is high voltage above 56 kW of contracted load (cl. 4.1.3). */
 export const LT_MAX_KW = 56;
 
-/** home -> 'home'; society -> 'own'; business and government -> high voltage above 56 kW, else low voltage. */
+/** Solar may not exceed 100 % of the sanctioned load for homes and government, 80 % for the rest (Reg. 1/2025 cl. 4.9). */
+const BUSINESS_SOLAR_SHARE = 0.8;
+
+/** The largest system that still fits a low-voltage connection: 56 kW of load, times the share of it solar may take. One rule for the default and for the sheet's note. */
+export function lowVoltageLimitKw(owner: Owner): number {
+  return owner === 'business' ? Math.round(LT_MAX_KW * BUSINESS_SOLAR_SHARE * 10) / 10 : LT_MAX_KW;
+}
+
+/** home -> 'home'; society -> 'own'; business and government -> high voltage above their low-voltage limit; below it a business is a shop or office and
+    government is taken as a school (8.30, the cautious value: schools are the commonest small government roofs, and the reader can switch). */
 export function defaultConnection(owner: Owner, sizeKw: number): ConnectionId {
   if (owner === 'home') return 'home';
   if (owner === 'society') return 'own';
-  return sizeKw > LT_MAX_KW ? 'ht-office' : 'lt-office';
+  if (sizeKw > lowVoltageLimitKw(owner)) return 'ht-office';
+  return owner === 'government' ? 'lt-school' : 'lt-office';
 }

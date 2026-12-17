@@ -13,6 +13,8 @@ const hasBasis = paybackBasisFor(scope.city.id) !== null;
 const costs = currencyCostsOrNull(scope);
 const currency = costs ? currencyMark(costs) : '';
 const isHyderabad = scope.city.id === 'hyderabad';
+/* Hyderabad's size is also described by the metering warning that appears above the net-metering limit. */
+const sizeNotes = isHyderabad ? 'spSizeOut spGross' : 'spSizeOut';
 ---
 {hasBasis && <RoofInspector />}
 {/* S6: direct children of .stage (app:1077). UNCONDITIONAL, as in v1 (stage :847–962 sit outside the data gate). */}
@@ -30,8 +32,8 @@ const isHyderabad = scope.city.id === 'hyderabad';
     <div class="sp-inputs">
       <div class="sp-sec">
         <label class="sp-k" for="spSize">System size</label>
-        <span class="sp-size"><input id="spSize" type="range" min="1" step="0.5" value="3" aria-describedby="spSizeOut">
-        <input id="spSizeNum" type="number" inputmode="decimal" min="1" step="0.5" value="3" aria-label="System size in kW" aria-describedby="spSizeOut"> <b>kW</b></span>
+        <span class="sp-size"><input id="spSize" type="range" min="1" step="0.5" value="3" aria-describedby={sizeNotes}>
+        <input id="spSizeNum" type="number" inputmode="decimal" min="1" step="0.5" value="3" aria-label="System size in kW" aria-describedby={sizeNotes}> <b>kW</b></span>
         <p class="sp-note" id="spSizeOut">—</p>
         {isHyderabad && <p class="sp-note sp-warn" id="spGross" hidden></p>}
       </div>
@@ -81,7 +83,7 @@ const isHyderabad = scope.city.id === 'hyderabad';
       <p class="sp-assume" id="spAssume">—</p>
     </div>
     <div class="sp-options">
-      <fieldset class="sp-sec sp-owner">
+      <fieldset class="sp-sec sp-owner" aria-describedby={isHyderabad ? 'spSubsidy spLoad' : undefined}>
         <legend class="sp-k">Who owns the roof</legend>
         <label><input type="radio" name="spOwner" value="home" checked={!isHyderabad}> Home</label>
         <label><input type="radio" name="spOwner" value="society"> Housing society</label>

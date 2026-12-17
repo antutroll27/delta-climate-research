@@ -4,10 +4,11 @@ import test from 'node:test';
 import {
   wardSummary, validatedSentence, noteFor, sharePct, ladderFix, flatGroundSentence, unvalidatedRung,
   ESTIMATE_TAG, BANNED_PAYBACK_WORDS, paybackText, savingText, capFirst, subsidyLine, assumptionsLine, sizingText, surplusText, flatCaveat, oldestAsOf,
-  NEEDS_UNITS, grossWarning, loadLimitNote, connectionNote,
+  NEEDS_UNITS, grossWarning, loadLimitNote, connectionNote, daytimeRateText, daytimeRateNote,
 } from '../../src/scripts/climate-engine/solar-copy.ts';
 import { computeRoi } from '../../src/scripts/climate-engine/solar-roi.ts';
 import { SOLAR_COST, paybackBasisFor, installedCostPerKw } from '../../src/scripts/climate-engine/solar-cost.ts';
+import { connectionOf } from '../../src/scripts/climate-engine/solar-tariff.ts';
 
 const MANY = { n: 31, months: 9, median_ratio: 0.97, within_15pct_share: 0.84, date: '2026-10-01' };
 const ONE = { n: 1, months: 1, median_ratio: 1.02, within_15pct_share: 1, date: '2026-10-01' };
@@ -283,19 +284,26 @@ const hyd = (over = {}) => ({ owner: 'business', sizeKw: 3, costPerKw: hydCost(3
 
 test('Hyderabad sentences: the plain notes, word for word', () => {
   assert.equal(NEEDS_UNITS, 'Enter your average monthly units to estimate payback.');
-  assert.equal(grossWarning(500, 2.57, rate), 'Above 500 kW Telangana allows gross metering only: all power is sold to the grid at R2.57 a unit.');
+  assert.equal(grossWarning(500, 2.57, rate),
+    "Under Telangana's rooftop solar rules, net metering stops at 500 kW. This estimate uses gross metering: all power is sold to the grid at R2.57 a unit.");
+  assert.doesNotMatch(grossWarning(500, 2.57, rate), /allows/);
   assert.equal(loadLimitNote('home'),
     'The system may be at most 100% of your sanctioned load, the load approved on your connection. We do not know your load: check it before you buy.');
   assert.match(loadLimitNote('government'), /at most 100% of your sanctioned load/);
   assert.match(loadLimitNote('business'), /at most 80% of your sanctioned load/);
-  assert.match(loadLimitNote('society'), /at most 80% of your sanctioned load/);
+  assert.equal(loadLimitNote('society'),
+    "The system may be at most 100% of your sanctioned load if the society's connection is billed as domestic, otherwise 80%. We do not know your load: check it before you buy.");
   assert.equal(subsidyLine('government', 0, money), 'No central subsidy for government buildings.');
   assert.equal(subsidyLine('business', 0, money), 'Business: no subsidy assumed');
-  assert.equal(connectionNote('lt-office', 56), '');
-  assert.equal(connectionNote('ht-office', 200), '');
-  assert.equal(connectionNote('own', 200), '');
-  assert.equal(connectionNote('lt-office', 57),
-    'Telangana supplies above 56 kW of load at high voltage, so a system this size usually means a high-voltage connection. Check yours.');
+  /* a business may install 80 % of its load, so its low-voltage limit is 44.8 kW; government stays at 56 */
+  assert.equal(connectionNote('lt-office', 44.8, 'business'), '');
+  assert.equal(connectionNote('lt-office', 45, 'business'),
+    'A system above 44.8 kW usually means a connection above 56 kW of load, which Telangana supplies at high voltage. Check yours.');
+  assert.equal(connectionNote('lt-school', 56, 'government'), '');
+  assert.equal(connectionNote('lt-school', 57, 'government'),
+    'A system above 56 kW usually means a connection above 56 kW of load, which Telangana supplies at high voltage. Check yours.');
+  assert.equal(connectionNote('ht-office', 200, 'business'), '');
+  assert.equal(connectionNote('own', 200, 'business'), '');
 });
 
 test('Hyderabad flatCaveat and surplusText price the extra power instead of excluding it', () => {
@@ -328,7 +336,7 @@ test('Hyderabad assumptions line: connection, rate, monthly settlement, cost sou
 
 test('Hyderabad assumptions line: above 500 kW all power is sold at the settlement rate, whatever the connection', () => {
   const big = assumptionsLine(hyd({ sizeKw: 600, costPerKw: hydCost(600), connection: 'ht-office', unitsPerMonth: 50000 }), money, rate);
-  assert.match(big, /gross metering: all power sold to the grid at R2.57 per unit \(kWh\)/);
+  assert.match(big, /gross metering, used above 500 kW: all power sold to the grid at R2.57 per unit \(kWh\)/);
   assert.doesNotMatch(big, /connection:|slab|50,000|50000 units|energy charge only/);
 });
 
@@ -341,7 +349,7 @@ test('Hyderabad assumptions line: the cost source follows the size and says when
 
 test('Hyderabad sentences pass the banned-word and "quote" rules, and never say ward, validated, calibrated or bankable', () => {
   const all = [
-    NEEDS_UNITS, grossWarning(500, 2.57, rate), loadLimitNote('home'), loadLimitNote('business'), connectionNote('lt-office', 100),
+    NEEDS_UNITS, grossWarning(500, 2.57, rate), loadLimitNote('home'), loadLimitNote('business'), connectionNote('lt-office', 100, 'business'),
     subsidyLine('government', 0, money), flatCaveat('business', HYD, rate), surplusText(5, [0.2, 0.4], 8.3, HYD, rate),
     assumptionsLine(hyd(), money, rate), assumptionsLine(hyd({ owner: 'home', connection: 'home', unitsPerMonth: 150 }), money, rate),
     assumptionsLine(hyd({ sizeKw: 600, costPerKw: hydCost(600) }), money, rate),
@@ -350,4 +358,18 @@ test('Hyderabad sentences pass the banned-word and "quote" rules, and never say 
     assert.doesNotMatch(t, BANNED_PAYBACK_WORDS, t);
     assert.doesNotMatch(t, /quot|\bward\b|validated|calibrated|bankable|\bHT\b|\bLT\b/i, t);
   }
+});
+
+test('Hyderabad: a high-voltage rate shows where it comes from, the normal rate less the daytime rebate, in the line and the note', () => {
+  const ht = connectionOf('ht-office'), ind = connectionOf('ht-industry');
+  assert.equal(daytimeRateText(ht, rate), 'daytime rate R8.30 (R8.80 less R0.50 from 10 am to 6 pm)');
+  assert.equal(daytimeRateText(ind, rate), 'daytime rate R7.15 (R7.65 less R0.50 from 10 am to 6 pm)');
+  assert.equal(daytimeRateText(connectionOf('lt-school'), rate), '');
+  assert.equal(daytimeRateNote(ht, rate),
+    'Daytime rate R8.30 a unit: R8.80 less R0.50 from 10 am to 6 pm. The dearer morning and evening peaks are left out, which is the cautious choice.');
+  assert.equal(daytimeRateNote(connectionOf('home'), rate), '');
+  assert.match(assumptionsLine(hyd({ connection: 'ht-office' }), money, rate),
+    /connection: Office, hospital or public building, high voltage, daytime rate R8\.30 \(R8\.80 less R0\.50 from 10 am to 6 pm\) per unit \(kWh\), assuming/);
+  assert.match(assumptionsLine(hyd({ connection: 'ht-industry' }), money, rate), /daytime rate R7\.15 \(R7\.65 less R0\.50 from 10 am to 6 pm\)/);
+  assert.doesNotMatch(assumptionsLine(hyd({ connection: 'lt-school' }), money, rate), /daytime/);
 });

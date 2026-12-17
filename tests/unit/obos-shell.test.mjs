@@ -2126,3 +2126,23 @@ test("Hyderabad's payback sheet: a connection select, owners, notes and the gros
   /* a roof's controls keep their labels, never faded by opacity */
   assert.doesNotMatch(await v2Css(), /#solPay[^{]*\{[^}]*opacity/, 'a sheet rule fades text with opacity');
 });
+
+test("Hyderabad's sheet, second round: a refused cost stays the size's, the warnings are linked to their controls, and nothing says Telangana 'allows'", async () => {
+  const markup = await readFile(new URL('../../src/components/ClimateEngine/v2/SolarSheets.astro', import.meta.url), 'utf8');
+  const controller = await readFile(new URL('../../src/scripts/climate-engine/solar-payback-sheet.ts', import.meta.url), 'utf8');
+  const copy = await readFile(new URL('../../src/scripts/climate-engine/solar-copy.ts', import.meta.url), 'utf8');
+  /* only an accepted cost entry is the reader's */
+  assert.match(controller, /costBad = !\(okA && okB\);\s*if \(!costBad\) \{[^}]*costEdited = true;/, 'a refused cost marks the cost as the reader\'s');
+  assert.doesNotMatch(controller, /costBad = !\(okA && okB\);\s*costEdited = true;/);
+  /* #spGross describes the size controls, #spLoad the owner group, in Hyderabad only */
+  assert.match(markup, /const sizeNotes = isHyderabad \? 'spSizeOut spGross' : 'spSizeOut';/);
+  assert.equal(markup.match(/aria-describedby=\{sizeNotes\}/g)?.length, 2, 'the slider and the box both point at the size notes');
+  assert.match(markup, /<fieldset class="sp-sec sp-owner" aria-describedby=\{isHyderabad \? 'spSubsidy spLoad' : undefined\}>/);
+  /* the regulation does not address a system that exports nothing: no sentence or comment says it "allows" gross metering or a size */
+  for (const [name, src] of [['solar-payback-sheet.ts', controller], ['solar-copy.ts', copy]]) {
+    assert.doesNotMatch(src.replace(/the sheet states what it does[^*]*/, ''), /Telangana allows|only gross metering is allowed|allows gross/, `${name} says Telangana allows something it does not say`);
+  }
+  assert.match(controller, /the rooftop rules cover systems up to \$\{one\(max\)\} kW \(this roof could take \$\{one\(roofMax\)\} kW\)/);
+  /* the connection note carries the daytime rate and the owner-aware limit */
+  assert.match(controller, /daytimeRateNote\(c, d\.rate\), connectionNote\(conn, size, owner\)/);
+});

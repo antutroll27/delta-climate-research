@@ -20,7 +20,7 @@ import { degradationFactor, computeRoi, roofKwhPerKw, roofMaxKw, defaultSizeKw, 
 import { installedCostPerKw } from './solar-cost.ts';
 import { connectionOf, defaultConnection, type ConnectionId } from './solar-tariff.ts';
 import { paybackText, savingText, subsidyLine, assumptionsLine, sizingText, surplusText, flatCaveat, ESTIMATE_TAG, capFirst,
-  NEEDS_UNITS, grossWarning, loadLimitNote, connectionNote } from './solar-copy.ts';
+  NEEDS_UNITS, grossWarning, loadLimitNote, connectionNote, daytimeRateNote } from './solar-copy.ts';
 
 export interface SheetDeps {
   readonly el: (id: string) => HTMLElement | null;
@@ -195,7 +195,8 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     const g = grossWarning(st.netMaxKw.value, st.creditPerKwh.value, d.rate);
     setText('spGross', gross ? g : '');
     show('spGross', gross);
-    const note = gross ? '' : connectionNote(conn, size);
+    const c = connectionOf(conn);
+    const note = gross ? '' : [c === null ? '' : daytimeRateNote(c, d.rate), connectionNote(conn, size, owner)].filter((t) => t !== '').join(' ');
     setText('spConnNote', note);
     show('spConnNote', note !== '');
     setText('spLoad', loadLimitNote(owner));
@@ -212,7 +213,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     const max = systemMaxKw(roofMax, d.basis);
     const one = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     setText('spSizeOut', (max < roofMax
-      ? `${one(size)} kW; Telangana allows up to ${one(max)} kW (this roof could take ${one(roofMax)} kW)`
+      ? `${one(size)} kW; the rooftop rules cover systems up to ${one(max)} kW (this roof could take ${one(roofMax)} kW)`
       : `${size.toFixed(1)} kW, of up to ${max.toFixed(1)} kW this roof can take`)
       + (clamped ? `; sizes run from ${MIN_SYSTEM_KW} kW to ${max < roofMax ? one(max) : max.toFixed(1)} kW, so yours was clamped` : ''));
     paintControls();
@@ -396,8 +397,9 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     invalid('spCostLo', !okA);
     invalid('spCostHi', !okB);
     costBad = !(okA && okB);
-    costEdited = true;
     if (!costBad) {
+      /* only an accepted entry is the reader's: a refused one leaves the cost following the size */
+      costEdited = true;
       swapped = a > b;
       cost = swapped ? [b, a] : [a, b];
       /* the boxes show the pair as computed, so the note's "swapped" is visible */

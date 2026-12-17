@@ -9,10 +9,12 @@ are paid Rs 2.57), so it needs to know how a roof's yearly kWh is spread over th
 
 SAME CHAIN AS THE YIELD, NOT A COPY: the hourly NASA POWER series (2020-2024), the Erbs +
 Hay-Davies plane-of-array step, the NOCT temperature derate and the 12.9 % system loss are
-build-pv-yield.py's own `step_poa_dc`, `SYSTEM_LOSS`, `specific_yield`; the solar position is
+build-pv-yield.py's own `step_dc`, `SYSTEM_LOSS`, `specific_yield`; the solar position is
 measure-shadow-signtest.py's. Only the accumulation here is new, and it is by calendar month
-instead of by year. Shading is left out on purpose: it scales a roof's whole year and barely moves
-the month-to-month shape. The yearly total this reproduces must equal `specific_yield()` for the
+instead of by year. Shading is left out, and that is an ASSUMPTION, not a measurement: it takes
+shading to scale every month alike. Shade is not seasonal-neutral (the low winter sun is blocked
+more than the high summer sun), so a shaded roof's real monthly shape differs from this one; the
+effect on the payback is not measured. The yearly total this reproduces must equal `specific_yield()` for the
 same point (the check below) and sit within 0.5 % of the 1,477-1,478 the shipped areas carry.
 """
 from __future__ import annotations

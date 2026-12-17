@@ -59,7 +59,7 @@ export interface Settlement {
   readonly creditPerKwh: Cited<number>;
   /** largest system allowed net metering, kW */
   readonly netMaxKw: Cited<number>;
-  /** largest system allowed at all, kW; above netMaxKw only gross metering */
+  /** largest system the rooftop regulation covers, kW; above netMaxKw it names gross metering only */
   readonly grossMaxKw: Cited<number>;
   /** 12 shares of a year's generation, January to December, summing to 1 */
   readonly monthShare: Cited<readonly number[]>;
@@ -172,12 +172,15 @@ const HYDERABAD_PAYBACK: PaybackBasis = {
       { maxKw: 500, perKw: [37271, 63700] },
       { maxKw: null, perKw: [36185, 63700] },
     ],
-    source: 'Low end, above 10 kW: Uttarakhand Electricity Regulatory Commission, suo-moto benchmark capital cost for grid-interactive rooftop solar, Petition 56/2024 (19.11.2024) s.7.1 p. 6, '
+    source: 'Low end, above 10 kW: Uttarakhand Electricity Regulatory Commission, suo-moto benchmark capital cost for grid-interactive rooftop solar, Petition 56/2024 (19.11.2024) s.7.1 pp. 6-7, '
       + 'Rs 39,507 (10-100 kW), 37,271 (100-500 kW), 36,185 (500 kW-1 MW) per kW including taxes, FY 2024-25 onward: '
       + 'https://cdnbbsr.s3waas.gov.in/s3cf05968255451bdefe3c5bc64d550517/uploads/2025/07/202507151320678087.pdf; another state, and before the September 2025 GST cut on solar equipment. '
-      + 'High end, above 10 kW: the 2026 Telangana Renewable Energy Development Corporation award for 46.7 MW of rooftop solar on government schools (2-10 kW each), '
-      + 'Rs 297.50 crore including GST, about Rs 63,700 per kW, with five years of maintenance (pv-magazine India, 23.09.2026; SECONDARY: the only Telangana price found, '
-      + 'small systems, so an upper bound for larger ones). Up to 10 kW: the national range already used for every city (see the cost range). '
+      + 'High end, above 10 kW: the 2026 Telangana Renewable Energy Development Corporation award for 46.7 MW of rooftop solar on 9,937 government schools (2-10 kW each). '
+      + 'Rs 2,731.9 million EXCLUDING GST (pv-magazine India, 23.09.2026, SECONDARY: https://www.pv-magazine-india.com/2026/09/23/oswal-pumps-wins-tgredco-order-for-46-7-mw-rooftop-solar-projects-across-government-schools-in-telangana/); '
+      + 'Rs 2,975 million INCLUDING GST (exchange-filing coverage of the letter of intent, SECONDARY: https://mercomindia.com/telangana-announces-winner-of-46-7-mw-rooftop-solar-auction). '
+      + 'The two differ by an effective GST of 8.9 % (5 % on goods, 70:30 goods-to-services split: CERC Suo-moto Order 13/SM/2025, 04.11.2025, pp. 2, 6-7), so Rs 2,975 million is about Rs 63,700 per kW including GST '
+      + '(Rs 2,731.9 million is about Rs 58,500 excluding it). It includes 5 years of maintenance; the 1 % upkeep is still charged from year 1, which is cautious. '
+      + 'The only Telangana price found, for small systems, so an upper bound for larger ones. Up to 10 kW: the national range already used for every city (see the cost range). '
       + 'The total cost never falls as the system grows: each band is priced at no less than the largest system of every smaller band',
     as_of: HYD_READ,
   },
@@ -189,7 +192,7 @@ const HYDERABAD_PAYBACK: PaybackBasis = {
       as_of: HYD_READ,
     },
     netMaxKw: { value: 500, source: `${TGERC_RTS}cl. 4.2: net metering up to 500 kWp`, as_of: HYD_READ },
-    grossMaxKw: { value: 1000, source: `${TGERC_RTS}cl. 4.4: gross metering up to 1 MWp; cl. 4.2 limits net metering to 500 kWp`, as_of: HYD_READ },
+    grossMaxKw: { value: 1000, source: `${TGERC_RTS}cl. 4.4: the rooftop rules cover gross metering up to 1 MWp; cl. 4.2 limits net metering to 500 kWp`, as_of: HYD_READ },
     monthShare: {
       value: HYDERABAD_MONTH_SHARE,
       source: 'Delta Climate, scripts/hyderabad-month-share.py (data/cities/hyderabad/payback-month-share.json): NASA POWER hourly irradiance and air temperature 2020-2024 at 17.43 N 78.41 E, '

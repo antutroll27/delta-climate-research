@@ -425,3 +425,19 @@ test('payback inputs are finite across the whole 1-1,000 kW range on the real Hy
     }
   }
 });
+
+test('Hyderabad: units that are negative or not a number are refused (not finite), never "pays back in year 1"', () => {
+  const conn = connectionOf('lt-school');
+  const at = (unitsPerMonth) => computeRoi({ sizeKw: 5, kwhPerKw: [1300, 1600], owner: 'business', costPerKw: installedCostPerKw(HYD, 5), tariff: 8.3,
+    unitsPerMonth, connection: conn, basis: HYD });
+  for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const r = at(bad);
+    assert.equal(roiFinite(r), false, `units ${bad}`);
+    assert.equal(r.fast.paybackYear, null, `units ${bad} must not pay back in year 1`);
+    assert.equal(r.slow.paybackYear, null);
+  }
+  for (const ok of [0, 1, 300]) assert.equal(roiFinite(at(ok)), true, `units ${ok}`);
+  /* above the net-metering limit the units do not matter, so they cannot spoil the figure */
+  assert.equal(roiFinite(computeRoi({ sizeKw: 600, kwhPerKw: [1300, 1600], owner: 'business', costPerKw: installedCostPerKw(HYD, 600), tariff: 8.3,
+    unitsPerMonth: -5, connection: conn, basis: HYD })), true);
+});

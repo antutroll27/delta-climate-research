@@ -1,7 +1,7 @@
 // tests/unit/solar-tariff.test.mjs — the Hyderabad connections, hand-computed against Table 3-52 of the FY 2026-27 order
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HYDERABAD_CONNECTIONS, connectionOf, defaultConnection, monthlyEnergyCharge } from '../../src/scripts/climate-engine/solar-tariff.ts';
+import { HYDERABAD_CONNECTIONS, connectionOf, defaultConnection, lowVoltageLimitKw, monthlyEnergyCharge } from '../../src/scripts/climate-engine/solar-tariff.ts';
 
 const sets = (id) => connectionOf(id).sets;
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !~ ${b}`);
@@ -9,7 +9,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !~ ${b}`);
 test('the connections are cited and carry the order\'s rates', () => {
   const c = HYDERABAD_CONNECTIONS;
   assert.ok(c.source.length > 100 && /^\d{4}-\d{2}-\d{2}$/.test(c.as_of));
-  for (const part of ['Table 3-52', 'Table 3-53', 'cl. 3.30.4', 'RST%20Order%20FY%202026-27.pdf', 'Energy charge only']) assert.ok(c.source.includes(part), part);
+  for (const part of ['Table 3-52', 'Table 3-53', 'cl. 3.30.4', 'RST%20Order%20FY%202026-27.pdf', 'Energy charge only', 'cl. 4.17.4 p. 273', 'cl. 8.1.3(b)']) assert.ok(c.source.includes(part), part);
   assert.deepEqual(c.value.map((x) => [x.id, x.rate]),
     [['home', 10], ['lt-office', 11], ['lt-school', 8.3], ['ht-office', 8.3], ['ht-industry', 7.15]]);
   assert.equal(connectionOf('own'), null);
@@ -20,6 +20,16 @@ test('the connections are cited and carry the order\'s rates', () => {
 test('time-of-day arithmetic: HT-II(A) 11 kV 8.80 - 0.50 = 8.30 and HT-I(A) 11 kV 7.65 - 0.50 = 7.15', () => {
   near(8.80 - 0.50, connectionOf('ht-office').rate);
   near(7.65 - 0.50, connectionOf('ht-industry').rate);
+});
+
+test('a daytime rate is carried as data: the normal rate, the rebate and the hours, and the two give the rate', () => {
+  for (const id of ['ht-office', 'ht-industry']) {
+    const c = connectionOf(id);
+    near(c.daytime.normalRate - c.daytime.rebate, c.rate);
+    assert.equal(c.daytime.hours, '10 am to 6 pm');
+  }
+  assert.deepEqual([connectionOf('ht-office').daytime.normalRate, connectionOf('ht-industry').daytime.normalRate], [8.8, 7.65]);
+  for (const id of ['home', 'lt-office', 'lt-school']) assert.equal(connectionOf(id).daytime, undefined);
 });
 
 test('home: every slab edge, billed on the month\'s units (energy charge only)', () => {
@@ -78,14 +88,21 @@ test('slab data: edges ascend and each set ends open', () => {
   }
 });
 
-test('defaultConnection: home, society, and the size that implies high voltage', () => {
+test('the low-voltage limit: 56 kW of load, and a business may put solar on 80 % of it', () => {
+  assert.equal(lowVoltageLimitKw('business'), 44.8);
+  for (const o of ['home', 'society', 'government']) assert.equal(lowVoltageLimitKw(o), 56);
+});
+
+test('defaultConnection: home, society, and the size that implies high voltage; a small government roof is a school', () => {
   assert.equal(defaultConnection('home', 3), 'home');
   assert.equal(defaultConnection('home', 400), 'home');
   assert.equal(defaultConnection('society', 30), 'own');
-  for (const owner of ['business', 'government']) {
-    assert.equal(defaultConnection(owner, 5), 'lt-office');
-    assert.equal(defaultConnection(owner, 56), 'lt-office');
-    assert.equal(defaultConnection(owner, 56.5), 'ht-office');
-    assert.equal(defaultConnection(owner, 500), 'ht-office');
-  }
+  assert.equal(defaultConnection('business', 5), 'lt-office');
+  assert.equal(defaultConnection('business', 44.8), 'lt-office');
+  assert.equal(defaultConnection('business', 45), 'ht-office');
+  assert.equal(defaultConnection('business', 500), 'ht-office');
+  assert.equal(defaultConnection('government', 5), 'lt-school');
+  assert.equal(defaultConnection('government', 56), 'lt-school');
+  assert.equal(defaultConnection('government', 56.5), 'ht-office');
+  assert.equal(defaultConnection('government', 500), 'ht-office');
 });

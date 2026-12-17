@@ -102,6 +102,8 @@ function settledValue(inp: RoiInput, kwh: number): number {
   if (inp.unitsPerMonth === null) return kwh * rate;
   const sets = conn?.sets ?? null;
   const units = inp.unitsPerMonth;
+  /* Units that are negative or not a number are not a use: the result is NaN, which roiFinite refuses, never a quiet "pays back in year 1". */
+  if (!(Number.isFinite(units) && units >= 0)) return Number.NaN;
   let value = 0;
   /* Settlement is per billing month: a month's surplus is paid the credit, never carried to a month of shortfall. */
   for (const share of st.monthShare.value) {
@@ -137,7 +139,8 @@ function runScenario(inp: RoiInput, kwhPerKw: number, costPerKw: number): Scenar
     const upkeep = gross * b.upkeepPerYear.value;
     const inverter = t === inv.year ? inp.sizeKw * inv.perKw : 0;
     cumulative += value - upkeep - inverter;
-    if (cumulative < 0) paybackYear = null; else paybackYear ??= t;
+    /* `!(>= 0)`, not `< 0`: a NaN running total is never a payback */
+    if (!(cumulative >= 0)) paybackYear = null; else paybackYear ??= t;
     years.push({ year: t, kwh, value, upkeep, inverter, cumulative });
   }
   return { upfront, subsidy, paybackYear, net: cumulative, years };
@@ -185,7 +188,7 @@ export function systemMaxKw(roofMax: number, basis: PaybackBasis): number {
   return basis.settlement === undefined ? roofMax : Math.min(roofMax, basis.settlement.grossMaxKw.value);
 }
 
-/** Above the net-metering ceiling only gross metering is allowed: every unit is sold. */
+/** Above the net-metering ceiling the regulation names gross metering only, so the estimate prices every unit as sold (it is silent on a system that exports nothing). */
 export function isGross(sizeKw: number, basis: PaybackBasis): boolean {
   return basis.settlement !== undefined && sizeKw > basis.settlement.netMaxKw.value;
 }

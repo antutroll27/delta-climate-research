@@ -130,7 +130,8 @@ test('Hyderabad cost bands: the five documented rates, sourced, and the first ba
     { maxKw: null, perKw: [36185, 63700] },
   ]);
   assert.deepEqual(b.value[0].perKw, HYD.costPerKw.value);
-  for (const part of ['Petition 56/2024', 's.7.1', '39,507', '37,271', '36,185', 'GST', '297.50 crore', '63,700', 'pv-magazine', 'never falls']) {
+  for (const part of ['Petition 56/2024', 's.7.1', '39,507', '37,271', '36,185', 'GST', '2,975 million INCLUDING GST', '2,731.9 million EXCLUDING GST', '8.9 %', 'pp. 6-7', 'mercomindia.com/telangana-announces-winner-of-46-7-mw-rooftop-solar-auction', '63,700', 'pv-magazine', 'never falls',
+    "includes 5 years of maintenance; the 1 % upkeep is still charged from year 1, which is cautious"]) {
     assert.ok(b.source.includes(part), `the band source lacks ${part}`);
   }
 });
