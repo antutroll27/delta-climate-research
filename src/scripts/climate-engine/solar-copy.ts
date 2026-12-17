@@ -1,6 +1,6 @@
 import type { PvFile } from './types';
 import type { Owner, RoiResult } from './solar-roi.ts';
-import { citedLeaves, type SolarCostBasis } from './solar-cost.ts';
+import { citedLeaves, type PaybackBasis } from './solar-cost.ts';
 import type { CityKey } from './scope/registry.ts';
 import { canopyDateSentence, SUN_POSITIONS } from '../../data/hyderabad-copy.ts';
 
@@ -132,7 +132,7 @@ const OWNER_LABEL: Record<Owner, string> = { home: 'Home', society: 'Housing soc
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
 /** The OLDEST as_of across every cited value in the basis, as `Sep 2026`: the line is only as fresh as its stalest default. */
-export function oldestAsOf(basis: SolarCostBasis): string {
+export function oldestAsOf(basis: PaybackBasis): string {
   const dates = citedLeaves(basis).map((c) => c.as_of).sort();
   const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(dates[0] ?? '');
   const name = m === null ? undefined : MONTHS[Number(m[2]) - 1];
@@ -172,8 +172,11 @@ export function subsidyLine(owner: Owner, subsidy: number, money: (n: number) =>
 }
 
 /** What flat valuation quietly assumes. Empty where it is not an assumption (business) or where surplus is paid. */
-export function flatCaveat(owner: Owner, basis: SolarCostBasis): string {
-  /* ponytail: the zero-credit wording names West Bengal because Kolkata is the only city with a basis; move the jurisdiction onto the basis when a second zero-credit city ships. */
+export function flatCaveat(owner: Owner, basis: PaybackBasis): string {
+  if (basis.city === 'hyderabad') {
+    return 'This estimate assumes you use all the generation and excludes revenue from electricity sent to the grid. '
+      + 'Add average monthly units under "Use my bill" to estimate the share you use over a year.';
+  }
   if (owner === 'business' || basis.surplusCreditPerKwh.value !== 0) return '';
   return 'In West Bengal, power beyond your own yearly use earns nothing. '
     + 'Add your monthly units under "Use my bill" to see the payback on what you actually use.';
@@ -186,7 +189,7 @@ export interface AssumptionInputs {
   readonly subsidy: number;
   readonly tariff: number;
   readonly unitsPerMonth: number | null;
-  readonly basis: SolarCostBasis;
+  readonly basis: PaybackBasis;
 }
 
 /** Every input the result depends on, in one line. It travels with every figure. */
@@ -194,16 +197,28 @@ export function assumptionsLine(a: AssumptionInputs, money: (n: number) => strin
   const b = a.basis;
   const [lo, hi] = [Math.min(...a.costPerKw), Math.max(...a.costPerKw)];
   const d = b.degradation.value;
+  const allUse = `every kWh valued at ${rate(a.tariff)} per unit (kWh), assuming you use all of it`;
+  let valuation = allUse;
+  if (a.unitsPerMonth !== null) {
+    const monthly = plural(Math.round(a.unitsPerMonth), 'unit');
+    valuation = b.city === 'hyderabad'
+      ? `${rate(a.tariff)} per unit (kWh) used, annual use estimated at 12 × ${monthly} a month`
+      : `${rate(a.tariff)} per unit (kWh) for your own use, ${monthly} a month, `
+        + (b.surplusCreditPerKwh.value === 0 ? 'surplus not paid' : `surplus at ${rate(b.surplusCreditPerKwh.value)}`);
+  }
   const parts = [
-    OWNER_LABEL[a.owner],
+    b.city === 'hyderabad' && a.owner === 'business' ? 'Business / public building' : OWNER_LABEL[a.owner],
     kwText(a.sizeKw),
     `installed cost ${money(lo)}–${money(hi)} per kW`,
     /* assumed, never promised: eligibility is the scheme's to decide */
     a.subsidy > 0 ? `subsidy ${money(a.subsidy)} if eligible` : 'no subsidy',
-    a.unitsPerMonth !== null
-      ? `${rate(a.tariff)} per unit (kWh) for your own use, ${plural(Math.round(a.unitsPerMonth), 'unit')} a month, `
-        + (b.surplusCreditPerKwh.value === 0 ? 'surplus not paid' : `surplus at ${rate(b.surplusCreditPerKwh.value)}`)
-      : `every kWh valued at ${rate(a.tariff)} per unit (kWh), assuming you use all of it`,
+    valuation,
+    ...(b.city === 'hyderabad' ? [
+      'export revenue excluded',
+      lo === b.costPerKw.value[0] && hi === b.costPerKw.value[1]
+        ? 'national residential cost references'
+        : 'user-entered installed costs',
+    ] : []),
     `output falls ${pctText(d.firstYear)} in year 1, then ${pctText(d.perYear)} a year`,
     `upkeep ${pctText(b.upkeepPerYear.value)} of cost a year`,
     `inverter replaced in year ${b.inverter.value.year}`,
@@ -218,14 +233,16 @@ export function sizingText(unitsPerMonth: number, kw: readonly [number, number |
   return `PM Surya Ghar suggests ${band} for ${plural(Math.round(unitsPerMonth), 'unit')} a month`;
 }
 
-export function surplusText(sizeKw: number, share: readonly [number, number], tariff: number, basis: SolarCostBasis,
+export function surplusText(sizeKw: number, share: readonly [number, number], tariff: number, basis: PaybackBasis,
   rate: (n: number) => string): string {
   const credit = basis.surplusCreditPerKwh.value;
   const [a, b] = [Math.round(share[0] * 100), Math.round(share[1] * 100)];
   const pct = a === b ? `${a}%` : `${a}–${b}%`;
   const lead = `At ${kwText(sizeKw)} about ${pct} of your generation is beyond your own yearly use`;
+  if (basis.city === 'hyderabad') {
+    return `${lead}, estimated from your average monthly units. This estimate excludes revenue from electricity sent to the grid.`;
+  }
   if (credit === 0) {
-    /* ponytail: the zero-credit wording names West Bengal because Kolkata is the only city with a basis; move the jurisdiction onto the basis when a second zero-credit city ships. */
     return `${lead}. Under West Bengal's 2025 rooftop solar rules (WBERC), credit for it is set to zero at the end of each year and nothing is paid.`;
   }
   return `${lead}, credited at ${rate(credit)} per kWh, not your ${rate(tariff)} tariff.`;

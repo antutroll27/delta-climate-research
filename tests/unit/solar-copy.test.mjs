@@ -269,6 +269,6 @@ test('unvalidatedRung: Kolkata keeps the markup\'s sentence; any other city clai
   assert.match(hyd, /data-limit="validation"/, 'the ask button keeps its limit key');
 });
 
-test('Hyderabad has no cost basis, so no payback sentence can be built for it', () => {
+test('Hyderabad has no tariff-inclusive defaults for area-wide payback', () => {
   assert.equal(Object.hasOwn(SOLAR_COST, 'hyderabad'), false);
 });

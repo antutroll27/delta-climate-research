@@ -1,11 +1,12 @@
 ---
 // src/components/ClimateEngine/v2/SolarSheets.astro — OBOS v2 spec §3.10, §4.6. Owner: Track B. A1 S2.9 (cut verbatim from HeatMapStageV2; zero DOM change).
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
-import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
+import { paybackBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
-/* No sourced cost basis, no payback: the sheet, the brief's Payback row and its assumptions line are not in the page at all (not merely hidden). */
-const hasBasis = costBasisFor(scope.city.id) !== null;
+/* The roof calculator and its installer brief share the roof calculation basis. */
+const hasBasis = paybackBasisFor(scope.city.id) !== null;
+const isHyderabad = scope.city.id === 'hyderabad';
 ---
 {/* S6: direct children of .stage (app:1077). UNCONDITIONAL, as in v1 (stage :847–962 sit outside the data gate). */}
 {hasBasis && (
@@ -22,9 +23,9 @@ const hasBasis = costBasisFor(scope.city.id) !== null;
   </div>
   <fieldset class="sp-sec sp-owner">
     <legend class="sp-k">Who owns the roof</legend>
-    <label><input type="radio" name="spOwner" value="home" checked> Home</label>
+    <label><input type="radio" name="spOwner" value="home" checked={!isHyderabad}> Home</label>
     <label><input type="radio" name="spOwner" value="society"> Housing society</label>
-    <label><input type="radio" name="spOwner" value="business"> Business</label>
+    <label><input type="radio" name="spOwner" value="business" checked={isHyderabad}> {isHyderabad ? 'Business / public building' : 'Business'}</label>
     <p class="sp-note" id="spSubsidy">—</p>
   </fieldset>
   <div class="sp-sec">
@@ -33,8 +34,9 @@ const hasBasis = costBasisFor(scope.city.id) !== null;
       – <input id="spCostHi" type="number" inputmode="numeric" min="0" step="1000" aria-label="Highest cost per kW" aria-describedby="spCostNote"></span>
     <p class="sp-note" id="spCostNote">—</p>
     <label class="sp-k" for="spTariff">Your tariff, per kWh</label>
-    <input id="spTariff" type="number" inputmode="decimal" min="0" step="0.25" aria-describedby="spTariffNote">
+    <input id="spTariff" type="number" inputmode="decimal" min="0" step={isHyderabad ? "any" : "0.25"} required={isHyderabad} aria-describedby="spTariffNote">
     <p class="sp-note" id="spTariffNote">—</p>
+    {isHyderabad && <p class="sp-note" id="spHyderabadBasis">Enter the rate per kWh from your bill. Installed prices are illustrative estimates for India. The annual calculation excludes export revenue, tariff slabs and fixed charges. Residential subsidies depend on eligibility.</p>}
     <p class="sp-note sp-warn" id="spFlat" hidden></p>
     <div id="spBill">
       <label class="sp-k" for="spUnits">Use my bill (optional): units a month</label>

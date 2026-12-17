@@ -220,7 +220,7 @@ test.describe('@v2 solar', () => {
   }
   const switchTo = (page: Page, area: string) => page.evaluate((k) => document.dispatchEvent(new CustomEvent('obos:open-area', { detail: { key: k } })), `in/hyderabad/${area}`);
   /** "ward" is not a Hyderabad word: its areas are 2.8 km squares, and the page names the real GHMC wards elsewhere. */
-  const NO_WORDS = [/West Bengal|CESC|WBERC|Kolkata|Ballygunge|PM Surya Ghar/i, /payback|pays back|bankable/i, /\bvalidated\b|\bcalibrated\b/i, /\bwards?\b/i];
+  const NO_WORDS = [/West Bengal|CESC|WBERC|Kolkata|Ballygunge|PM Surya Ghar/i, /bankable/i, /\bvalidated\b|\bcalibrated\b/i, /\bwards?\b/i];
   const SOLAR_SURFACES = ['[data-side-pane="solar"]', '#bcSol', '.sl-ward', '#solBlock', '#solBrief'];
   async function surfaceTexts(page: Page): Promise<string[]> {
     const out: string[] = [];
@@ -232,7 +232,7 @@ test.describe('@v2 solar', () => {
   const expectNoWords = (texts: string[]): void => { for (const t of texts) for (const re of NO_WORDS) expect(t, `solar text must not match ${re}`).not.toMatch(re); };
   const csvOf = async (page: Page): Promise<string> => { const dl = page.waitForEvent('download'); await page.locator('#solCsv').click(); return read(await dl); };
 
-  test('@v2 [H] Hyderabad: the screen opens on its own words: strict floor, no payback, no ward, no assumed rate; an in-place switch repaints the note', async ({ page }) => {
+  test('@v2 [H] Hyderabad: the screen opens on its own words: strict floor, roof payback, no ward, no assumed rate; an in-place switch repaints the note', async ({ page }) => {
     /* a rate saved by a Kolkata reader (the original key) must never turn up as a Hyderabad figure */
     await page.addInitScript(() => { window.print = () => undefined; try { localStorage.setItem('delta:hm-tariff', '9.99'); } catch { /* none */ } });
     const [a, b] = await pairWithDifferentNotes();
@@ -263,8 +263,19 @@ test.describe('@v2 solar', () => {
     await expect(page.locator('#bcSolFloor')).toContainText('strict roof mask');
     await expect(page.locator('#bcSolTier')).toHaveText('screened');
     await expect(page.locator('#bcSolRs')).toBeHidden();
-    await expect(page.locator('#bcPay, #solPay, #brPay, #brPayAssume, #solPanePay, [data-v2-card="ward-payback"]'), 'no payback element is even in the page').toHaveCount(0);
-    await expect(page.locator('#bcExpand')).not.toContainText(/payback/i);
+    await expect(page.locator('#bcPay')).toHaveText('Calculate payback');
+    await expect(page.locator('#solPanePay, [data-v2-card="ward-payback"]')).toHaveCount(0);
+    await page.locator('#bcPay').click();
+    await expect(page.locator('#solPay')).toBeVisible();
+    await expect(page.locator('#spTariff')).toHaveValue('');
+    await expect(page.getByRole('radio', { name: 'Business / public building' })).toBeChecked();
+    await expect(page.locator('#spHyderabadBasis')).toContainText('Enter the rate per kWh from your bill.');
+    await expect(page.locator('#spPayback')).toHaveText('Enter your tariff to estimate payback.');
+    await expect(page.locator('#spSaving')).toBeEmpty();
+    await expect(page.locator('#spCsv')).toBeHidden();
+    await expect(page.locator('#spPrint')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#solPay')).toBeHidden();
     await expectNote(page, a);
     await page.locator('#bcSure summary').click();
     await expect(page.locator('#bcSureValid')).toContainText('Never compared with real rooftops in this city.');
@@ -316,7 +327,8 @@ test.describe('@v2 solar', () => {
     /* item 2, every surface at once: pane, card, legend block, brief (and the CSV) */
     await page.locator('#bcBrief').click();
     await expect(page.locator('#solBrief')).toBeVisible();
-    await expect(page.locator('#brPay')).toBeHidden();
+    await expect(page.locator('#brPay')).toHaveText('—');
+    await expect(page.locator('#brPayAssume')).toBeHidden();
     await expect(page.locator('#brRs')).toContainText('the rate you entered');
     expect((await page.locator('#brRs').innerText()).replace(/\s+/g, ' '), '#brRs: rupees at the typed rate, no refusal').toMatch(/^₹\s?\d[\d,.]*[A-Za-z]*\/yr at ₹\s?9\.5\d? per kWh/);
     expect(await page.locator('#brRs').innerText()).not.toMatch(/No cost basis|—/);
@@ -326,6 +338,34 @@ test.describe('@v2 solar', () => {
     /* the legend block is the Solar screen's own; it is in the page whatever the fold */
     expect(await page.locator('#solBlock').getAttribute('aria-label')).toBe('Rooftop solar, whole area');
     await expect(page.locator('#solHead')).toHaveText('Rooftop solar · whole area');
+
+    const roofId = (await page.locator('#bcId').innerText()).replace(/^#/, '');
+    await page.locator('#bcPay').click();
+    await expect(page.locator('#spTariff')).toHaveValue('9.50');
+    await page.locator('#spTariff').fill('0');
+    await expect(page.locator('#spPayback')).toHaveText('Enter your tariff to estimate payback.');
+    await expect(page.locator('#spCsv')).toBeHidden();
+    await expect(page.locator('#spPrint')).toBeHidden();
+    await page.locator('#spTariff').fill('10');
+    await expect(page.locator('#spPayback')).toContainText(/\byears?\b/);
+    await page.locator('#spUnits').fill('500');
+    await expect(page.locator('#spAssume')).toContainText('export revenue excluded');
+    await expect(page.locator('#spAssume')).not.toContainText('West Bengal');
+    await expect(page.locator('#spSubsidy')).toContainText('no subsidy assumed');
+    const download = page.waitForEvent('download');
+    await page.locator('#spCsv').click();
+    const year = await download;
+    expect(year.suggestedFilename()).toBe(`solar-payback-${a}-${roofId}.csv`);
+    const years = (await read(year)).trim().split('\n');
+    expect(years[0]).toMatch(/^year,kwh_slow,/);
+    expect(years.length).toBeGreaterThan(20);
+    await page.locator('#spPrint').click();
+    await expect(page.locator('#solBrief')).toBeVisible();
+    await expect(page.locator('#brPay')).toContainText(/\byears?\b/);
+    await expect(page.locator('#brPayAssume')).toContainText('estimate, not a quote');
+    await expect(page.locator('#brIdx')).toHaveText(`#${roofId}`);
+    await page.locator('#brClose').click();
+    await expect(page.locator('#solTariff')).toHaveValue('10');
   });
 
   test('@v2 [H] Hyderabad: a solar file that is missing or malformed costs the area its screen, never the map, and says so truthfully (items 3 and 5)', async ({ page }) => {
@@ -355,7 +395,7 @@ test.describe('@v2 solar', () => {
 
   test.describe('phone 390x844', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    test('@v2 [H] Hyderabad on a phone: the same words, a card peek with its own note, no payback bar', async ({ page }) => {
+    test('@v2 [H] Hyderabad on a phone: the same words, a card peek with its own note and roof payback', async ({ page }) => {
       await page.addInitScript(() => { try { sessionStorage.setItem('obos:entry-note-seen', '1'); sessionStorage.setItem('obos:rotate-nudge-dismissed', '1'); } catch { /* none */ } });
       await openV2(page, `/heat-map/in/hyderabad/${HYD_AREAS[0]}/`);
       await page.locator('[data-v2-menu]').click();
@@ -371,7 +411,12 @@ test.describe('@v2 solar', () => {
       await page.locator('#v2Drawer #solList tr[data-idx]').first().click();
       await expect(page.locator('#bcard')).toBeVisible({ timeout: 30_000 });
       await expectNote(page, HYD_AREAS[0]);
-      await expect(page.locator('#bcExpand')).toHaveText('All details');
+      await expect(page.locator('#bcExpand')).toHaveText('All details and payback');
+      await page.locator('#bcExpand').click();
+      await expect(page.locator('#bcPay')).toBeVisible();
+      await page.locator('#bcPay').click();
+      await expect(page.locator('#solPay')).toBeVisible();
+      await expect(page.locator('#spTariff')).toHaveValue('');
       expectNoWords([await page.locator('#bcSol').evaluate((e) => (e as HTMLElement).textContent ?? ''),
         await page.locator('#v2Drawer [data-side-pane="solar"]').evaluate((e) => (e as HTMLElement).textContent ?? '')]);
     });

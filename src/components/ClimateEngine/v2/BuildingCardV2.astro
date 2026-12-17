@@ -6,11 +6,11 @@
 import Sym from './Sym.astro';
 import type { ResolvedScope } from '../../../scripts/climate-engine/scope/resolve.ts';
 import { declaresOptional } from '../../../scripts/climate-engine/scope/paths.ts';
-import { costBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
+import { paybackBasisFor } from '../../../scripts/climate-engine/solar-cost.ts';
 interface Props { scope: ResolvedScope }
 const { scope } = Astro.props;
-/* "payback" is promised only where the screen ships AND the city has a sourced cost basis (no basis, no payback sheet). */
-const hasBasis = costBasisFor(scope.city.id) !== null;
+/* Payback is offered only for areas with a solar screen and a roof calculation basis. */
+const hasBasis = paybackBasisFor(scope.city.id) !== null;
 const promisesPayback = declaresOptional(scope.key, 'pv') && hasBasis;
 ---
 <div class="bcard card" id="bcard" hidden role="dialog" aria-label="Selected building" data-peek="1">
@@ -90,7 +90,7 @@ const promisesPayback = declaresOptional(scope.key, 'pv') && hasBasis;
       </details>
       <div class="bc-acts">
         {/* THE PAYBACK SHEET'S DOOR (spec 2026-09-30-solar-roi D7). Painted by
-            paintSolarCard: hidden when the city has no sourced cost basis, disabled
+            paintSolarCard: hidden when the city has no roof calculation basis, disabled
             with its own reason when the roof takes under 1 kW. */}
         {hasBasis && <button class="bc-brief" id="bcPay" type="button" hidden>Work out payback</button>}
         {/* THE WAY OFF THE SCREEN. It renders #solBrief from this roof and hands the

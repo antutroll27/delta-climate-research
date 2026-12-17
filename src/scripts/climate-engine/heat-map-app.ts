@@ -87,7 +87,7 @@ import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
 import { fmtMoney, fmtRate, currencyMark, noCostBasisLine, planScoreLine } from './money.ts';
 import { pvRanges, tierOf } from './solar-ranges.ts';
 import { wardSummary, validatedSentence, unvalidatedRung, noScreenSentence, areaNoun, noteFor, sharePct, ladderFix, ESTIMATE_TAG, paybackText, oldestAsOf, strictShadeGwh, areaShadeSentence, mappedRoofsText, hyderabadBasis } from './solar-copy.ts';
-import { costBasisFor } from './solar-cost.ts';
+import { costBasisFor, paybackBasisFor } from './solar-cost.ts';
 import { asPvFile, isNotRoof, roofRows } from './pv-file.ts';
 import { CITY_MAP_CREDIT, joinMapCredits } from '../../data/city-credits.ts';
 import { wardRoi, roofMaxKw, MIN_SYSTEM_KW, tariffOk } from './solar-roi.ts';
@@ -1014,9 +1014,10 @@ export function mountHeatMap(): () => void {
   /* THE RATE IS REMEMBERED PER CITY. Kolkata keeps the original key, so a rate a Kolkata reader already saved still works; every other city has
      its own, so a rate typed for one city can never turn up as another's figure. */
   const TARIFF_KEY = splitKey(INITIAL_AREA).city === 'kolkata' ? 'delta:hm-tariff' : `delta:hm-tariff:${splitKey(INITIAL_AREA).city}`;
-  /* The payback cost basis for this page's city (spec 2026-09-30-solar-roi §3.1),
-     or null: no basis means no payback sheet, and the tariff keeps its old default. */
+  // Area-wide figures require a local tariff. A roof scenario can instead
+  // use the rate the reader supplies, with its own city-specific assumptions.
   const SOLAR_BASIS = costBasisFor(splitKey(INITIAL_AREA).city);
+  const ROOF_BASIS = paybackBasisFor(splitKey(INITIAL_AREA).city);
   /* NO COST BASIS, NO RATE: a city whose tariff nobody sourced starts with an EMPTY box and shows no "worth" figure until the reader types
      one (null), and every figure then says it is the rate they entered. Only a city with a sourced basis has a default. */
   const TARIFF_DEFAULT: number | null = SOLAR_BASIS?.tariff.value ?? null;
@@ -1151,10 +1152,11 @@ export function mountHeatMap(): () => void {
        visible but disabled and says why, so the absence is explained rather than silent. */
     const pay = el('bcPay') as HTMLButtonElement | null;
     if (pay) {
-      if (!SOLAR_BASIS) pay.setAttribute('hidden', '');
+      if (!ROOF_BASIS) pay.setAttribute('hidden', '');
       else {
         const small = roofMaxKw(pv, i) < MIN_SYSTEM_KW;
-        pay.textContent = small ? 'Too small for a useful system' : 'Work out payback';
+        pay.textContent = small ? 'Too small for a useful system'
+          : hydSolar() ? 'Calculate payback' : 'Work out payback';
         pay.disabled = small;
         pay.removeAttribute('hidden');
       }
@@ -1213,8 +1215,8 @@ export function mountHeatMap(): () => void {
     worthRow('brRs', tariff !== null);
     if (tariff !== null) setText('brRs', `${solarMoney(pv.kwh[i] * tariff)}/yr at ${solarRate(tariff)} per kWh · ${RATE_SAID}`);
     /* THE PAYBACK, ON PAPER, NEVER WITHOUT ITS ASSUMPTIONS (spec §4 rule 2). */
-    const pay = SOLAR_BASIS && paySheet ? paySheet.summaryFor({ idx: i, pv }) : null;
-    setText('brPay', pay && SOLAR_BASIS ? `${pay.payback} · net over ${SOLAR_BASIS.horizonYears.value} years: ${pay.saving}` : '—');
+    const pay = paySheet?.summaryFor({ idx: i, pv });
+    setText('brPay', pay && ROOF_BASIS ? `${pay.payback} · net over ${ROOF_BASIS.horizonYears.value} years: ${pay.saving}` : '—');
     const payAssume = el('brPayAssume');
     if (payAssume) {
       if (pay) { payAssume.textContent = `${pay.assume} · ${ESTIMATE_TAG}`; payAssume.removeAttribute('hidden'); }
@@ -1760,13 +1762,13 @@ export function mountHeatMap(): () => void {
   tariffInput?.addEventListener('input', onTariff);
   /* THE SHEET writes the tariff THROUGH the pane's own box and handler, so there is
      one tariff and one repaint path, whichever box the reader typed in. */
-  if (SOLAR_BASIS) {
+  if (ROOF_BASIS) {
     paySheet = mountPaybackSheet({
       el,
-      basis: SOLAR_BASIS,
+      basis: ROOF_BASIS,
       money: solarMoney,
       rate: solarRate,
-      tariff: () => tariff ?? SOLAR_BASIS.tariff.value,
+      tariff: () => tariff,
       setTariff: (v) => { if (tariffInput) { tariffInput.value = v; tariffInput.dispatchEvent(new Event('input')); } },
       csvName: (idx) => `solar-payback-${areaOf(state.ward)}-${idx}.csv`,
       printBrief: onBriefClick,

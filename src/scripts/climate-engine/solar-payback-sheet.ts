@@ -12,7 +12,7 @@
  * (0, TARIFF_MAX]. A result that is still not finite is not painted (`roiFinite`).
  */
 import type { PvFile } from './types';
-import type { SolarCostBasis } from './solar-cost.ts';
+import type { PaybackBasis } from './solar-cost.ts';
 import { computeRoi, roofKwhPerKw, roofMaxKw, defaultSizeKw, suggestedSize, roiCsv, MIN_SYSTEM_KW,
   tariffOk, costOk, unitsOk, roiFinite, TARIFF_MAX, COST_PER_KW_MAX, UNITS_MAX,
   type Owner, type RoiResult, type ScenarioResult } from './solar-roi.ts';
@@ -20,10 +20,10 @@ import { paybackText, savingText, subsidyLine, assumptionsLine, sizingText, surp
 
 export interface SheetDeps {
   readonly el: (id: string) => HTMLElement | null;
-  readonly basis: SolarCostBasis;
+  readonly basis: PaybackBasis;
   readonly money: (n: number) => string;
   readonly rate: (n: number) => string;
-  readonly tariff: () => number;
+  readonly tariff: () => number | null;
   /** writes the Solar pane's tariff box and fires its input handler */
   readonly setTariff: (v: string) => void;
   readonly csvName: (idx: number) => string;
@@ -56,7 +56,8 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   const { el } = d;
   const input = (id: string) => el(id) as HTMLInputElement | null;
   const H = d.basis.horizonYears.value;
-  let owner: Owner = 'home';
+  const needsUserTariff = d.basis.city === 'hyderabad';
+  let owner: Owner = needsUserTariff ? 'business' : 'home';
   let cost: [number, number] = [d.basis.costPerKw.value[0], d.basis.costPerKw.value[1]];
   /** the last edit entered the pair high–low and it was swapped */
   let swapped = false;
@@ -70,6 +71,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   let clamped = false;
   let roof: SheetRoof | null = null;
   let opener: HTMLElement | null = null;
+  let calculatedRate: number | null = null;
   let csvUrl = '';
 
   const setText = (id: string, s: string) => { const e = el(id); if (e) e.textContent = s; };
@@ -77,13 +79,23 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   const invalid = (id: string, bad: boolean) => input(id)?.setAttribute('aria-invalid', bad ? 'true' : 'false');
   const billUnits = (): number | null => (units !== null && units > 0 ? units : null);
 
-  function result(r: SheetRoof, sizeKw: number): RoiResult {
-    return computeRoi({ sizeKw, kwhPerKw: roofKwhPerKw(r.pv, r.idx), owner, costPerKw: cost,
-      tariff: d.tariff(), unitsPerMonth: billUnits(), basis: d.basis });
+  function assumptionsInputs() {
+    const tariff = d.tariff();
+    return tariff !== null && tariffOk(tariff) ? { owner, tariff } : null;
   }
-  function assume(r: RoiResult, sizeKw: number): string {
-    return assumptionsLine({ owner, sizeKw, costPerKw: cost, subsidy: r.status === 'too_small' ? 0 : r.fast.subsidy,
-      tariff: d.tariff(), unitsPerMonth: billUnits(), basis: d.basis }, d.money, d.rate);
+  type AssumptionsInputs = NonNullable<ReturnType<typeof assumptionsInputs>>;
+  function result(r: SheetRoof, sizeKw: number, assumptions: AssumptionsInputs): RoiResult {
+    return computeRoi({ sizeKw, kwhPerKw: roofKwhPerKw(r.pv, r.idx), ...assumptions,
+      costPerKw: cost, unitsPerMonth: billUnits(), basis: d.basis });
+  }
+  function assume(r: RoiResult, sizeKw: number, assumptions: AssumptionsInputs): string {
+    return assumptionsLine({ ...assumptions, sizeKw, costPerKw: cost,
+      subsidy: r.status === 'too_small' ? 0 : r.fast.subsidy,
+      unitsPerMonth: billUnits(), basis: d.basis }, d.money, d.rate);
+  }
+  function clearCsv(): void {
+    if (csvUrl) { URL.revokeObjectURL(csvUrl); csvUrl = ''; }
+    el('spCsv')?.setAttribute('href', '#');
   }
   function costNote(): string {
     const [lo, hi] = cost;
@@ -101,26 +113,51 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   function paint(): void {
     if (!roof) return;
     const max = roofMaxKw(roof.pv, roof.idx);
-    const r = result(roof, size);
     setText('spSizeOut', `${size.toFixed(1)} kW, of up to ${max.toFixed(1)} kW this roof can take`
       + (clamped ? `; sizes run from ${MIN_SYSTEM_KW} kW to the roof's ${max.toFixed(1)} kW, so yours was clamped` : ''));
-    setText('spSubsidy', subsidyLine(owner, r.status === 'too_small' ? 0 : r.fast.subsidy, d.money));
-    /* A sentence, not a figure, drops the big gold numeral style: words in shouting caps are a wall. */
+    const assumptions = assumptionsInputs();
+    calculatedRate = assumptions?.tariff ?? null;
+    /* A sentence drops the big gold numeral style. */
     const words = (id: string, on: boolean) => el(id)?.classList.toggle('is-words', on);
+    if (!assumptions) {
+      show('spCsv', false);
+      show('spPrint', false);
+      setText('spPayback', 'Enter your tariff to estimate payback.');
+      setText('spSaving', '');
+      words('spPayback', true);
+      words('spSaving', true);
+      setText('spAssume', '');
+      setText('spSubsidy', owner === 'business' ? 'Business / public building: no subsidy assumed' : 'The residential subsidy depends on eligibility.');
+      setText('spCostNote', costNote());
+      el('spCostNote')?.setAttribute('title', d.basis.costPerKw.source);
+      show('spFlat', false);
+      show('spSizing', false);
+      show('spWarn', false);
+      clearCsv();
+      return;
+    }
+    const r = result(roof, size, assumptions);
+    setText('spSubsidy', needsUserTariff && owner === 'business'
+      ? 'Business / public building: no subsidy assumed'
+      : subsidyLine(owner, r.status === 'too_small' ? 0 : r.fast.subsidy, d.money));
     /* An overflowed figure is invalid input, never "∞": the ceilings should make this unreachable. */
     if (!roiFinite(r)) {
+      show('spCsv', false);
+      show('spPrint', false);
       setText('spPayback', OUT_OF_RANGE);
       setText('spSaving', '');
       words('spPayback', true); words('spSaving', true);
-      setText('spAssume', assume(r, size));
-      if (csvUrl) { URL.revokeObjectURL(csvUrl); csvUrl = ''; }
+      setText('spAssume', assume(r, size, assumptions));
+      clearCsv();
       return;
     }
+    show('spCsv', true);
+    show('spPrint', true);
     setText('spPayback', paybackText(r, H));
     setText('spSaving', capFirst(savingText(r, d.money, H)));
     words('spPayback', r.status !== 'ok' || r.slow.paybackYear === null);
     words('spSaving', r.status === 'too_small' || r.slow.net < 0);
-    setText('spAssume', assume(r, size));
+    setText('spAssume', assume(r, size, assumptions));
     setText('spCostNote', costNote());
     el('spCostNote')?.setAttribute('title', d.basis.costPerKw.source);
     /* Flat mode flatters a home in West Bengal (surplus earns nothing): say so, and point at the bill box. */
@@ -134,10 +171,13 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
         const k = s.years[0]?.kwh ?? 0;
         return k > 0 ? Math.max(0, k - own) / k : 0;
       };
-      setText('spSizing', sizingText(bill, suggestedSize(bill, d.basis)));
+      const sizing = needsUserTariff && owner !== 'home'
+        ? `Annual consumption used for the estimate is ${(bill * 12).toLocaleString()} kWh.`
+        : sizingText(bill, suggestedSize(bill, d.basis));
+      setText('spSizing', sizing);
       show('spSizing', true);
       const sh: [number, number] = [share(r.slow), share(r.fast)];
-      setText('spWarn', surplusText(size, sh, d.tariff(), d.basis, d.rate));
+      setText('spWarn', surplusText(size, sh, assumptions.tariff, d.basis, d.rate));
       show('spWarn', Math.max(...sh) > SURPLUS_WARN);
     } else if (unitsBad) {
       setText('spSizing', `Units must be a positive number up to ${UNITS_MAX.toLocaleString()} a month; showing the simple estimate.`);
@@ -147,7 +187,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       show('spSizing', false); show('spWarn', false);
     }
     /* The CSV is built on click from the figures as they are then; a stale blob is dropped. */
-    if (csvUrl) { URL.revokeObjectURL(csvUrl); csvUrl = ''; }
+    clearCsv();
   }
 
   /* One size, two controls. The slider stops at SLIDER_MAX_KW; a bigger size typed in
@@ -206,7 +246,7 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     const v = Number(raw);
     /* the pane's handler refuses the same values; this only marks the sheet's own box */
     invalid('spTariff', !tariffOk(v));
-    d.setTariff(raw);
+    d.setTariff(needsUserTariff && !tariffOk(v) ? '' : raw);
     paint();
   };
   const onUnits = () => {
@@ -222,11 +262,12 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     paint();
   };
   const onCsv = (e: Event) => {
-    if (!roof) { e.preventDefault(); return; }
-    const r = result(roof, size);
+    const assumptions = assumptionsInputs();
+    if (!roof || !assumptions) { e.preventDefault(); return; }
+    const r = result(roof, size, assumptions);
     if (!roiFinite(r)) { e.preventDefault(); return; }
     /* every row carries the tag too: a downloaded sheet travels without the page around it */
-    const csv = roiCsv(r, `${assume(r, size)} · ${ESTIMATE_TAG}`);
+    const csv = roiCsv(r, `${assume(r, size, assumptions)} · ${ESTIMATE_TAG}`);
     if (!csv) { e.preventDefault(); return; }
     if (!csvUrl) csvUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = e.currentTarget as HTMLAnchorElement;
@@ -247,10 +288,21 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
   /* Escape closes the sheet and stops there: the app's window-level Escape would
      otherwise go on to deselect the roof the reader is returning to. */
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && isOpen()) { close(); e.stopPropagation(); } };
-  const onPrint = () => { close(); d.printBrief(); };
+  const onPrint = () => {
+    if (needsUserTariff) {
+      const assumptions = assumptionsInputs();
+      if (!roof || !assumptions || !roiFinite(result(roof, size, assumptions))) return;
+    }
+    close();
+    d.printBrief();
+  };
 
   /* #spTariff's description: when its value is refused (the ceiling is the shared one) */
-  setText('spTariffNote', `Refused unless more than 0 and at most ${d.rate(TARIFF_MAX)} per kWh; the last good tariff then stands.`);
+  if (needsUserTariff) {
+    setText('spTariffNote', `Use a rate above 0 and at most ${d.rate(TARIFF_MAX)} per kWh.`);
+  } else {
+    setText('spTariffNote', `Refused unless more than 0 and at most ${d.rate(TARIFF_MAX)} per kWh; the last good tariff then stands.`);
+  }
   input('spSize')?.addEventListener('input', onSize);
   input('spSizeNum')?.addEventListener('change', onSizeNum);
   el('solPay')?.querySelectorAll<HTMLInputElement>('input[name="spOwner"]').forEach((r) => r.addEventListener('change', onOwner));
@@ -267,7 +319,17 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     open(r, from) {
       const max = roofMaxKw(r.pv, r.idx);
       if (max < MIN_SYSTEM_KW) return;
-      if (!roof || roof.idx !== r.idx || roof.pv !== r.pv) size = defaultSizeKw(max);
+      if (!roof || roof.idx !== r.idx || roof.pv !== r.pv) {
+        size = defaultSizeKw(max);
+        if (needsUserTariff) {
+          owner = 'business';
+          units = null;
+          unitsBad = false;
+          const bill = input('spUnits');
+          if (bill) bill.value = '';
+          invalid('spUnits', false);
+        }
+      }
       roof = r;
       opener = from;
       const s = input('spSize'), n = input('spSizeNum');
@@ -281,7 +343,8 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
       costBad = false;
       swapped = false;
       const t = input('spTariff');
-      if (t) t.value = d.tariff().toFixed(2);
+      const rate = d.tariff();
+      if (t) t.value = rate === null ? '' : rate.toFixed(2);
       invalid('spTariff', false);
       /* the owner the radios show is the owner computed with */
       el('solPay')?.querySelectorAll<HTMLInputElement>('input[name="spOwner"]').forEach((k) => { k.checked = k.value === owner; });
@@ -294,10 +357,14 @@ export function mountPaybackSheet(d: SheetDeps): PaybackSheet {
     summaryFor(r) {
       const max = roofMaxKw(r.pv, r.idx);
       if (max < MIN_SYSTEM_KW) return null;
-      const sz = roof && roof.idx === r.idx && roof.pv === r.pv ? size : defaultSizeKw(max);
-      const res = result(r, sz);
+      const sameRoof = roof?.idx === r.idx && roof.pv === r.pv;
+      if (needsUserTariff && (!sameRoof || calculatedRate !== d.tariff())) return null;
+      const sz = sameRoof ? size : defaultSizeKw(max);
+      const assumptions = assumptionsInputs();
+      if (!assumptions) return null;
+      const res = result(r, sz, assumptions);
       if (!roiFinite(res)) return null;
-      return { payback: paybackText(res, H), saving: savingText(res, d.money, H), assume: assume(res, sz) };
+      return { payback: paybackText(res, H), saving: savingText(res, d.money, H), assume: assume(res, sz, assumptions) };
     },
     destroy() {
       input('spSize')?.removeEventListener('input', onSize);
