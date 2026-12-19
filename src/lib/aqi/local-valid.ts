@@ -17,7 +17,6 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 const isHttps = (v: unknown): v is string => typeof v === 'string' && v.startsWith('https://');
 const isTime = (v: unknown): v is string => isStr(v) && Number.isFinite(Date.parse(v));
 
-export const LOCAL_STATES: readonly string[] = ['live', 'not_reporting'];
 const REASONS: readonly string[] = ['source_down', 'no_current_hour', 'no_station'];
 const NL_FORMULAS: readonly string[] = ['PM25', 'PM10', 'NO2', 'O3'];
 const JP_POLLUTANTS: readonly string[] = ['pm25', 'no2', 'ox'];

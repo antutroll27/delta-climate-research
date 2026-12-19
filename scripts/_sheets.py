@@ -859,12 +859,6 @@ class PartitionReport(TypedDict):
     e4BoxOnlyIngest: tuple[int, int, int]
 
 
-def _holds(i: int, j: int, lon: float, lat: float) -> bool:
-    """Is the point in the sheet's HALF-OPEN box [west, east) x [south, north)?"""
-    w, so, e, n = geo_bounds(i, j)
-    return w <= lon < e and so <= lat < n
-
-
 def multi_cell_points(lon: F64, lat: F64) -> int:
     """How many points are held by other than EXACTLY one half-open box: each point's own cell must hold it, and none
     of the eight around it may. (The partition property G9b's bit-equal edges are supposed to buy, tested on data.)"""

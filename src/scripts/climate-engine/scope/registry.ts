@@ -636,19 +636,6 @@ export function nextDistinctArea(key: AreaKey): AreaKey | null {
   return nextDistinctKey(areaKeysInCity(key), key);
 }
 
-/** Every area id that ships data, anywhere in the registry — not just Kolkata's. */
-export function drawableAreaIds(): readonly string[] {
-  const ids: string[] = [];
-  for (const entry of Object.values(COUNTRIES)) {
-    for (const cityEntry of Object.values(entry.cities)) {
-      for (const [areaId, areaEntry] of Object.entries(cityEntry.areas)) {
-        if (areaEntry.drawable) ids.push(areaId);
-      }
-    }
-  }
-  return ids;
-}
-
 /** Is this area one the INSTRUMENT can open? Falls back to the catalogue flag. */
 export function isDrawable(country: string, city: string, area: string): boolean {
   const entry = COUNTRIES[country]?.cities[city]?.areas[area];

@@ -11,8 +11,6 @@ import { projects } from '../../src/data/projects.ts';
 
 /* What the BUILD emits, so it needs dist/ (npm run verify builds first). */
 const MAX_BYTES = 300 * 1024;
-// Dev-only mockup that does not use Base.astro and is never shared (noindex, out of the sitemap).
-const NO_CARD_OK = new Set(['dist/veg-styles/index.html']);
 
 function jpegSize(buf) {
   assert.equal(buf.readUInt16BE(0), 0xffd8, 'not a JPEG');
@@ -37,8 +35,8 @@ test('every page with a preview names a real 1200×630 JPEG of at most 300 KB, t
     const html = readFileSync(page, 'utf8');
     const og = meta(html, 'property', 'og:image');
     if (!og) {
-      // Astro's own redirect stubs (e.g. /cbam-calculator) carry no tags; so does the dev mockup.
-      assert.ok(NO_CARD_OK.has(page) || html.includes('http-equiv="refresh"'), `${page} has no og:image`);
+      // Astro's own redirect stubs (e.g. /cbam-calculator) carry no tags.
+      assert.ok(html.includes('http-equiv="refresh"'), `${page} has no og:image`);
       assert.notEqual(page, join('dist', 'heat-map', 'index.html'), '/heat-map must carry the four-city card');
       continue;
     }

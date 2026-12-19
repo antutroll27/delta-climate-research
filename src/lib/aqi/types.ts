@@ -130,8 +130,6 @@ export type AirQualityResponse = Common & (
   | { state: 'no_station'; message: string }
 );
 
-export type AqiState = AirQualityResponse['state'];
-
 export interface HistoryDay {
   date_ist: string;
   aqi: number | null;

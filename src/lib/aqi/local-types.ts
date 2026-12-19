@@ -153,5 +153,3 @@ export type LocalAirPayload = Common & (
       last_observed_at: string | null;
     }
 );
-
-export type LocalAirState = LocalAirPayload['state'];

@@ -57,23 +57,6 @@ export const SOURCE_DATABASE = 'Overture Maps Foundation';
 export const ODBL_NOTICE = odblNotice(SOURCE_DATABASE);
 
 /**
- * Upstream notices preserved per §4.2. Overture's buildings theme is ODbL as a
- * whole, and it merges sources under their own terms — so the ODbL obligation
- * travels with the theme while each contributor keeps its own credit.
- *
- * Note the Microsoft subtlety: taken DIRECT from Microsoft the footprints are
- * CDLA-Permissive-2.0, but the same footprints reaching us INSIDE Overture are
- * redistributed under ODbL. For the Kolkata wards, which come via Overture,
- * ODbL is the licence that actually governs.
- */
-export const UPSTREAM_NOTICES: readonly string[] = [
-  '© OpenStreetMap contributors, available under the Open Database License (ODbL).',
-  'Microsoft Global ML Building Footprints — CDLA-Permissive-2.0 at source, redistributed under ODbL within the Overture buildings theme.',
-  'Google Open Buildings — DUAL-LICENSED CC BY 4.0 or ODbL v1.0, at the user\'s election; we elect ODbL.',
-  'Building heights: Google Open Buildings 2.5D Temporal (2023) — same dual licence (CC BY 4.0 or ODbL v1.0); taken direct, and we elect ODbL.',
-];
-
-/**
  * WHY DECLARING THESE EXPORTS ODbL IS LAWFUL, which is the question an auditor
  * asks second and we could not previously answer from anything in this repo.
  *

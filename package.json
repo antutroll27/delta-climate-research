@@ -18,7 +18,6 @@
     "verify:static": "npm run check && npm run typecheck && npm run test:py && npm run build && npm run test:unit && npm run check:stream-dist -- plain && npm run check:cityjson && npm run check:3dtiles && npm run check:ngsi && npm run check:stac && npm run check:fresh && npm run check:existing && npm run check:bangalore && npm run check:bangalore-frame && npm run check:cities && npm run check:cities-frame && npm run check:cities-frame-hyderabad && npm run report:build && npm run check:publication",
     "test:e2e": "npm run build && npm run test:e2e:built",
     "test:e2e:built": "playwright test",
-    "cbam:sync-check": "node scripts/cbam-sync-check.mjs",
     "check:cityjson": "python3 scripts/check-cityjson-schema.py",
     "check:3dtiles": "node scripts/check-3d-tiles.mjs",
     "check:ngsi": "python3 scripts/check-ngsi-ld.py",
@@ -31,7 +30,6 @@
     "check:cities-frame": "python3 scripts/check-city-frame.py --city amsterdam",
     "check:cities-frame-hyderabad": "python3 scripts/check-city-frame.py --city hyderabad",
     "check:stream-dist": "node scripts/check-stream-dist.mjs",
-    "build:area-bundles": "node scripts/build-area-bundles.mjs",
     "test:stream-public": "PUBLIC_OBOS_STREAM=1 npm run build && rm -rf dist-stream && mv dist dist-stream && node scripts/check-stream-dist.mjs public dist-stream && OBOS_STREAM_PUBLIC=1 OBOS_STREAM_DIST=dist-stream OBOS_STREAM_URL=http://127.0.0.1:${OBOS_E2E_PORT:-4393} OBOS_E2E_PORT=${OBOS_E2E_PORT:-4393} playwright test -c playwright.stream.config.ts stream-walk"
   },
   "engines": {

@@ -25,11 +25,9 @@ shapely==2.1.2
 rasterio==1.5.0
 affine==2.4.0
 Pillow==12.3.0
-opencv-python==4.11.0.86
 requests==2.32.3
 h5py==3.16.0
 fsspec==2024.9.0
-pyarrow==19.0.0
 duckdb==1.5.5
 earthengine-api==1.7.37
 matplotlib==3.11.1

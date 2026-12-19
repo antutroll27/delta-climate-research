@@ -7,7 +7,7 @@ Internal brief · 8 August 2026 · prepared for the founding team
 This covers one branch of work on the public CBAM calculator: multi-line estimates, a
 real annual threshold verdict, and CSV/print export. It does not restate the formulas,
 the production-route matrix or the routing logic behind any of this — those are in
-`cbam-engine-reference.pdf`, and this brief points to it rather than repeat it. Every
+`cbam-engine-reference.md`, and this brief points to it rather than repeat it. Every
 figure below was checked against the live pack and the test suite on 8 August 2026, run
 today rather than carried forward from an earlier draft.
 
@@ -166,5 +166,5 @@ repository owns outright, changed.
 ---
 
 The formulas behind every figure above — SEE, SEFA, the Column A/B split, the
-production-route matrix — are in `cbam-engine-reference.pdf`. This brief does not repeat
+production-route matrix — are in `cbam-engine-reference.md`. This brief does not repeat
 them.
