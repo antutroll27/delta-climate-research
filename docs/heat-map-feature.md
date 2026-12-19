@@ -425,7 +425,7 @@ seasonality claim above) and `tests/unit/opencity-manifest.test.mjs`.
 The footprints and heights have shipped since the beginning without ever being checked
 against an independent source. They now have been. **Nothing was changed as a result;
 this is the measurement, recorded so the decision can be taken deliberately.** Rerun
-with `scripts/validate-geometry.py` and `scripts/validate-heights.py`.
+with `scripts/validate-geometry.py` and `scripts/score-heights.py`.
 
 **Completeness: we are missing about an eighth of the buildings.** Against Overture
 2026-07-22.0 (which merges OSM + Google + Microsoft) over the identical Ballygunge

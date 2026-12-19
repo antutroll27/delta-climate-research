@@ -657,7 +657,7 @@ skyline than a pixel census implies** and that is correct behaviour, not a bug.
 
 **What would close it.** The same thing that would close limitation 8: Indian
 ground truth. Failing that, running p65 and p75 side by side and choosing against
-OSM `building:levels` evidence, which is what Kolkata's `validate-heights.py` does
+OSM `building:levels` evidence, which is what Kolkata's `score-heights.py` does
 and what Bangalore has not yet done — it ships p65 for parity with Kolkata.
 
 ---
