@@ -1,0 +1,115 @@
+{
+  "ameerpet-punjagutta": {
+    "buildings": 11937,
+    "ob25d": 10873,
+    "cross_checked": 7958,
+    "disagreement": 2272,
+    "fill": 1056,
+    "large_fill": 14,
+    "ob25d-unverified": 7,
+    "tall": 7,
+    "published": 1
+  },
+  "ballygunge": {
+    "buildings": 7931,
+    "p65": 7156,
+    "cross_checked": 3727,
+    "fill": 775,
+    "disagreement": 1040,
+    "tall": 8,
+    "large_fill": 3,
+    "stepped": 1
+  },
+  "barrackpore": {
+    "buildings": 4702,
+    "p65": 4135,
+    "cross_checked": 2391,
+    "disagreement": 597,
+    "fill": 567,
+    "large_fill": 2
+  },
+  "baruipur": {
+    "buildings": 4538,
+    "p65": 3953,
+    "fill": 585,
+    "cross_checked": 3756,
+    "disagreement": 190,
+    "large_fill": 1
+  },
+  "financial-district": {
+    "buildings": 3832,
+    "ob25d": 2079,
+    "cross_checked": 2730,
+    "fill": 1607,
+    "disagreement": 673,
+    "ob25d-unverified": 145,
+    "tall": 145,
+    "large_fill": 21,
+    "stepped": 2,
+    "published": 1
+  },
+  "gachibowli-iiit": {
+    "buildings": 3330,
+    "ob25d": 2355,
+    "cross_checked": 1925,
+    "disagreement": 510,
+    "fill": 970,
+    "large_fill": 25,
+    "ob25d-unverified": 5,
+    "tall": 5
+  },
+  "hitec-madhapur": {
+    "buildings": 8289,
+    "ob25d": 6040,
+    "cross_checked": 4862,
+    "disagreement": 1340,
+    "fill": 2110,
+    "large_fill": 42,
+    "ob25d-unverified": 138,
+    "tall": 138,
+    "floors": 1,
+    "stepped": 4
+  },
+  "hussain-sagar": {
+    "buildings": 3533,
+    "ob25d": 2916,
+    "cross_checked": 2826,
+    "fill": 606,
+    "disagreement": 663,
+    "large_fill": 12,
+    "ob25d-unverified": 11,
+    "tall": 11,
+    "stepped": 2
+  },
+  "jubilee-hills": {
+    "buildings": 8422,
+    "ob25d": 6636,
+    "cross_checked": 6789,
+    "fill": 1785,
+    "disagreement": 1566,
+    "large_fill": 27,
+    "ob25d-unverified": 1,
+    "tall": 1
+  },
+  "kokapet-neopolis": {
+    "buildings": 5778,
+    "fill": 2321,
+    "cross_checked": 3909,
+    "ob25d": 3340,
+    "disagreement": 674,
+    "ob25d-unverified": 117,
+    "tall": 117,
+    "large_fill": 28
+  },
+  "moosapet-erragadda": {
+    "buildings": 20850,
+    "ob25d": 19159,
+    "cross_checked": 15729,
+    "disagreement": 2947,
+    "fill": 1645,
+    "large_fill": 15,
+    "ob25d-unverified": 43,
+    "tall": 43,
+    "floors": 3
+  }
+}

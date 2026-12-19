@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "seeds": [
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it absent in 2021 and rising from 32 m to 90 m by 2023, so it was still being built; p98 also sits in the soft taper",
+   "confidence": "medium",
+   "overtureId": "10a9cab7-1a6e-411b-b6f4-0e521e426aa9",
+   "primaryCause": "construction-date-mismatch",
+   "secondaryCause": "model-saturation",
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it absent in 2021 and at 85 m in 2023 with low coverage; p98 is 7 m under the ceiling, so it is not clipped",
+   "confidence": "medium",
+   "overtureId": "162e5b1c-d9b6-4089-98cd-6baca0c309d4",
+   "primaryCause": "construction-date-mismatch",
+   "secondaryCause": null,
+   "status": "dismissed"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger plateaus near 82 m for two epochs and p98 is 8.5 m under the ceiling; the cause is not settled",
+   "confidence": "low",
+   "overtureId": "21c2dd52-d129-4978-a62f-3dd5ec78fd96",
+   "primaryCause": "undetermined",
+   "secondaryCause": "construction-date-mismatch",
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger median already 95 m in 2021 and flat to 2023, and footprint p98 sits in the soft taper; a low-rise part also pulls the median down",
+   "confidence": "low",
+   "overtureId": "3a2550d3-1eda-4fb3-a8e2-3905e0a886f5",
+   "primaryCause": "model-saturation",
+   "secondaryCause": "footprint-aggregation",
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "complete by 2021 and flat to 2023, with p98 at the same 94 m plateau as its two neighbours, 5 m under the ceiling",
+   "confidence": "low",
+   "overtureId": "bfd724ef-08ab-4e08-940d-dd28daef071d",
+   "primaryCause": "model-saturation",
+   "secondaryCause": null,
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max and p98 lie within 2.5 m of the 99.0 m raster ceiling and the ledger shows it complete in 2021",
+   "confidence": "low",
+   "overtureId": "c462e072-096c-446e-8286-6ae6d107693f",
+   "primaryCause": "model-saturation",
+   "secondaryCause": "tag-doubtful",
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it complete in 2021 with p98 93 m; a low-rise part also pulls the median down; an earlier laser pass is held in the research notes and not used here",
+   "confidence": "medium",
+   "overtureId": "d07d3576-b401-45ce-ac74-a10d882a7d4a",
+   "primaryCause": "model-saturation",
+   "secondaryCause": "footprint-aggregation",
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it complete in 2021 with p98 93.5 m in the soft plateau; an earlier laser pass is held in the research notes and not used here",
+   "confidence": "medium",
+   "overtureId": "da43ca50-da6f-4859-9941-512ae2efd160",
+   "primaryCause": "model-saturation",
+   "secondaryCause": null,
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it absent in 2021, 65 m in 2022 and 89 m in 2023; p98 95.5 m is in the taper, so saturation cannot be excluded",
+   "confidence": "medium",
+   "overtureId": "e3647669-a423-4b43-bbdc-9966cefd1257",
+   "primaryCause": "construction-date-mismatch",
+   "secondaryCause": "model-saturation",
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger plateaus near 83 m for two epochs and p98 is 8 m under the ceiling; the cause is not settled",
+   "confidence": "low",
+   "overtureId": "ed723f5c-41a7-489a-8c3a-b2f701582776",
+   "primaryCause": "undetermined",
+   "secondaryCause": "construction-date-mismatch",
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "the 2022 reading dips below 2021 (model noise) and p98 is 91.5 m, 7.5 m under the ceiling; the cause is not settled",
+   "confidence": "low",
+   "overtureId": "edec4b5d-1d1b-4c4c-828d-8ac767775385",
+   "primaryCause": "undetermined",
+   "secondaryCause": "construction-date-mismatch",
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "lowest ledger coverage of its four sibling towers, so it was the least finished at the epoch; p98 is 8 m under the ceiling",
+   "confidence": "medium",
+   "overtureId": "fcdcf3d9-cb34-4ddb-9913-dda3f22a001d",
+   "primaryCause": "construction-date-mismatch",
+   "secondaryCause": null,
+   "status": "dismissed"
+  }
+ ]
+}

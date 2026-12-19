@@ -32,6 +32,16 @@ and so is its surface-meta row (the `wards` pins cover every row present at the 
 hash (`commit: "content:<sha256>"`, `ref: "content"`) and no commit id, because a branch commit need not exist on main after a squash or a
 rebase; the next pin from origin/main replaces it with a commit.
 
+HYDERABAD 2023 BASELINE (2026-12-19, hyd-2023.1). Hyderabad's building heights joined the freeze, by exact name: the eight
+`data/cities/hyderabad/<area>-buildings.json`, the eight public area files `public/heat-map/data/<area>.json`, the eight public rooftop-solar
+files `public/heat-map/data/pv-<area>.json`, `data/cities/hyderabad/frame-guard.json`, and (added after the audit, to match what Kolkata has) the rest of the
+shipped public set per area (`<area>-{provenance,terrain,trees,water,roads}.json`, `-road-labels.geojson`, `-surface.png`) and the pipeline inputs
+`height-rule.json`, `anchor-overrides.json`, `<area>-cards.json` and `icesat2-*.json`. The 24 rooftop-solar records and
+`solar-forcing-hyderabad.json` under `data/calibration/` are pinned by the existing `data/calibration/**` pattern: Hyderabad no longer has an
+exemption there. Newer height evidence (heights/current.json and the research report) is deliberately NOT pinned: it lives beside the
+baseline and never rewrites it. Recomputing a Hyderabad solar or payback record on purpose (for instance the payback recheck after 1 April
+2027) is a data change: land it, then re-pin in its own commit.
+
 `--write-baseline` reads the blobs with `git cat-file` from `origin/main`, NOT from
 the working tree, so a baseline can never be pinned to an edit that is already in
 the tree. Re-pin deliberately, in its own commit, when main legitimately changes
@@ -60,6 +70,11 @@ SURFACE_META_REL = "public/heat-map/data/surface-meta.json"
 WARDS_KEY = "wards"
 
 EXISTING_WARDS = ("ballygunge", "baruipur", "barrackpore", "indiranagar", "mg-road", "whitefield")
+HYDERABAD_AREAS = ("jubilee-hills", "hitec-madhapur", "gachibowli-iiit", "moosapet-erragadda", "ameerpet-punjagutta",
+                   "hussain-sagar", "kokapet-neopolis", "financial-district")
+#: The rest of each Hyderabad area's shipped public set (what `public/heat-map/data/<ward>*` pins for Kolkata): roads, road labels, water, trees, terrain,
+#: the surface texture and the provenance file.
+HYDERABAD_PUBLIC_SUFFIXES = ("provenance.json", "terrain.json", "trees.json", "water.json", "roads.json", "road-labels.geojson", "surface.png")
 
 #: Glob syntax: `*` stays inside one path segment, `**` crosses segments.
 FROZEN_PATTERNS: tuple[str, ...] = (
@@ -72,6 +87,16 @@ FROZEN_PATTERNS: tuple[str, ...] = (
     "public/heat-map/data/canal-ring*",
     "data/cities/amsterdam/canal-ring-*",
     "data/cities/amsterdam/frame-guard.json",
+    *(f"data/cities/hyderabad/{a}-buildings.json" for a in HYDERABAD_AREAS),
+    *(f"public/heat-map/data/{a}.json" for a in HYDERABAD_AREAS),
+    *(f"public/heat-map/data/pv-{a}.json" for a in HYDERABAD_AREAS),
+    *(f"public/heat-map/data/{a}-{x}" for a in HYDERABAD_AREAS for x in HYDERABAD_PUBLIC_SUFFIXES),
+    "data/cities/hyderabad/frame-guard.json",
+    # the pipeline inputs the baseline heights and the area cards are built from
+    "data/cities/hyderabad/height-rule.json",
+    "data/cities/hyderabad/anchor-overrides.json",
+    *(f"data/cities/hyderabad/{a}-cards.json" for a in HYDERABAD_AREAS),
+    "data/cities/hyderabad/icesat2-*.json",
 )
 
 
@@ -118,19 +143,8 @@ def _glob_to_re(pattern: str) -> re.Pattern[str]:
 
 _FROZEN_RES = tuple(_glob_to_re(p) for p in FROZEN_PATTERNS)
 
-#: HYDERABAD'S ROOFTOP-SOLAR RECORDS (spec 2026-12-15). They are NEW files that land in `data/calibration/`, a directory the freeze
-#: pins whole for Kolkata, so they would read as "unexpected". They are not Kolkata's: Kolkata's own pv-*/solar-forcing files stay pinned
-#: (the baseline holds them by name) and so does everything else in the directory. Named, not globbed wide, so a stray file still fails.
-HYDERABAD_PV_AREAS = ("jubilee-hills", "hitec-madhapur", "gachibowli-iiit", "moosapet-erragadda", "ameerpet-punjagutta",
-                      "hussain-sagar", "kokapet-neopolis", "financial-district")
-FROZEN_EXEMPT: tuple[str, ...] = (
-    "data/calibration/solar-forcing-hyderabad.json",
-    *(f"data/calibration/{kind}-{a}.json" for a in HYDERABAD_PV_AREAS for kind in ("pv-shading", "pv-shading-trees", "pv-yield")),
-)
-
-
 def is_frozen(rel: str) -> bool:
-    return rel != SURFACE_META_REL and rel not in FROZEN_EXEMPT and any(r.match(rel) for r in _FROZEN_RES)
+    return rel != SURFACE_META_REL and any(r.match(rel) for r in _FROZEN_RES)
 
 
 # ── hashing ────────────────────────────────────────────────────────────────
@@ -325,12 +339,32 @@ def self_test() -> None:
         assert [p.detail for p in check(tmp, base)] == ["ward row 'ballygunge' removed"]
         _write(tmp, SURFACE_META_REL, json.dumps(meta).encode())
 
-        # Hyderabad's PV records are new files in a frozen directory: exempt by NAME. Kolkata's pv files and any stray file are not.
-        assert not is_frozen("data/calibration/pv-yield-gachibowli-iiit.json") and not is_frozen("data/calibration/solar-forcing-hyderabad.json")
-        assert is_frozen("data/calibration/pv-yield-ballygunge.json") and is_frozen("data/calibration/pv-yield-gachibowli-iiit-old.json")
-        _write(tmp, "data/calibration/pv-shading-trees-jubilee-hills.json", b"{}")
-        assert check(tmp, base) == [], "a Hyderabad PV record must not read as an unexpected frozen file"
-        os.remove(os.path.join(tmp, "data/calibration/pv-shading-trees-jubilee-hills.json"))
+        # Hyderabad's PV records are on origin/main, so data/calibration/** pins them like Kolkata's: no exemption remains
+        assert is_frozen("data/calibration/pv-yield-gachibowli-iiit.json") and is_frozen("data/calibration/solar-forcing-hyderabad.json")
+        # the 2023 Hyderabad height baseline is pinned by exact name; newer evidence and sibling files are not
+        assert is_frozen("data/cities/hyderabad/financial-district-buildings.json") and is_frozen("public/heat-map/data/financial-district.json")
+        assert is_frozen("public/heat-map/data/pv-kokapet-neopolis.json") and is_frozen("data/cities/hyderabad/frame-guard.json")
+        assert not is_frozen("data/cities/hyderabad/heights/current.json") and not is_frozen("data/cities/hyderabad/heights/source-terms.json")
+        for hyd in ("public/heat-map/data/financial-district-terrain.json", "public/heat-map/data/kokapet-neopolis-surface.png", "public/heat-map/data/jubilee-hills-road-labels.geojson",
+                    "public/heat-map/data/hussain-sagar-provenance.json", "public/heat-map/data/gachibowli-iiit-trees.json", "public/heat-map/data/ameerpet-punjagutta-water.json",
+                    "public/heat-map/data/moosapet-erragadda-roads.json", "data/cities/hyderabad/financial-district-cards.json", "data/cities/hyderabad/anchor-overrides.json",
+                    "data/cities/hyderabad/height-rule.json", "data/cities/hyderabad/icesat2-roofs.json", "data/cities/hyderabad/icesat2-ground.json"):
+            assert is_frozen(hyd), hyd
+        _write(tmp, "data/cities/hyderabad/heights/current.json", b"{}")
+        assert check(tmp, base) == [], "newer height evidence must not read as an unexpected frozen file"
+        os.remove(os.path.join(tmp, "data/cities/hyderabad/heights/current.json"))
+        # a committed Hyderabad building file is pinned, and an edit to it is reported as changed (then restored)
+        fd = "data/cities/hyderabad/financial-district-buildings.json"
+        _write(tmp, fd, b"[2]")
+        subprocess.run(["git", "-C", tmp, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "hyd"], check=True)
+        base = baseline_from_git(tmp, "HEAD")
+        assert fd in base["files"] and check(tmp, base) == []
+        _write(tmp, fd, b"[3]")
+        got = check(tmp, base)
+        assert [(p.kind, p.path) for p in got] == [("changed", fd)], got
+        _write(tmp, fd, b"[2]")
+        assert check(tmp, base) == []
 
         # one flipped byte in a frozen file fails and names the file
         target = "public/heat-map/models/mg-road.glb"
@@ -349,7 +383,7 @@ def self_test() -> None:
             ("unexpected", "data/calibration/new.csv"),
         ], got
         print("check-existing-cities-unchanged self-test: ok (clean, +row, edited row, edited key, removed row, "
-              "flipped byte, deleted file, stray file)")
+              "flipped byte, deleted file, stray file, Hyderabad calibration pinned, Hyderabad baseline pinned by name, newer evidence not pinned)")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

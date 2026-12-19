@@ -1,0 +1,120 @@
+{
+ "baseline": "hyd-2023.1",
+ "entries": [
+  {
+   "area": "financial-district",
+   "baselineH": 71.5,
+   "completion": {
+    "citation": {
+     "archiveUrl": "https://web.archive.org/web/20230422173135/https://www.ndtv.com/india-news/49-elevators-zumba-classes-amazons-new-india-headquarters-matches-its-ambitions-2098978",
+     "quote": "Over 15,000 people work at the gleaming new 86-metre building",
+     "retrieved": "2026-12-19",
+     "url": "https://www.ndtv.com/india-news/49-elevators-zumba-classes-amazons-new-india-headquarters-matches-its-ambitions-2098978"
+    },
+    "on": {
+     "end": "2019-09-11",
+     "precision": "day",
+     "start": "2019-09-11"
+    }
+   },
+   "name": "Amazon Development Center",
+   "observations": [
+    {
+     "citation": {
+      "archiveUrl": "https://web.archive.org/web/20230422173135/https://www.ndtv.com/india-news/49-elevators-zumba-classes-amazons-new-india-headquarters-matches-its-ambitions-2098978",
+      "quote": "86-metre (282-feet) tall office building",
+      "retrieved": "2026-12-19",
+      "url": "https://www.ndtv.com/india-news/49-elevators-zumba-classes-amazons-new-india-headquarters-matches-its-ambitions-2098978"
+     },
+     "correspondence": "exact",
+     "method": "published-height",
+     "observed": {
+      "end": "2019-09-11",
+      "precision": "day",
+      "start": "2019-09-11"
+     },
+     "refers": "height-unspecified",
+     "source": "declared-web",
+     "uncertainty": {
+      "basis": "the report states no range",
+      "hi": null,
+      "kind": "none-stated",
+      "lo": null
+     },
+     "value": 86
+    },
+    {
+     "artefact": "data/cities/hyderabad/financial-district-buildings.json",
+     "citation": null,
+     "correspondence": "exact",
+     "method": "ob25d-median",
+     "observed": {
+      "end": "2023-06-30",
+      "precision": "epoch",
+      "start": "2023-06-30"
+     },
+     "refers": "surface-percentile",
+     "source": "ob25d-temporal-2023",
+     "uncertainty": {
+      "basis": "median above 40 m, beyond the laser comparison",
+      "hi": null,
+      "kind": "unbounded",
+      "lo": null
+     },
+     "value": 71.5
+    },
+    {
+     "artefact": "sha256:d2a44e9d940e80f919b0ac8f2d3fe38014eda20bd5a012490ff931d9c0a6e2c9",
+     "citation": null,
+     "correspondence": "exact",
+     "method": "ob25d-p98",
+     "observed": {
+      "end": "2023-06-30",
+      "precision": "epoch",
+      "start": "2023-06-30"
+     },
+     "refers": "surface-percentile",
+     "source": "ob25d-temporal-2023",
+     "uncertainty": {
+      "basis": "98th percentile of 0.5 m pixels in the footprint",
+      "hi": null,
+      "kind": "unbounded",
+      "lo": null
+     },
+     "value": 87.5
+    },
+    {
+     "citation": {
+      "quote": "While the first three floors are usually referred to as the ‘amenity floors’, the remaining 12 floors are referred to as the ‘office floors’.",
+      "quoteParts": [
+       3,
+       12
+      ],
+      "retrieved": "2026-12-07",
+      "url": "https://www.aboutamazon.in/news/workplace/amazons-largest-office-building-is-in-hyderabad"
+     },
+     "correspondence": "exact",
+     "method": "floor-count",
+     "observed": {
+      "end": "2019-09-11",
+      "precision": "day",
+      "start": "2019-09-11"
+     },
+     "refers": "floors-above-ground",
+     "source": "declared-web",
+     "uncertainty": {
+      "basis": "a count",
+      "hi": null,
+      "kind": "none",
+      "lo": null
+     },
+     "value": 15
+    }
+   ],
+   "overtureId": "8ff53e1e-674b-4e7b-a7a7-2cf27132a41e",
+   "status": "current"
+  }
+ ],
+ "inventory": "current",
+ "schema": 1
+}

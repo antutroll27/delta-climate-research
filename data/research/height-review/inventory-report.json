@@ -1,0 +1,129 @@
+{
+ "baseline": "hyd-2023.1",
+ "current": [
+  {
+   "area": "financial-district",
+   "baselineH": 71.5,
+   "confidence": "documented",
+   "conflict": null,
+   "corroborating": [
+    "ob25d-p98 87.5"
+   ],
+   "flags": [
+    {
+     "basis": "median 71.5 m is 14.5 m from the 86.0 m record, but the 98th percentile 87.5 m agrees within 4.4 m: the model sees the top and the median is pulled down by lower parts",
+     "kind": "aggregation",
+     "state": "supported"
+    }
+   ],
+   "h": 86,
+   "observed": "2019-09-11",
+   "overtureId": "8ff53e1e-674b-4e7b-a7a7-2cf27132a41e",
+   "status": "current",
+   "uncertainty": "none-stated"
+  }
+ ],
+ "epoch": "2023-06-30",
+ "grandfathered": [
+  [
+   "data/cities/hyderabad/icesat2-ground.json",
+   "be53c25ae0611d5f4b2334fee1a94cd02cf77ef87481e1c46de3f565dc53db4f"
+  ],
+  [
+   "data/cities/hyderabad/icesat2-roofs.json",
+   "8b4d0c41ef38b2e7a4527e36823f5750c9070f69c8bdcef0ba993c025cd300a6"
+  ]
+ ],
+ "historical": {
+  "ameerpet-punjagutta": {
+   "buildingsSha256": "76b1ce32ffc344f495ab930a6e6c55945e2ef6900593c1b347dfbd4c62f0f981",
+   "classes": {
+    "counted": 0,
+    "documented": 1,
+    "measured": 0,
+    "modelled": 10873,
+    "modelled-beyond-range": 7,
+    "placeholder": 1056
+   }
+  },
+  "financial-district": {
+   "buildingsSha256": "6f7c8b7613a6fb2b38aaa35e83a8c616131ec7135fd1a236ea9a5374a741b483",
+   "classes": {
+    "counted": 0,
+    "documented": 0,
+    "measured": 0,
+    "modelled": 2079,
+    "modelled-beyond-range": 146,
+    "placeholder": 1607
+   }
+  },
+  "gachibowli-iiit": {
+   "buildingsSha256": "8eb617cbe72e76798c29731ce84b7e04edb6f1b01beec755ddcbb2ee4a7cf5b7",
+   "classes": {
+    "counted": 0,
+    "documented": 0,
+    "measured": 0,
+    "modelled": 2355,
+    "modelled-beyond-range": 5,
+    "placeholder": 970
+   }
+  },
+  "hitec-madhapur": {
+   "buildingsSha256": "03faec26e44a8609a99a32bef07b3d3f11d59dcce7b1324a199f60b0e41e8806",
+   "classes": {
+    "counted": 1,
+    "documented": 0,
+    "measured": 0,
+    "modelled": 6040,
+    "modelled-beyond-range": 138,
+    "placeholder": 2110
+   }
+  },
+  "hussain-sagar": {
+   "buildingsSha256": "93ad854ff85c4611fe3541b5aabb2a3418c707b287a3a9358cda3b1ceaa0d58a",
+   "classes": {
+    "counted": 0,
+    "documented": 0,
+    "measured": 0,
+    "modelled": 2916,
+    "modelled-beyond-range": 11,
+    "placeholder": 606
+   }
+  },
+  "jubilee-hills": {
+   "buildingsSha256": "a209daebca0c98e89cf1172281fd0bb9933c223240c1582543029fb6b914328c",
+   "classes": {
+    "counted": 0,
+    "documented": 0,
+    "measured": 0,
+    "modelled": 6636,
+    "modelled-beyond-range": 1,
+    "placeholder": 1785
+   }
+  },
+  "kokapet-neopolis": {
+   "buildingsSha256": "4466e446ee48f79f7ee2da986d314be24d6a1c39aa56884fc4f40dd6b1132974",
+   "classes": {
+    "counted": 0,
+    "documented": 0,
+    "measured": 0,
+    "modelled": 3340,
+    "modelled-beyond-range": 117,
+    "placeholder": 2321
+   }
+  },
+  "moosapet-erragadda": {
+   "buildingsSha256": "997631682a03dfb44506feff6223200a23aff88c917e1176bf5031f26f098e76",
+   "classes": {
+    "counted": 3,
+    "documented": 0,
+    "measured": 0,
+    "modelled": 19159,
+    "modelled-beyond-range": 43,
+    "placeholder": 1645
+   }
+  }
+ },
+ "planned": [],
+ "schema": 1
+}

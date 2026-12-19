@@ -1309,10 +1309,27 @@ def states(text: str, n: int) -> bool:
     return bool(re.search(rf"(?:{num})[\s\-]*{FLOOR_WORD}", text, re.IGNORECASE)) or (n > 1 and bool(re.search(rf"\bG\s*\+\s*{n - 1}(?![\d])", text)))
 
 
+_HEIGHT_NUMBER: Final = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)([\s-]*)(m\b|metres?|meters?|ft\b|feet|foot)")
+_FEET_PAREN: Final = re.compile(r"\s*\(\s*(\d+(?:\.\d+)?)[\s-]*(?:feet|ft|foot)\s*\)", re.IGNORECASE)
+_TALL_AFTER: Final = re.compile(r"-?\s*(?:tall|high)\b(?!-\w)", re.IGNORECASE)
+
+
 def states_height(text: str, h: float) -> bool:
-    for m in re.finditer(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(m\b|metres?|meters?|ft\b|feet|foot)", text):
-        v = float(m[1]) if m[2].startswith("m") else round(float(m[1]) * FT_M, 1)
-        if abs(v - h) < 0.05 and (HEIGHT_BEFORE.search(text[:m.start()]) or re.match(r"\s*(?:tall|high)\b", text[m.end():], re.IGNORECASE)):
+    """The text gives `h` metres as a height. A hyphenated number ("86-metre") counts only when tall / high follows it ("86-metre tall",
+    "86-metre (282-feet) tall"), never when it modifies another noun ("an 86-metre podium"); a parenthetical feet figure after the number
+    must round to the same height, within a foot, or that number states nothing. A spaced number also counts after roof / height / tall /
+    high. Mirrored in tests/unit/hyderabad-artefacts.test.mjs."""
+    for m in _HEIGHT_NUMBER.finditer(text):
+        v = float(m[1]) if m[3].startswith("m") else round(float(m[1]) * FT_M, 1)
+        if abs(v - h) >= 0.05:
+            continue
+        end = m.end()
+        paren = _FEET_PAREN.match(text, end)
+        if paren:
+            if abs(float(paren[1]) * FT_M - h) > FT_M:
+                continue
+            end = paren.end()
+        if _TALL_AFTER.match(text, end) or ("-" not in m[2] and HEIGHT_BEFORE.search(text[:m.start()])):
             return True
     return False
 
@@ -1531,6 +1548,12 @@ def self_test() -> None:
     assert qa("floors", 36.0, 9, tcs) and qa("floors", 81.0, 18, cont) and qa("published", 34.1, None, hmrl) and qa("floors", 49.5, 15, rv)
     assert qa("floors", 80.0, 20, "The 20-floor building") and qa("floors", 40.0, 10, "a G+9 block") and not qa("floors", 36.0, 9, "a G+9 block")
     assert qa("published", 86.0, None, "a height of 86 m") and not qa("published", 86.0, None, "86 m from the gate")
+    # a hyphenated number states a height only when tall / high follows it; a parenthetical feet figure must agree within a foot
+    for not_height in ("a high-rise with an 86-metre-wide podium", "next to the tall tower beside the 86-metre podium", "its height dwarfs the 86-metre road",
+                       "roof garden with an 86-metre running track", "86-metre (900-feet) tall", "the roof of the 86 metre (900 feet) tower"):
+        assert not qa("published", 86.0, None, not_height), not_height
+    for is_height in ("at the gleaming new 86-metre (282-feet) tall office building", "an 86-metre tall tower", "an 86-metre-tall tower", "86 metres high"):
+        assert qa("published", 86.0, None, is_height), is_height
     for generic in ("Building 11", "Block 8", "B Block", "Tower 3", "Wing A", "Block-C", "Block - A", "building 12C", "A block", "BLOCK 4", "Phase II", "Tower-A", "Block 1A"):
         assert card_name("hitec-madhapur", generic) is None, generic
     for real in ("Salapuria Sattva Knowledge Park Tower 1", "Himalaya Academic Block", "Hostel Block 1", "Microsoft Building 2", "Oracle Campus Phase 1",
