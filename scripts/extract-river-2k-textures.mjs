@@ -4,7 +4,7 @@
 // Usage: node scripts/extract-river-2k-textures.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const glb = readFileSync('public/models/river-2k.glb');
+const glb = readFileSync('/Volumes/OBOSLab/assets/river-models/river-2k.glb');
 if (glb.readUInt32LE(0) !== 0x46546c67) throw new Error('not a GLB');
 
 // chunks: [len u32][type u32][data]; first is JSON, then BIN

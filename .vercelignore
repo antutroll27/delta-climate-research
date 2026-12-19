@@ -31,9 +31,7 @@ public/deltalogo.png
 # the Draco-compressed public/models/river-1k.glb is requested at runtime.
 models-src
 public/models/._river-1k.glb
-public/models/river-2k.glb
 public/models/river-8k.glb
-public/models/river-4k.glb
 public/models/._nature_vegetation_pack.glb
 public/models/flora.glb
 public/models/flora_raw.glb

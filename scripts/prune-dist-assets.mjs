@@ -12,8 +12,6 @@ const STREAMING = process.env.PUBLIC_OBOS_STREAM === '1' || process.env.PUBLIC_O
 const unusedModelAssets = [
   ...(STREAMING ? [] : ['heat-map/data/ams-r2-manifest.json', 'heat-map/data/ams-r2-bundles.json']),
   'models/._river-1k.glb',
-  'models/river-2k.glb',
-  'models/river-4k.glb',
   'models/river-8k.glb',
   'models/._nature_vegetation_pack.glb',
   'models/flora.glb',

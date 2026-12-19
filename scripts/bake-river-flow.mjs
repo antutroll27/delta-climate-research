@@ -8,7 +8,7 @@ import sharp from 'sharp';
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression]).registerDependencies({'meshopt.decoder':MeshoptDecoder});
-const doc = await io.read('/Volumes/VSTSAMPLES/Projects/Angad/public/models/river-2k.glb');
+const doc = await io.read('/Volumes/OBOSLab/assets/river-models/river-2k.glb');
 
 // gather all POSITION verts (model space) across primitives, with node world matrices baked
 const verts=[];
