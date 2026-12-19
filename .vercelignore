@@ -29,7 +29,6 @@ public/deltalogo.png
 
 # Raw and oversized model sources are not used by the production build. Only
 # the Draco-compressed public/models/river-1k.glb is requested at runtime.
-models-src
 public/models/._river-1k.glb
 public/models/river-8k.glb
 public/models/._nature_vegetation_pack.glb
@@ -43,7 +42,6 @@ public/models/nature_vegetation_pack.glb
 # CLI deploys upload the working dir, so excluding it breaks the remote build.
 attic
 docs
-inspiration
 previews
 Delta_Climate_Research_Speedrun_Guide.pdf
 Delta_Climate_Research_Visual_Layout_Guide.pdf

@@ -108,7 +108,6 @@ const sitemapFilter = (page) => {
   // /heat-map/brief and /heat-map/compare are deep-link views of the same tool, and
   // indexing near-duplicates makes them compete with the pages they are views of.
   if (path.startsWith('/heat-map/')) return false;
-  if (path === '/HeatMapVisualizer/') return false;               // legacy stub route, removed
   if (path === '/white-papers/') return papers.some((p) => p.published);
   if (path === '/projects/') return projects.some((p) => p.published);
   const wp = path.match(/^\/white-papers\/([^/]+)\/$/);
