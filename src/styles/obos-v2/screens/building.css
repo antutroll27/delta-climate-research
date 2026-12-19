@@ -40,6 +40,10 @@ html[data-ui="v2"] .obos-v2 #bcard .bc-ll dd small { display: block; margin-top:
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 10px 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 html[data-ui="v2"] .obos-v2 #bcard .bc-stats > div[hidden] { display: none; }
+/* ?heightReview=1 only (the app adds #bcHReview under the facts grid, never inside the narrow Height cell): the review lines at the card's full width, one to a row, ruled off like the other sections */
+html[data-ui="v2"] .obos-v2 #bcard .bc-hreviews { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+html[data-ui="v2"] .obos-v2 #bcard .bc-hreviews .bc-hreview { display: block; font: 400 11px/1.5 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink-2); overflow-wrap: anywhere; }
+html[data-ui="v2"] .obos-v2 #bcard .bc-hreviews a { color: var(--ink-1); }
 
 /* head and rows: the app writes the values, v2 sets the type */
 html[data-ui="v2"] .obos-v2 #bcard .bc-h { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 8px;

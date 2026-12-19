@@ -133,7 +133,7 @@ export default defineConfig({
       name: 'chromium-relief',
       /* The ward-switch spec too: it clicks 3D Relief, so it also runs in the
          default project on SwiftShader, and here it runs on the real GPU path. */
-      testMatch: ['**/heat-map-tiers.spec.ts', '**/heat-map-ward-switch.spec.ts', '**/heat-map-free-mesh.spec.ts'],
+      testMatch: ['**/heat-map-tiers.spec.ts', '**/heat-map-ward-switch.spec.ts', '**/heat-map-free-mesh.spec.ts', '**/height-review-flag.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
