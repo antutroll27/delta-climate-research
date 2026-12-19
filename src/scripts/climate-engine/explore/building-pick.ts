@@ -33,6 +33,10 @@
 export interface ClipMatrix { readonly elements: ArrayLike<number> }
 
 export interface BuildingMeta {
+  /** Upper tiers start on the parent roof. */
+  readonly bottom?: number;
+  /** true on every part of a stepped-roof building (`?roofReview=1`): its `h` is the podium or a core, not the building's row height */
+  readonly stepped?: true;
   /** index into the ward's `b` rows — stable for the life of the ward */
   readonly idx: number;
   /** metres, as supplied (2.5 is Google's fill value, not a measurement) */
@@ -134,7 +138,7 @@ export function pickBuilding(
     for (let i = 0; i < n; i++) {
       const x = b.ring[i * 2], z = b.ring[i * 2 + 1];
       const pr = projectWard(mat, x, b.h, z, wCss, hCss);
-      const pb = projectWard(mat, x, 0, z, wCss, hCss);
+      const pb = projectWard(mat, x, b.bottom ?? 0, z, wCss, hCss);
       if (pr.w <= 0 || pb.w <= 0) { behind = true; break; }
       roof.push(pr.x, pr.y); base.push(pb.x, pb.y);
       if (pr.depth < depth) depth = pr.depth;

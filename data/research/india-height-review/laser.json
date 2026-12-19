@@ -1,0 +1,84 @@
+{
+  "hyderabad": {
+    "ameerpet-punjagutta": {
+      "matched": 22,
+      "unmatched": 0,
+      "below_or_at_40": 22,
+      "above_40": 0,
+      "fallback": 0
+    },
+    "financial-district": {
+      "matched": 31,
+      "unmatched": 0,
+      "below_or_at_40": 23,
+      "above_40": 8,
+      "fallback": 1
+    },
+    "gachibowli-iiit": {
+      "matched": 9,
+      "unmatched": 0,
+      "below_or_at_40": 9,
+      "above_40": 0,
+      "fallback": 0
+    },
+    "hitec-madhapur": {
+      "matched": 28,
+      "unmatched": 0,
+      "below_or_at_40": 23,
+      "above_40": 5,
+      "fallback": 0
+    },
+    "hussain-sagar": {
+      "matched": 3,
+      "unmatched": 2,
+      "below_or_at_40": 3,
+      "above_40": 0,
+      "fallback": 1
+    },
+    "jubilee-hills": {
+      "matched": 52,
+      "unmatched": 0,
+      "below_or_at_40": 52,
+      "above_40": 0,
+      "fallback": 2,
+      "median_absolute_difference_m": 2.67,
+      "within_5m_pct": 75.0
+    },
+    "kokapet-neopolis": {
+      "matched": 23,
+      "unmatched": 0,
+      "below_or_at_40": 19,
+      "above_40": 4,
+      "fallback": 0
+    },
+    "moosapet-erragadda": {
+      "matched": 3,
+      "unmatched": 0,
+      "below_or_at_40": 3,
+      "above_40": 0,
+      "fallback": 0
+    }
+  },
+  "kolkata": {
+    "ballygunge": {
+      "usable_passes": 11,
+      "excluded": {
+        "ballygunge-20200722-0416.json": "missing or rejected on re-extraction"
+      },
+      "eligible_roofs": 16,
+      "status": "coverage check only"
+    },
+    "baruipur": {
+      "usable_passes": 12,
+      "excluded": {},
+      "eligible_roofs": 2,
+      "status": "coverage check only"
+    },
+    "barrackpore": {
+      "usable_passes": 7,
+      "excluded": {},
+      "eligible_roofs": 1,
+      "status": "coverage check only"
+    }
+  }
+}

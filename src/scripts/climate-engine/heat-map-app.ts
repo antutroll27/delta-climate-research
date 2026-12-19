@@ -80,9 +80,10 @@ import { OPEN_AREA_EVENT, type OpenAreaDetail } from './shell/console-shell.ts';
 import { SELECT_SYNC_EVENT } from './shell/select-field.ts';
 import { isLayerId, type LayerId } from './scope/layers.ts';
 import { resolve, costsOrNull, currencyCostsOrNull, capitalOrNone } from './scope/resolve.ts';
-import { titleFit } from './v2/area-facts.ts';
+import { titleFit } from './v2/title-fit.ts';
 import { heatAccuracyClaim, heightsNote } from './scope/accuracy-claim.ts';
-import { floorsApproximate, floorsHeader, heightCardHtml, parseBuildingNames, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type HeightProvenance } from './scope/height-provenance.ts';
+import { currentRecordHtml, currentRecordsOf, documentedRecordFor, evidenceLineHtml, floorsApproximate, floorsHeader, heightCardHtml, parseBuildingNames, parseCurrentInventory, parseHeightProvenance, showFloorsRow, shownBand, sourceOf, sourcedFloors, type CurrentRecord, type HeightProvenance } from './scope/height-provenance.ts';
+import currentHeightsJson from './scope/heights-current.json';
 import { heightBadgeLabel, hyderabadHeightsNote, canopyDateSentence } from '../../data/hyderabad-copy.ts';
 import { areaPageTitle, areaPageDescription } from './scope/page-meta.ts';
 import { areaOgFile, areaOgAlt } from '../../data/og-paths.ts';
@@ -176,6 +177,9 @@ const wardOf = (key: AreaKey): Ward => WARDS[splitKey(key).area]!;
  * link starts emitting a full key on its own.
  */
 const areaOf = (key: AreaKey): string => splitKey(key).area;
+
+/** `?heightReview=1`: the experimental height-evidence lines on Hyderabad's building card. URL-only, never persisted (as `?roofReview=1`); off, nothing below it runs. */
+const HEIGHT_REVIEW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('heightReview') === '1';
 
 /**
  * The city's park-cooling radius and fallback air temperature, and the country's
@@ -537,6 +541,8 @@ export function mountHeatMap(): () => void {
   /* The per-building height provenance of the OPEN area (`hs` / `hb`, scope/height-provenance.ts): null for every area whose file
      carries none, which is every area but Hyderabad's, and the card then prints what it always has. */
   let heightProv: HeightProvenance | null = null;
+  /* `?heightReview=1` only: the open area's CURRENT-inventory records by row index (scope/heights-current.json); null otherwise. */
+  let heightCurrent: ReadonlyMap<number, CurrentRecord> | null = null;
   /* The OPEN area's building names (`bNames`, parseBuildingNames): empty for every file that carries none. */
   const NO_NAMES: ReadonlyMap<number, string> = new Map();
   let buildingNames: ReadonlyMap<number, string> = NO_NAMES;
@@ -980,6 +986,12 @@ export function mountHeatMap(): () => void {
       hCell.removeAttribute('data-heights-badge');
       const own = heightsNote(resolve(state.ward).city.id);
       if (own !== null) hCell.setAttribute('title', own); else hCell.removeAttribute('title');
+    }
+    if (HEIGHT_REVIEW && heightProv) {
+      const evidence = evidenceLineHtml(heightProv, b.idx);
+      if (evidence !== null) hCell?.insertAdjacentHTML('beforeend', evidence);
+      const newer = documentedRecordFor(heightCurrent, b);
+      if (newer !== undefined) hCell?.insertAdjacentHTML('beforeend', currentRecordHtml(newer, b.h));
     }
     /* Provenance cities (Hyderabad): the row shows ONLY on a `floors` row whose file exports the count (`hFloors`), and prints that
        count, never h / 3.2 (QA M3). Every other city prints h / 3.2 as it always has; no `hidden` is ever set there. */
@@ -2989,6 +3001,7 @@ export function mountHeatMap(): () => void {
     /* A malformed provenance block is a data defect the artefact test refuses; at runtime it must not take the ward down. */
     try { heightProv = parseHeightProvenance(d, d.b.length); } catch (e) { console.warn(e); heightProv = null; }
     try { buildingNames = parseBuildingNames(d, d.b.length); } catch (e) { console.warn(e); buildingNames = NO_NAMES; }
+    if (HEIGHT_REVIEW) { try { heightCurrent = currentRecordsOf(parseCurrentInventory(currentHeightsJson), areaOf(name), d.b); } catch (e) { console.warn(e); heightCurrent = null; } }
     registry = buildRegistry(d.b);
     paintSolarWard();
     paintAir();
@@ -3041,7 +3054,7 @@ export function mountHeatMap(): () => void {
 
     setHTML('pname', w.name); setText('pzone', w.zone);
     setText('coord', formatLatLon(w.lat, w.lon, ' · ', 3));
-    { const fit = titleFit(w.name.replace(/<[^>]+>/g, '')); const pn = el('pname'); if (pn) { if (fit) pn.dataset.fit = fit; else delete pn.dataset.fit; } }   // the title card's long-name rule (v2/area-facts.ts)
+    { const fit = titleFit(w.name.replace(/<[^>]+>/g, '')); const pn = el('pname'); if (pn) { if (fit) pn.dataset.fit = fit; else delete pn.dataset.fit; } }   // the title card's long-name rule (v2/title-fit.ts)
     /* THE WARD'S COUNT FIRST, the drawn count beside it: with a polygon, most of the
        buildings on screen are the neighbours' and are there as context. */
     setText('bcount', wardMask

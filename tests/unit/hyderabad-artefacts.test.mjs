@@ -376,10 +376,19 @@ const states = (text, n) => {
   const num = String.raw`(?<![\d.])${n}(?![\d]|\.\d)` + (n < WORDS.length ? String.raw`|\b${WORDS[n]}` : '');
   return new RegExp(String.raw`(?:${num})[\s\-]*${FLOOR}`, 'i').test(text) || (n > 1 && new RegExp(String.raw`\bG\s*\+\s*${n - 1}(?![\d])`).test(text));
 };
-const statesHeight = (text, h) => [...text.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)\s*(m\b|metres?|meters?|ft\b|feet|foot)/g)].some((m) => {
-  const v = m[2].startsWith('m') ? Number(m[1]) : Math.round(Number(m[1]) * 0.3048 * 10) / 10;
-  return Math.abs(v - h) < 0.05 && (/\b(?:roof|height|tall|high)\w*\W+(?:\w+\W+){0,3}$/i.test(text.slice(0, m.index))
-    || /^\s*(?:tall|high)\b/i.test(text.slice(m.index + m[0].length)));
+/* A hyphenated number ("86-metre") states a height only when tall / high follows it, optionally after a parenthetical feet figure that agrees
+   within a foot; a spaced number also counts after roof / height / tall / high. */
+const statesHeight = (text, h) => [...text.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)([\s-]*)(m\b|metres?|meters?|ft\b|feet|foot)/g)].some((m) => {
+  const v = m[3].startsWith('m') ? Number(m[1]) : Math.round(Number(m[1]) * 0.3048 * 10) / 10;
+  if (Math.abs(v - h) >= 0.05) return false;
+  let rest = text.slice(m.index + m[0].length);
+  const paren = /^\s*\(\s*(\d+(?:\.\d+)?)[\s-]*(?:feet|ft|foot)\s*\)/i.exec(rest);
+  if (paren) {
+    if (Math.abs(Number(paren[1]) * 0.3048 - h) > 0.3048) return false;
+    rest = rest.slice(paren[0].length);
+  }
+  return /^-?\s*(?:tall|high)\b(?!-\w)/i.test(rest)
+    || (!m[2].includes('-') && /\b(?:roof|height|tall|high)\w*\W+(?:\w+\W+){0,3}$/i.test(text.slice(0, m.index)));
 });
 test('buildings: the quote check refuses a number the quote does not say of the building (Fable re-check S-2)', () => {
   const tcs = 'The centre has been set up in 11 acres (45,000 m2) of land, with a built-up area around 320,000 sq ft (9 floors).';
@@ -388,6 +397,11 @@ test('buildings: the quote check refuses a number the quote does not say of the 
   const rv = 'Phase I - Rainbow Vistas, a 15-storeyed township, is already constructed and is just 4 kms away from Hi-Tec City';
   assert.ok(!states(tcs, 11) && !states(cont, 50) && !statesHeight(hmrl, 28.0) && !states(rv, 4), "Fable's four wrong numbers");
   assert.ok(states(tcs, 9) && states(cont, 18) && statesHeight(hmrl, 34.1) && states(rv, 15) && states('The 20-floor building', 20) && states('G+9', 10));
+  for (const t of ['a high-rise with an 86-metre-wide podium', 'next to the tall tower beside the 86-metre podium', 'its height dwarfs the 86-metre road',
+    'roof garden with an 86-metre running track', '86-metre (900-feet) tall', 'the roof of the 86 metre (900 feet) tower']) assert.ok(!statesHeight(t, 86), t);
+  for (const t of ['at the gleaming new 86-metre (282-feet) tall office building', 'an 86-metre tall tower', 'an 86-metre-tall tower', '86 metres high',
+    'a height of 86 m']) assert.ok(statesHeight(t, 86), t);
+  assert.ok(!statesHeight('86 m from the gate', 86));
 });
 test('buildings: every cited height has a recorded quote that states the number it ships', () => {
   let quoted = 0;

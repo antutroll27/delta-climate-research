@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "sources": [
+  {
+   "class": "declared",
+   "grandfathered": [],
+   "id": "declared-web",
+   "indiaThreshold": "coarser",
+   "legalReview": "not-needed",
+   "licenceQuote": "cite facts per document with a link; no bulk copy of the documents (height-review datasets/REPORT.md: developer pages, news reports)",
+   "restriction": "fact-citation",
+   "storedInIndia": false
+  },
+  {
+   "class": "measured",
+   "grandfathered": [],
+   "id": "gedi-l2a",
+   "indiaThreshold": "mixed-axis",
+   "legalReview": "requested",
+   "licenceQuote": "NASA/LP DAAC open data",
+   "restriction": "open",
+   "storedInIndia": false
+  },
+  {
+   "class": "measured",
+   "grandfathered": [
+    [
+     "data/cities/hyderabad/icesat2-roofs.json",
+     "8b4d0c41ef38b2e7a4527e36823f5750c9070f69c8bdcef0ba993c025cd300a6"
+    ],
+    [
+     "data/cities/hyderabad/icesat2-ground.json",
+     "be53c25ae0611d5f4b2334fee1a94cd02cf77ef87481e1c46de3f565dc53db4f"
+    ]
+   ],
+   "id": "icesat2-atl03-v007",
+   "indiaThreshold": "mixed-axis",
+   "legalReview": "requested",
+   "licenceQuote": "NASA open data",
+   "restriction": "open",
+   "storedInIndia": false
+  },
+  {
+   "class": "declared",
+   "grandfathered": [],
+   "id": "municipal",
+   "indiaThreshold": "coarser",
+   "legalReview": "requested",
+   "licenceQuote": "none stated on the PDFs",
+   "restriction": "fact-citation",
+   "storedInIndia": false
+  },
+  {
+   "class": "modelled",
+   "grandfathered": [],
+   "id": "ob25d-temporal-2023",
+   "indiaThreshold": "coarser",
+   "legalReview": "not-needed",
+   "licenceQuote": "CC BY 4.0 or ODbL 1.0 at the user's election",
+   "restriction": "attribution",
+   "storedInIndia": false
+  },
+  {
+   "class": "declared",
+   "grandfathered": [],
+   "id": "osm-tags",
+   "indiaThreshold": "coarser",
+   "legalReview": "requested",
+   "licenceQuote": "The data is made available under ODbL.",
+   "restriction": "share-alike",
+   "storedInIndia": false
+  }
+ ]
+}

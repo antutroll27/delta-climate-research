@@ -1,0 +1,505 @@
+{
+ "bandRule": "a pair belongs to the band lo < independent value <= hi; the last band has no hi",
+ "baseline": "hyd-2023.1",
+ "cells": [
+  {
+   "area": "all",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": [
+    -1.5,
+    -0.3
+   ],
+   "medianAbsDiff": 2.74,
+   "medianDiff": -0.91,
+   "n": 152,
+   "reason": null,
+   "reported": true,
+   "within5m": 0.75
+  },
+  {
+   "area": "all",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 16,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "all",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 2,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "ameerpet-punjagutta",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 22,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "ameerpet-punjagutta",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "ameerpet-punjagutta",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "financial-district",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 22,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "financial-district",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 9,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "financial-district",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "gachibowli-iiit",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 9,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "gachibowli-iiit",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "gachibowli-iiit",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "hitec-madhapur",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 23,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "hitec-madhapur",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 5,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "hitec-madhapur",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "hussain-sagar",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 4,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "hussain-sagar",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "hussain-sagar",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "jubilee-hills",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": [
+    -2.49,
+    -0.11
+   ],
+   "medianAbsDiff": 2.67,
+   "medianDiff": -0.78,
+   "n": 50,
+   "reason": null,
+   "reported": true,
+   "within5m": 0.76
+  },
+  {
+   "area": "jubilee-hills",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "jubilee-hills",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "kokapet-neopolis",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 19,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "kokapet-neopolis",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 2,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "kokapet-neopolis",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 2,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "moosapet-erragadda",
+   "band": [
+    0.0,
+    40.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 3,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "moosapet-erragadda",
+   "band": [
+    40.0,
+    94.0
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  },
+  {
+   "area": "moosapet-erragadda",
+   "band": [
+    94.0,
+    null
+   ],
+   "ci90": null,
+   "medianAbsDiff": null,
+   "medianDiff": null,
+   "n": 0,
+   "reason": "fewer than 30 pairs: count only",
+   "reported": false,
+   "within5m": null
+  }
+ ],
+ "excluded": [
+  {
+   "key": "icesat2:117",
+   "reason": "not-modelled-rung"
+  },
+  {
+   "key": "icesat2:145",
+   "reason": "not-modelled-rung"
+  },
+  {
+   "key": "icesat2:27",
+   "reason": "not-modelled-rung"
+  },
+  {
+   "key": "icesat2:83",
+   "reason": "not-modelled-rung"
+  }
+ ],
+ "limitations": [
+  "icesat2-roofs.json carries no per-row observation date",
+  "a 2019 laser pass predates the 2023 model epoch",
+  "comparison on sampled tracks, not a per-building accuracy",
+  "the 0 to 40 m comparison is in-sample: the same ICESat-2 roof data was used when the height rule was fitted (fit_max_m 40), so it is not an independent test of the model",
+  "new laser acquisitions are blocked by the compliance gate pending legal review"
+ ],
+ "manifest": {
+  "bands": [
+   [
+    0.0,
+    40.0
+   ],
+   [
+    40.0,
+    94.0
+   ],
+   [
+    94.0,
+    null
+   ]
+  ],
+  "baseline": "hyd-2023.1",
+  "inputs": [
+   {
+    "path": "data/cities/hyderabad/ameerpet-punjagutta-buildings.json",
+    "role": "model",
+    "sha256": "76b1ce32ffc344f495ab930a6e6c55945e2ef6900593c1b347dfbd4c62f0f981",
+    "source": "ob25d-temporal-2023"
+   },
+   {
+    "path": "data/cities/hyderabad/financial-district-buildings.json",
+    "role": "model",
+    "sha256": "6f7c8b7613a6fb2b38aaa35e83a8c616131ec7135fd1a236ea9a5374a741b483",
+    "source": "ob25d-temporal-2023"
+   },
+   {
+    "path": "data/cities/hyderabad/gachibowli-iiit-buildings.json",
+    "role": "model",
+    "sha256": "8eb617cbe72e76798c29731ce84b7e04edb6f1b01beec755ddcbb2ee4a7cf5b7",
+    "source": "ob25d-temporal-2023"
+   },
+   {
+    "path": "data/cities/hyderabad/heights/current.json",
+    "role": "independent",
+    "sha256": "53489855edf6164eec582660bc1614f80a0a7733fcc2220093c359a7145f29b5",
+    "source": "current-inventory"
+   },
+   {
+    "path": "data/cities/hyderabad/heights/source-terms.json",
+    "role": "terms",
+    "sha256": "e5f14bc1be0231cdf24b0d4ef6a005e76ee51e69fffe70d4f056fd54ef4dac60",
+    "source": "source-terms"
+   },
+   {
+    "path": "data/cities/hyderabad/hitec-madhapur-buildings.json",
+    "role": "model",
+    "sha256": "03faec26e44a8609a99a32bef07b3d3f11d59dcce7b1324a199f60b0e41e8806",
+    "source": "ob25d-temporal-2023"
+   },
+   {
+    "path": "data/cities/hyderabad/hussain-sagar-buildings.json",
+    "role": "model",
+    "sha256": "93ad854ff85c4611fe3541b5aabb2a3418c707b287a3a9358cda3b1ceaa0d58a",
+    "source": "ob25d-temporal-2023"
+   },
+   {
+    "path": "data/cities/hyderabad/icesat2-roofs.json",
+    "role": "independent",
+    "sha256": "8b4d0c41ef38b2e7a4527e36823f5750c9070f69c8bdcef0ba993c025cd300a6",
+    "source": "icesat2-atl03-v007"
+   },
+   {
+    "path": "data/cities/hyderabad/jubilee-hills-buildings.json",
+    "role": "model",
+    "sha256": "a209daebca0c98e89cf1172281fd0bb9933c223240c1582543029fb6b914328c",
+    "source": "ob25d-temporal-2023"
+   },
+   {
+    "path": "data/cities/hyderabad/kokapet-neopolis-buildings.json",
+    "role": "model",
+    "sha256": "4466e446ee48f79f7ee2da986d314be24d6a1c39aa56884fc4f40dd6b1132974",
+    "source": "ob25d-temporal-2023"
+   },
+   {
+    "path": "data/cities/hyderabad/moosapet-erragadda-buildings.json",
+    "role": "model",
+    "sha256": "997631682a03dfb44506feff6223200a23aff88c917e1176bf5031f26f098e76",
+    "source": "ob25d-temporal-2023"
+   }
+  ],
+  "minN": 30,
+  "schema": 1
+ },
+ "minN": 30,
+ "pairs": 170,
+ "schema": 1
+}

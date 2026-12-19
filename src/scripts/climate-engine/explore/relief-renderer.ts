@@ -31,7 +31,8 @@ import { contactAoTexture, displayColor, HAZE_GLSL, makeContactAO, srgbLinear } 
 import { decodeBuildingModel, fetchBuildingModelBytes, hasBuildingModel, type LandmarkNode } from './building-model.ts';
 import { releaseCpuCopyAfterUpload } from './gpu-resident.ts';
 import { G_RANGE_M, H_RANGE_M } from '../streaming/prism-mesh.ts';
-import { buildRegistry, pickBuilding, projectWard, type BuildingMeta } from './building-pick.ts';
+import { roofParts, roofRegistry, steppedRoof } from './roof-parts.ts';
+import { pickBuilding, projectWard, type BuildingMeta } from './building-pick.ts';
 import { ARCHITECTURAL_FACADE_GLSL } from './architectural-facade.ts';
 import { SOLAR_ROOF_GLSL } from './solar-roof-material.ts';
 import {
@@ -132,6 +133,8 @@ export class ThreeReliefRenderer implements ReliefRenderer {
   private boundary: ReliefWardBundle['boundary'] = null;
   private ward: ReliefWardBundle | null = null;
   private registry: BuildingMeta[] = [];
+  private profiles: ReturnType<typeof roofParts> = new Map();
+  private reviewLabel?: HTMLElement;
   private disposed = false;
   /** The canvas whose context events `onGlLost` / `onGlRestored` watch, and whether it is lost now. */
   private glCanvas: HTMLCanvasElement | null = null;
@@ -273,7 +276,17 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     this.ward = bundle;
     this.solarRoofId = null;
     this.resetRoofReveal();
-    this.registry = buildRegistry(bundle.wardData.b);
+    const review = typeof location !== 'undefined' && new URLSearchParams(location.search).get('roofReview') === '1';
+    this.profiles = roofParts(bundle.wardId, bundle.wardData.b, review);
+    this.registry = roofRegistry(bundle.wardData.b, this.profiles);
+    this.reviewLabel?.remove();
+    if (review && this.profiles.size) {
+      const tag = document.createElement('div');
+      tag.textContent = 'Roof preview · ' + this.profiles.size + (this.profiles.size === 1 ? ' estimate' : ' estimates') + ' · Analysis unchanged';
+      tag.style.cssText = 'position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:7px 13px;border-radius:15px;background:#092326;color:#ffe099;z-index:4;pointer-events:none;font:500 12px system-ui;text-align:center';
+      this.options.map.getContainer().appendChild(tag);
+      this.reviewLabel = tag;
+    }
     this.modelTransform = { ...bundle.mercatorOrigin, frame: bundle.frame };
     this.size.value = bundle.wardData.sizeM;
     this.boundary = bundle.boundary;
@@ -517,6 +530,7 @@ export class ThreeReliefRenderer implements ReliefRenderer {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.reviewLabel?.remove();
     this.resetRoofReveal();
     this.unwatchPhone();
     this.glCanvas?.removeEventListener('webglcontextlost', this.onGlLost);
@@ -836,7 +850,8 @@ export class ThreeReliefRenderer implements ReliefRenderer {
 
   /** The extrusion path, unchanged — the only city Kolkata has ever drawn. */
   private installExtrusion(bundle: ReliefWardBundle): void {
-    if (bundle.prepared) { this.installPrepared(bundle.prepared); return; }
+    // Worker meshes encode one prism per row and cannot represent stepped roofs.
+    if (bundle.prepared && !this.profiles.size) { this.installPrepared(bundle.prepared); return; }
     const merged = this.extrudeBuildings(bundle);
     if (!merged || !this.scene) return;
     this.city = new THREE.Mesh(merged, this.facade);
@@ -920,38 +935,48 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     for (const [row, building] of bundle.wardData.b.entries()) {
       const shape = new THREE.Shape(); shape.moveTo(building[1], -building[2]);
       for (let index = 3; index < building.length; index += 2) shape.lineTo(building[index], -building[index + 1]);
-      let geometry: THREE.ExtrudeGeometry;
-      try { geometry = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.6, building[0] - 1.4), bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.55, bevelSegments: 1 }); }
-      catch { try { geometry = new THREE.ExtrudeGeometry(shape, { depth: building[0], bevelEnabled: false }); } catch { continue; } }
-      geometry.rotateX(-Math.PI / 2);
+      const profile = this.profiles.get(row);
+      let volumes: { mesh: THREE.ExtrudeGeometry; top: number }[];
+      try {
+        volumes = profile ? steppedRoof(shape, profile) : [{
+          mesh: new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.6, building[0] - 1.4), bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.55, bevelSegments: 1 }),
+          top: building[0],
+        }];
+      } catch {
+        try { volumes = [{mesh: new THREE.ExtrudeGeometry(shape, { depth: building[0], bevelEnabled: false }), top: building[0]}]; }
+        catch { continue; }
+      }
       const delay = Math.min(1, Math.hypot(building[1], building[2]) / half) * 0.72 + M.noise01(building[2], building[1]) * 0.28;
       let cx = 0, cz = 0; const points = (building.length - 1) / 2;
       for (let index = 1; index < building.length; index += 2) { cx += building[index]; cz += building[index + 1]; }
       cx /= points; cz /= points;
       const elevation = terrainDrawAt(bundle.terrain, cx, cz);
-      if (elevation) geometry.translate(0, elevation, 0);
-      const vertices = geometry.attributes.position.count;
-      const delays = new Float32Array(vertices); delays.fill(delay);
-      const heights = new Float32Array(vertices); heights.fill(building[0]);
-      const centres = new Float32Array(vertices * 2);
-      for (let vertex = 0; vertex < vertices; vertex++) { centres[vertex * 2] = cx; centres[vertex * 2 + 1] = cz; }
-      geometry.setAttribute('aDelay', new THREE.BufferAttribute(delays, 1));
-      geometry.setAttribute('aH', new THREE.BufferAttribute(heights, 1));
-      geometry.setAttribute('aCtr', new THREE.BufferAttribute(centres, 2));
-      // These untextured extrusions already allocate UVs. Carry the row's two
-      // solar values there, keeping the vertex count and upload size unchanged.
-      if (bundle.solarUV) {
-        const uv = geometry.attributes.uv;
-        const x = bundle.solarUV[row * 2], y = bundle.solarUV[row * 2 + 1];
-        for (let j = 0; j < vertices; j++) uv.setXY(j, x, y);
+      for (const { mesh: geometry, top } of volumes) {
+        geometry.rotateX(-Math.PI / 2);
+        if (elevation) geometry.translate(0, elevation, 0);
+        const vertices = geometry.attributes.position.count;
+        const delays = new Float32Array(vertices); delays.fill(delay);
+        const heights = new Float32Array(vertices); heights.fill(top);
+        const centres = new Float32Array(vertices * 2);
+        for (let vertex = 0; vertex < vertices; vertex++) { centres[vertex * 2] = cx; centres[vertex * 2 + 1] = cz; }
+        geometry.setAttribute('aDelay', new THREE.BufferAttribute(delays, 1));
+        geometry.setAttribute('aH', new THREE.BufferAttribute(heights, 1));
+        geometry.setAttribute('aCtr', new THREE.BufferAttribute(centres, 2));
+        // These untextured extrusions already allocate UVs. Carry the row's two
+        // solar values there, keeping the vertex count and upload size unchanged.
+        if (bundle.solarUV) {
+          const uv = geometry.attributes.uv;
+          const x = bundle.solarUV[row * 2], y = bundle.solarUV[row * 2 + 1];
+          for (let j = 0; j < vertices; j++) uv.setXY(j, x, y);
+        }
+        /* Editorial look: the ground under the block, so contact shading is height
+           ABOVE GROUND rather than above sea level — on relief those differ by metres. */
+        if (!CLASSIC) geometry.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(vertices).fill(elevation), 1));
+        /* 1 for a building in the ward (or every building, without a boundary), 0 for
+           context: the editorial facade dims the context ones. Row-aligned, as `inWard` is. */
+        if (!CLASSIC) geometry.setAttribute('aIn', new THREE.BufferAttribute(new Float32Array(vertices).fill(inWard ? inWard[row] : 1), 1));
+        geometries.push(geometry);
       }
-      /* Editorial look: the ground under the block, so contact shading is height
-         ABOVE GROUND rather than above sea level — on relief those differ by metres. */
-      if (!CLASSIC) geometry.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(vertices).fill(elevation), 1));
-      /* 1 for a building in the ward (or every building, without a boundary), 0 for
-         context: the editorial facade dims the context ones. Row-aligned, as `inWard` is. */
-      if (!CLASSIC) geometry.setAttribute('aIn', new THREE.BufferAttribute(new Float32Array(vertices).fill(inWard ? inWard[row] : 1), 1));
-      geometries.push(geometry);
     }
     const merged = mergeGeometries(geometries, false);
     geometries.forEach((geometry) => geometry.dispose());

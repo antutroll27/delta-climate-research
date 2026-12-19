@@ -1,0 +1,1046 @@
+{
+ "baseline": "hyd-2023.1",
+ "byArea": {
+  "financial-district": {
+   "dismissed": 0,
+   "supported": 0,
+   "suspected": 24
+  },
+  "hitec-madhapur": {
+   "dismissed": 0,
+   "supported": 0,
+   "suspected": 13
+  },
+  "kokapet-neopolis": {
+   "dismissed": 2,
+   "supported": 0,
+   "suspected": 11
+  },
+  "moosapet-erragadda": {
+   "dismissed": 0,
+   "supported": 0,
+   "suspected": 5
+  }
+ },
+ "counts": {
+  "dismissed": 2,
+  "rows": 55,
+  "supported": 0,
+  "suspected": 53
+ },
+ "inputs": {
+  "data/research/height-review/saturation/raster-tail.csv": "194994824535207a87622be3b3fed9986626bcf07e5dd555604c8bee0b34b955",
+  "data/research/height-review/saturation/seeds.json": "2214de14ba358f56517d11c00ea895cafda57c4db8fd8bcfc2ba1db4d3a76312",
+  "data/research/india-height-review/investigations.csv": "fe26728175c0a5ec3763a157445e9b20f11b516d74b44e03da3400383f52fbc6"
+ },
+ "note": "A suspected row is a review lead, not a finding. No height in this file is applied to any shipped building.",
+ "raster": "OB 2.5D Temporal 2023-06-30, CC BY 4.0",
+ "rows": [
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 2732.6,
+   "max": 99.0,
+   "median": 92.5,
+   "overtureId": "70b46e4f-8a66-4451-b74e-61915353c8cc",
+   "p98": 98.5,
+   "primaryCause": null,
+   "shownH": 92.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 7153.2,
+   "max": 98.5,
+   "median": 90.5,
+   "overtureId": "aefc520f-9612-4273-a6e5-e35a2c9727f8",
+   "p98": 97.5,
+   "primaryCause": null,
+   "shownH": 90.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1947.6,
+   "max": 98.5,
+   "median": 90.5,
+   "overtureId": "ef827a0a-5f56-4aed-ab9c-03c228728fb5",
+   "p98": 98.0,
+   "primaryCause": null,
+   "shownH": 90.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1804.3,
+   "max": 98.0,
+   "median": 93.5,
+   "overtureId": "0ac56bc4-0290-4c56-afe0-447e0ccc47e8",
+   "p98": 97.5,
+   "primaryCause": null,
+   "shownH": 93.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1804.4,
+   "max": 98.0,
+   "median": 92.0,
+   "overtureId": "10bd470d-c62a-4f82-9a70-d97ed6805955",
+   "p98": 97.5,
+   "primaryCause": null,
+   "shownH": 92.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 50.9,
+   "max": 98.0,
+   "median": 96.0,
+   "overtureId": "493b9dc8-c46f-41f8-b5ea-0e73028596d3",
+   "p98": 97.5,
+   "primaryCause": null,
+   "shownH": 96.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1946.9,
+   "max": 98.0,
+   "median": 90.0,
+   "overtureId": "d1c7f694-7fa5-4fba-82b2-eae7640ee150",
+   "p98": 97.5,
+   "primaryCause": null,
+   "shownH": 90.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 2732.5,
+   "max": 98.0,
+   "median": 90.0,
+   "overtureId": "d33bf5f6-438d-41f4-88e8-f852942c0414",
+   "p98": 97.5,
+   "primaryCause": null,
+   "shownH": 90.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 38.7,
+   "max": 97.5,
+   "median": 95.5,
+   "overtureId": "29827c44-768a-404a-b4ca-d932557ffea0",
+   "p98": 97.0,
+   "primaryCause": null,
+   "shownH": 95.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 2732.1,
+   "max": 97.5,
+   "median": 92.0,
+   "overtureId": "47667cdc-2d43-4339-ad3c-8e03232f7180",
+   "p98": 97.0,
+   "primaryCause": null,
+   "shownH": 92.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 15358.0,
+   "max": 97.5,
+   "median": 46.5,
+   "overtureId": "7d89e65d-a9f6-4e54-80ec-d208faa942ab",
+   "p98": 95.5,
+   "primaryCause": null,
+   "shownH": 46.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 5684.1,
+   "max": 97.5,
+   "median": 79.5,
+   "overtureId": "859406de-52b4-48d0-87ae-1b72b62e1608",
+   "p98": 96.0,
+   "primaryCause": null,
+   "shownH": 79.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1436.5,
+   "max": 97.5,
+   "median": 88.5,
+   "overtureId": "8b9c7806-9fab-4563-addd-6962e48647c7",
+   "p98": 97.0,
+   "primaryCause": null,
+   "shownH": 88.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1433.3,
+   "max": 97.5,
+   "median": 88.0,
+   "overtureId": "9509946a-ba50-490e-9a6a-775bbaf0e1d2",
+   "p98": 97.0,
+   "primaryCause": null,
+   "shownH": 88.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max and p98 lie within 2.5 m of the 99.0 m raster ceiling and the ledger shows it complete in 2021",
+   "confidence": "low",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 2221.4,
+   "max": 97.5,
+   "median": 89.5,
+   "overtureId": "c462e072-096c-446e-8286-6ae6d107693f",
+   "p98": 96.5,
+   "primaryCause": "model-saturation",
+   "shownH": 89.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1778.4,
+   "max": 97.5,
+   "median": 93.5,
+   "overtureId": "d66c2fc6-be32-4b67-aa7e-d0501e5187da",
+   "p98": 97.5,
+   "primaryCause": null,
+   "shownH": 93.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 3092.2,
+   "max": 97.0,
+   "median": 88.0,
+   "overtureId": "1d4ba39a-a297-4883-a883-1af2a11fbd96",
+   "p98": 96.0,
+   "primaryCause": null,
+   "shownH": 88.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "moosapet-erragadda",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 151.7,
+   "max": 97.0,
+   "median": 95.5,
+   "overtureId": "3dc7ea88-2526-4eb5-b0b8-cac458698153",
+   "p98": 96.5,
+   "primaryCause": null,
+   "shownH": 95.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "median-high",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 7596.9,
+   "max": 97.0,
+   "median": 78.5,
+   "overtureId": "44363668-6041-49bf-b400-19e7c9a5ef0f",
+   "p98": 96.0,
+   "primaryCause": null,
+   "shownH": 78.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 4457.4,
+   "max": 97.0,
+   "median": 89.0,
+   "overtureId": "4e840d20-2516-4571-85c8-392f35330198",
+   "p98": 95.5,
+   "primaryCause": null,
+   "shownH": 89.0,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1871.2,
+   "max": 97.0,
+   "median": 88.5,
+   "overtureId": "b8f8744b-f2d1-435a-a89f-c222eea8256a",
+   "p98": 96.0,
+   "primaryCause": null,
+   "shownH": 88.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint max within 2 m of the 99.0 m ceiling; footprint p98 in the 94 m plateau; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 2732.6,
+   "max": 97.0,
+   "median": 87.5,
+   "overtureId": "c00082b9-e086-4e12-b3eb-530052d944ee",
+   "p98": 96.0,
+   "primaryCause": null,
+   "shownH": 87.5,
+   "signals": [
+    "at-ceiling",
+    "in-plateau",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint p98 in the 94 m plateau",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1092.6,
+   "max": 96.5,
+   "median": 88.5,
+   "overtureId": "2c8d3281-43d5-4893-b093-2cab6953fcf3",
+   "p98": 96.0,
+   "primaryCause": null,
+   "shownH": 88.5,
+   "signals": [
+    "in-plateau"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint p98 in the 94 m plateau; ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1753.8,
+   "max": 96.5,
+   "median": 80.0,
+   "overtureId": "ed766805-2078-4fad-8814-7a25ef153481",
+   "p98": 94.5,
+   "primaryCause": null,
+   "shownH": 80.0,
+   "signals": [
+    "in-plateau",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 213.8,
+   "max": 96.0,
+   "median": 51.0,
+   "overtureId": "0fd8408e-4799-4d8e-84fe-1f4039bddc5e",
+   "p98": 95.0,
+   "primaryCause": null,
+   "shownH": 51.0,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger median already 95 m in 2021 and flat to 2023, and footprint p98 sits in the soft taper; a low-rise part also pulls the median down",
+   "confidence": "low",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 1327.4,
+   "max": 96.0,
+   "median": 89.5,
+   "overtureId": "3a2550d3-1eda-4fb3-a8e2-3905e0a886f5",
+   "p98": 95.5,
+   "primaryCause": "model-saturation",
+   "shownH": 89.5,
+   "signals": [
+    "in-plateau",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1436.4,
+   "max": 96.0,
+   "median": 86.0,
+   "overtureId": "5b44fd53-cbd8-42fc-b2e2-881a136ed885",
+   "p98": 95.5,
+   "primaryCause": null,
+   "shownH": 86.0,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 5631.9,
+   "max": 96.0,
+   "median": 85.5,
+   "overtureId": "d70abb9f-e589-442a-9d78-7d76da1d563a",
+   "p98": 94.5,
+   "primaryCause": null,
+   "shownH": 85.5,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it absent in 2021, 65 m in 2022 and 89 m in 2023; p98 95.5 m is in the taper, so saturation cannot be excluded",
+   "confidence": "medium",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 1300.3,
+   "max": 96.0,
+   "median": 87.0,
+   "overtureId": "e3647669-a423-4b43-bbdc-9966cefd1257",
+   "p98": 95.5,
+   "primaryCause": "construction-date-mismatch",
+   "shownH": 87.0,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it absent in 2021 and rising from 32 m to 90 m by 2023, so it was still being built; p98 also sits in the soft taper",
+   "confidence": "medium",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 1082.1,
+   "max": 95.5,
+   "median": 86.0,
+   "overtureId": "10a9cab7-1a6e-411b-b6f4-0e521e426aa9",
+   "p98": 94.5,
+   "primaryCause": "construction-date-mismatch",
+   "shownH": 86.0,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "moosapet-erragadda",
+   "basis": "footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 199.1,
+   "max": 95.5,
+   "median": 54.25,
+   "overtureId": "157504d7-af1c-4fa8-acb9-ed71d90dd57a",
+   "p98": 94.0,
+   "primaryCause": null,
+   "shownH": 54.25,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1436.5,
+   "max": 95.5,
+   "median": 89.5,
+   "overtureId": "20d5844e-d20c-4803-9dad-62ae5543568b",
+   "p98": 95.0,
+   "primaryCause": null,
+   "shownH": 89.5,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 6402.7,
+   "max": 95.5,
+   "median": 70.0,
+   "overtureId": "5c2ba52a-edbc-4358-b031-ef5955f2b2b0",
+   "p98": 93.24,
+   "primaryCause": null,
+   "shownH": 70.0,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint p98 in the 94 m plateau; footprint median at or above 90 m; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 74.9,
+   "max": 95.5,
+   "median": 94.5,
+   "overtureId": "8afc0d24-4fcf-4721-a012-1740d05179d5",
+   "p98": 95.5,
+   "primaryCause": null,
+   "shownH": 94.5,
+   "signals": [
+    "in-plateau",
+    "median-high",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "footprint p98 in the 94 m plateau; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 160.6,
+   "max": 95.5,
+   "median": 52.0,
+   "overtureId": "d63679f8-1c26-4712-a2a4-92c3027d2af8",
+   "p98": 95.5,
+   "primaryCause": null,
+   "shownH": 52.0,
+   "signals": [
+    "in-plateau",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 5144.4,
+   "max": 95.0,
+   "median": 72.0,
+   "overtureId": "69280311-4bfc-45a4-b738-742fc956766a",
+   "p98": 93.0,
+   "primaryCause": null,
+   "shownH": 72.0,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "complete by 2021 and flat to 2023, with p98 at the same 94 m plateau as its two neighbours, 5 m under the ceiling",
+   "confidence": "low",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 474.8,
+   "max": 94.5,
+   "median": 89.0,
+   "overtureId": "bfd724ef-08ab-4e08-940d-dd28daef071d",
+   "p98": 94.0,
+   "primaryCause": "model-saturation",
+   "shownH": 89.0,
+   "signals": [
+    "in-plateau",
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 11011.0,
+   "max": 94.5,
+   "median": 68.5,
+   "overtureId": "d5533471-981a-4201-9246-2e9c465f8f00",
+   "p98": 93.0,
+   "primaryCause": null,
+   "shownH": 68.5,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 6945.7,
+   "max": 94.0,
+   "median": 67.0,
+   "overtureId": "140c35f2-a1f0-420c-b8ba-70835369e928",
+   "p98": 91.5,
+   "primaryCause": null,
+   "shownH": 67.0,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 5370.3,
+   "max": 94.0,
+   "median": 87.0,
+   "overtureId": "3f3122d6-319f-4b0d-bf6d-50cf7f3ac7c9",
+   "p98": 93.0,
+   "primaryCause": null,
+   "shownH": 87.0,
+   "signals": [
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger shows it built before the 2023 epoch",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 2886.9,
+   "max": 94.0,
+   "median": 84.0,
+   "overtureId": "5db6133a-1c33-48f4-bda9-4a93d59fe66e",
+   "p98": 92.5,
+   "primaryCause": null,
+   "shownH": 84.0,
+   "signals": [
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 5198.3,
+   "max": 94.0,
+   "median": 79.0,
+   "overtureId": "6f458b72-8bc4-4bd4-9607-9c1595a872ce",
+   "p98": 92.5,
+   "primaryCause": null,
+   "shownH": 79.0,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "moosapet-erragadda",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 177.7,
+   "max": 94.0,
+   "median": 61.5,
+   "overtureId": "7438a73f-06ef-4db1-a3fb-ccfa52fafb1f",
+   "p98": 92.0,
+   "primaryCause": null,
+   "shownH": 61.5,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "hitec-madhapur",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1580.0,
+   "max": 94.0,
+   "median": 88.5,
+   "overtureId": "7c3fb160-3f0b-4050-922c-2273bf1e6f63",
+   "p98": 93.0,
+   "primaryCause": null,
+   "shownH": 88.5,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 1037.0,
+   "max": 94.0,
+   "median": 81.75,
+   "overtureId": "a765d130-5719-480d-915d-4c8d9233f854",
+   "p98": 93.0,
+   "primaryCause": null,
+   "shownH": 81.75,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it complete in 2021 with p98 93 m; a low-rise part also pulls the median down; an earlier laser pass is held in the research notes and not used here",
+   "confidence": "medium",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 978.1,
+   "max": 94.0,
+   "median": 75.0,
+   "overtureId": "d07d3576-b401-45ce-ac74-a10d882a7d4a",
+   "p98": 93.0,
+   "primaryCause": "model-saturation",
+   "shownH": 75.0,
+   "signals": [],
+   "status": "suspected"
+  },
+  {
+   "area": "moosapet-erragadda",
+   "basis": "footprint median at or above 90 m; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 185.8,
+   "max": 94.0,
+   "median": 91.5,
+   "overtureId": "d6c1683f-91f8-4688-b495-a27b82d09c34",
+   "p98": 93.5,
+   "primaryCause": null,
+   "shownH": 91.5,
+   "signals": [
+    "median-high",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it complete in 2021 with p98 93.5 m in the soft plateau; an earlier laser pass is held in the research notes and not used here",
+   "confidence": "medium",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 948.4,
+   "max": 94.0,
+   "median": 81.0,
+   "overtureId": "da43ca50-da6f-4859-9941-512ae2efd160",
+   "p98": 93.5,
+   "primaryCause": "model-saturation",
+   "shownH": 81.0,
+   "signals": [
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "financial-district",
+   "basis": "screened on p98, max or median",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 3257.9,
+   "max": 94.0,
+   "median": 70.5,
+   "overtureId": "f5539f18-d19a-479f-8ff3-18e465fd9276",
+   "p98": 92.5,
+   "primaryCause": null,
+   "shownH": 70.5,
+   "signals": [],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "the 2022 reading dips below 2021 (model noise) and p98 is 91.5 m, 7.5 m under the ceiling; the cause is not settled",
+   "confidence": "low",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 982.9,
+   "max": 92.5,
+   "median": 83.0,
+   "overtureId": "edec4b5d-1d1b-4c4c-828d-8ac767775385",
+   "p98": 91.5,
+   "primaryCause": "undetermined",
+   "shownH": 83.0,
+   "signals": [
+    "built-before-epoch"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "moosapet-erragadda",
+   "basis": "footprint median at or above 90 m; ledger shows it still rising into 2023",
+   "confidence": null,
+   "evidence": "",
+   "footprintM2": 134.2,
+   "max": 92.0,
+   "median": 90.0,
+   "overtureId": "6ce67883-debc-45cf-a574-7239a6ea10f4",
+   "p98": 92.0,
+   "primaryCause": null,
+   "shownH": 90.0,
+   "signals": [
+    "median-high",
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger plateaus near 83 m for two epochs and p98 is 8 m under the ceiling; the cause is not settled",
+   "confidence": "low",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 982.8,
+   "max": 92.0,
+   "median": 82.0,
+   "overtureId": "ed723f5c-41a7-489a-8c3a-b2f701582776",
+   "p98": 91.0,
+   "primaryCause": "undetermined",
+   "shownH": 82.0,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger plateaus near 82 m for two epochs and p98 is 8.5 m under the ceiling; the cause is not settled",
+   "confidence": "low",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 982.8,
+   "max": 90.5,
+   "median": 78.5,
+   "overtureId": "21c2dd52-d129-4978-a62f-3dd5ec78fd96",
+   "p98": 90.0,
+   "primaryCause": "undetermined",
+   "shownH": 78.5,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "suspected"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "ledger shows it absent in 2021 and at 85 m in 2023 with low coverage; p98 is 7 m under the ceiling, so it is not clipped",
+   "confidence": "medium",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 1300.1,
+   "max": 93.5,
+   "median": 84.0,
+   "overtureId": "162e5b1c-d9b6-4089-98cd-6baca0c309d4",
+   "p98": 92.0,
+   "primaryCause": "construction-date-mismatch",
+   "shownH": 84.0,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "dismissed"
+  },
+  {
+   "area": "kokapet-neopolis",
+   "basis": "lowest ledger coverage of its four sibling towers, so it was the least finished at the epoch; p98 is 8 m under the ceiling",
+   "confidence": "medium",
+   "evidence": "docs/research/2026-12-19-twelve-towers-evidence.md",
+   "footprintM2": 1082.2,
+   "max": 92.0,
+   "median": 79.5,
+   "overtureId": "fcdcf3d9-cb34-4ddb-9913-dda3f22a001d",
+   "p98": 91.0,
+   "primaryCause": "construction-date-mismatch",
+   "shownH": 79.5,
+   "signals": [
+    "rising-2021-2023"
+   ],
+   "status": "dismissed"
+  }
+ ],
+ "schema": 1,
+ "thresholds": {
+  "atCeilingM": 97.0,
+  "ceilingM": 99.0,
+  "medianHighM": 90.0,
+  "plateauM": 94.0
+ }
+}
