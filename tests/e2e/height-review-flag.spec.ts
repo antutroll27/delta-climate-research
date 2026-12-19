@@ -63,6 +63,23 @@ async function openCard(page: Page, idx: number, name: string): Promise<void> {
   }).toPass({ timeout: 60_000, intervals: [500, 1_000, 2_000] });
 }
 
+/**
+ * Open the card and read its Height cell once BOTH the name and a digit in #bcH are there, re-opening until they are (the way
+ * heat-map-hyderabad.spec.ts does). Each read is one page.evaluate, and on the 2-CPU CI runner (SwiftShader, a second WebGL page
+ * alive) one such evaluate has taken 7-9 s to be answered, so it gets its own generous timeout instead of expect.poll's 5 s default,
+ * which a single answered-late evaluate could outlast with the cell already holding "8.4 m".
+ */
+async function openAndRead(page: Page, idx: number, name: string): Promise<CardRead> {
+  let cell: CardRead | undefined;
+  await expect(async () => {
+    await openCard(page, idx, name);
+    await expect.poll(async () => (await readCell(page)).html, { timeout: 30_000 }).toMatch(/\d/);
+    cell = await readCell(page);
+    expect(cell.html).toMatch(/\d/);
+  }).toPass({ timeout: 150_000, intervals: [500, 1_000, 2_000] });
+  return cell as CardRead;
+}
+
 /** Open the area and wait for its building count (one reload on a lost WebGL context, annotated, as heat-map-hyderabad.spec.ts does). */
 async function boot(page: Page, path: string): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
@@ -188,16 +205,14 @@ test.describe('height review flag, desktop', () => {
     expect(KOLKATA_IDX).toBeGreaterThanOrEqual(0);
     await watchContextLoss(page);
     await boot(page, KOLKATA);
-    await openCard(page, KOLKATA_IDX, title(KOLKATA_FILE, KOLKATA_IDX));
-    await expect.poll(async () => (await readCell(page)).html).toMatch(/\d/);
-    const off = await readCell(page);
+    const off = await openAndRead(page, KOLKATA_IDX, title(KOLKATA_FILE, KOLKATA_IDX));
+    /* The unflagged page has given what it was opened for: close it, so two WebGL pages never compete for the runner's one software renderer. */
+    await page.close();
 
     const on = await page.context().newPage();
     await watchContextLoss(on);
     await boot(on, `${KOLKATA}?heightReview=1`);
-    await openCard(on, KOLKATA_IDX, title(KOLKATA_FILE, KOLKATA_IDX));
-    await expect.poll(async () => (await readCell(on)).html).toMatch(/\d/);
-    const flagged = await readCell(on);
+    const flagged = await openAndRead(on, KOLKATA_IDX, title(KOLKATA_FILE, KOLKATA_IDX));
     expect(flagged.lines, 'zero review lines on Kolkata').toEqual([]);
     expect(flagged.html, 'the Height cell is byte-identical').toBe(off.html);
     expect(flagged.pageHas).toBe(0);
