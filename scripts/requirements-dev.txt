@@ -25,9 +25,9 @@ types-requests==2.33.0.20260712
 # 2.0 JSON Schema; jsonschema ships no py.typed, so its stubs come from here.
 types-jsonschema==4.26.0.20260518
 
-# h5py, pyarrow, fsspec — NO STUB PACKAGES EXIST on PyPI, and none of the three
+# h5py and fsspec — NO STUB PACKAGES EXIST on PyPI, and neither
 # ships a py.typed marker. They are NOT listed here as packages: this file is the
-# type-checking toolchain, and all three are runtime dependencies installed
+# type-checking toolchain, and both are runtime dependencies installed
 # alongside rasterio/shapely/scipy.
 #
 # SUPERSEDED 2026-08-10. This note used to say fetch-icesat2.py carried "one

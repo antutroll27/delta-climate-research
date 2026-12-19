@@ -28,7 +28,6 @@ Pillow==12.3.0
 requests==2.32.3
 h5py==3.16.0
 fsspec==2024.9.0
-pyarrow==19.0.0
 duckdb==1.5.5
 earthengine-api==1.7.37
 matplotlib==3.11.1
