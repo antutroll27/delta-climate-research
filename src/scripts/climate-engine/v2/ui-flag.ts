@@ -6,8 +6,6 @@
  * The inline script is a string built HERE so every key is spelled once, exactly as shell/layout-state.ts does for LAYOUT_PREPAINT. V2Prefs.astro embeds it with `set:html`
  * as the FIRST child of each v2 root, so it runs before any child is parsed and a stored Light/Glass choice is on the root before the first paint.
  */
-export const UI_ATTR = 'data-ui';
-
 export const V2_KEYS = Object.freeze({
   theme: 'obos:v2:theme',
   cards: 'obos:v2:cards',

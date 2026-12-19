@@ -63,10 +63,6 @@ export function sheetByCode(code: string): SheetRow | undefined {
   return BY_CODE.get(code);
 }
 
-export function sheetByAreaId(areaId: string): SheetRow | undefined {
-  return BY_AREA_ID.get(areaId);
-}
-
 /** The registry key of a shipping sheet: `nl/amsterdam/ams-f4`, or `nl/amsterdam/canal-ring` for E4. */
 export function sheetKey(sheet: SheetRow): AreaKey {
   return `${COUNTRY}/${TILED_CITY}/${sheet.id}` as AreaKey;

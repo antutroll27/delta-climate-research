@@ -200,5 +200,3 @@ export function stacItem(w: Ward, p: Product) {
     assets: assetsFor(w, p),
   };
 }
-
-export const ITEM_IDS = (wards: readonly Ward[]) => wards.flatMap((w) => PRODUCTS.map((p) => `${w.id}-${p.id}`));

@@ -33,7 +33,7 @@ import { AMSTERDAM_SHEET_LATTICE as LATTICE } from '../../../data/sheets/amsterd
 import {
   STAGE_LABEL, TILE_STAGES, stagesApplicable, createLoaderModel, nextLoaderWakeMs, progressOf, retryEventOf, riseValue, areaLabel, areaParts, areaDetail, stageValue, parseAreaNames,
   showsPlate, showsRise, showsSweep, stagesOf,
-  type AreaNames, type LoaderOptions, type LoaderState, type RisePlan, type SheetFacts, type TileStage,
+  type LoaderOptions, type LoaderState, type RisePlan, type SheetFacts, type TileStage,
 } from '../streaming/loader-model.ts';
 
 export interface LoaderClock {

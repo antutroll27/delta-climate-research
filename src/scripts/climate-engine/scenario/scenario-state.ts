@@ -61,10 +61,6 @@ export function normalizeCoverage(input: Partial<CoverageScenario>): CoverageSce
   };
 }
 
-export function zeroCoverage(): CoverageScenario {
-  return { trees: 0, roofs: 0, parks: 0, facades: 0 };
-}
-
 export function coverageIsZero(coverage: CoverageScenario): boolean {
   return coverage.trees === 0 && coverage.roofs === 0 && coverage.parks === 0 && coverage.facades === 0;
 }

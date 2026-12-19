@@ -69,7 +69,6 @@ export const EXPANDED = 'expanded';
 
 /** The chevrons' ids, so the pre-paint script can correct what it can reach. */
 export const RAIL_TOGGLE_ID = 'rail-toggle';
-export const PANEL_TOGGLE_ID = 'panel-toggle';
 
 /** As much of `Storage` as this module touches. */
 export interface LayoutStore {

@@ -17,7 +17,7 @@
  */
 import { JP_BASIS_NOTE, JP_POLLUTANTS, JP_ROADSIDE_NOTE, JP_ROW_NOTE, JP_STANDARDS } from '../../../lib/aqi/jp-standards.ts';
 import { LKI_COLOUR, LKI_KEY, LKI_LABEL, LKI_MODEL_CREDIT } from '../../../lib/aqi/lki.ts';
-import { localAirArea, LOCAL_LIVE_MS, LOCAL_STANDARD_TZ } from '../../../lib/aqi/local-areas.ts';
+import { localAirArea, LOCAL_STANDARD_TZ } from '../../../lib/aqi/local-areas.ts';
 import type { JpReading, LkiBand, LocalAirPayload, LocalStation, NlModel, NlReading } from '../../../lib/aqi/local-types.ts';
 import { judge } from '../../../lib/aqi/local-judge.ts';
 import { readLocalAirPayload } from '../../../lib/aqi/local-valid.ts';

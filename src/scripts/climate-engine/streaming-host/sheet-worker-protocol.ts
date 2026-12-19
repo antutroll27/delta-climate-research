@@ -30,6 +30,3 @@ export type WorkerReply =
   | { readonly op: 'meshed'; readonly id: number; readonly mesh: PackedMesh | BevelMesh; readonly ao: Uint8Array | null; readonly ms: number }
   | { readonly op: 'massed'; readonly id: number; readonly mesh: MassingMesh; readonly ms: number }
   | { readonly op: 'failed'; readonly id: number; readonly message: string };
-
-/** The LOD0 mesh of each tier: bevelled floats on `full`, the 30-byte packing below it. */
-export const meshKindOf = (tier: ExploreDeviceTier): 'bevel' | 'packed' => (tier === 'full' ? 'bevel' : 'packed');
