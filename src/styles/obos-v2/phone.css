@@ -145,6 +145,9 @@ html[data-ui="v2"] .obos-v2 .rnudge .rn-x { width: 44px; height: 44px; min-width
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] :is(.bc-ll, .bc-s-v, .bc-s-al, .bc-lm, .sol-kwh, .sol-raised, .sol-worth, .bc-sol-note, .bc-sure, .bc-acts, .bc-fold, .bc-sol > .bc-h, #bcSolLoss small) { display: none; }
   /* ?heightReview=1 only: the review lines exist under the flag alone, and the peek holds them back (the grown card shows them) */
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-hreview { display: none; }
+  html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-hreviews { display: none; }
+  /* ?roofReview=1 only: the roof-preview note sits under the title card; the grown card (top 100 px) is drawn over that row, so the note steps aside rather than show a sliver */
+  html[data-ui="v2"] .obos-v2[data-phone]:has(#bcard[data-peek="0"]:not([hidden])) .roof-review-note { display: none; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-grip { top: -8px; height: 24px; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-stats { grid-template-columns: auto auto auto minmax(0, 1fr); gap: 2px 10px; margin-top: 2px; padding-top: 0; border-top: 0; }
   html[data-ui="v2"] .obos-v2[data-phone] #bcard[data-peek="1"] .bc-stats dd { font-size: 14px; }

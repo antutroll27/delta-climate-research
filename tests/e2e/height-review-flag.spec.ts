@@ -10,9 +10,12 @@ import { CONFIDENCE_OF_SOURCE, parseCurrentInventory, type HSource } from '../..
  *
  *   OFF  the card is what it always was, for every city: no `.bc-hreview` anywhere in the page, and the same Height cell, byte for byte,
  *        that the flagged page has once its review lines are taken away.
- *   ON   Hyderabad only: one Evidence-class line under the existing provenance line, and on a building with a CURRENT record (Amazon
- *        Development Center, Financial District) one Documented-record line that says heat and solar use the BASELINE height.
- *        Kolkata prints nothing extra: the flag needs `hs`, which only Hyderabad's area files carry.
+ *   ON   Hyderabad only: one Evidence-class line, and on a building with a CURRENT record (Amazon Development Center, Financial District) one
+ *        Documented-record line that says heat and solar use the BASELINE height. The lines are NOT in the Height cell (a third of the card
+ *        wide): they are one full-card-width block (#bcHReview) directly under the facts grid, one line to a row, and the Height cell is
+ *        byte-identical to the unflagged one. Kolkata prints nothing extra: the flag needs `hs`, which only Hyderabad's area files carry.
+ *
+ * `?roofReview=1` (the same file, last test): its "Roof preview" note exists only under the flag and sits clear of every other panel.
  *
  * NOTHING IS HARD-CODED THAT THE DATA CAN SAY. The Amazon row, its baseline height and its rung are read from the served area file and
  * from the generated scope/heights-current.json. The one number pinned is the baseline's 71.5 m, in its own test, which turns green
@@ -103,18 +106,37 @@ const watchContextLoss = (page: Page): Promise<unknown> => page.addInitScript(()
   document.addEventListener('webglcontextlost', () => { w.__e2eCtxLost = (w.__e2eCtxLost ?? 0) + 1; }, true);
 });
 
-interface CardRead { readonly html: string; readonly stripped: string; readonly lines: readonly string[]; readonly badges: number; readonly pageHas: number }
+interface CardRead {
+  readonly html: string;
+  readonly lines: readonly string[];
+  readonly badges: number;
+  readonly pageHas: number;
+  /** review lines found INSIDE the Height cell (must always be 0) */
+  readonly inCell: number;
+  /** the review block: how many exist, its width against the card's, whether it follows the facts grid, and whether it is in the card at all */
+  readonly blocks: number;
+  readonly blockWidth: number;
+  readonly cardWidth: number;
+  readonly followsFacts: boolean;
+  readonly inCard: boolean;
+}
 
-/** The Height cell, read in one go: its HTML, its HTML without the review lines, the lines' text, and how many review nodes the whole page holds. */
+/** The Height cell and the review block, read in one go: the cell's HTML, the lines' text, where the block sits, and how many review nodes the whole page holds. */
 const readCell = (page: Page): Promise<CardRead> => page.locator('#bcH').evaluate((h) => {
-  const copy = h.cloneNode(true) as HTMLElement;
-  for (const x of copy.querySelectorAll('.bc-hreview')) x.remove();
+  const block = document.getElementById('bcHReview');
+  const card = document.getElementById('bcard');
   return {
     html: h.innerHTML,
-    stripped: copy.innerHTML,
-    lines: [...h.querySelectorAll('.bc-hreview')].map((x) => x.textContent ?? ''),
+    lines: [...document.querySelectorAll('#bcHReview .bc-hreview')].map((x) => x.textContent ?? ''),
     badges: h.querySelectorAll('.bc-hbadge').length,
-    pageHas: document.querySelectorAll('.bc-hreview').length + (document.documentElement.outerHTML.includes('bc-hreview') ? 1 : 0),
+    pageHas: document.querySelectorAll('.bc-hreview, #bcHReview, .bc-hreviews').length
+      + (/bc-hreview|bcHReview/.test(document.documentElement.outerHTML) ? 1 : 0),
+    inCell: h.querySelectorAll('.bc-hreview').length,
+    blocks: document.querySelectorAll('#bcHReview').length,
+    blockWidth: block?.getBoundingClientRect().width ?? 0,
+    cardWidth: card?.getBoundingClientRect().width ?? 0,
+    followsFacts: block?.previousElementSibling?.classList.contains('bc-stats') ?? false,
+    inCard: block !== null && card !== null && card.contains(block) && !h.contains(block),
   };
 });
 
@@ -142,7 +164,7 @@ test.describe('height review flag, desktop', () => {
     expect(BASELINE_H, 'the Financial District file carries Amazon at the 2023 baseline height').toBe(71.5);
   });
 
-  test('flag OFF: the Amazon card has no review markup anywhere, and the flag makes the Height cell differ only by its review lines', async ({ page }, info) => {
+  test('flag OFF: the Amazon card has no review markup anywhere, and the flag leaves the Height cell byte-identical', async ({ page }, info) => {
     test.skip(info.project.name !== 'chromium-tier0', 'DOM checks: one tier is enough');
     await watchContextLoss(page);
     const offRequests = trackRequests(page, 'financial-district');
@@ -161,7 +183,8 @@ test.describe('height review flag, desktop', () => {
     await openCard(on, AMAZON.idx, title(FD_FILE, AMAZON.idx));
     await heightPainted(on);
     const flagged = await readCell(on);
-    expect(flagged.stripped, 'the existing Height cell is byte-identical with the flag on once its review lines are removed').toBe(off.html);
+    expect(flagged.html, 'the Height cell (#bcH innerHTML) is byte-identical with the flag on and off, for the same building').toBe(off.html);
+    expect(flagged.inCell, 'no review line inside the Height cell').toBe(0);
     expect(flagged.badges, 'the badge is still there').toBe(off.badges);
     expect([...onRequests].filter((u) => !offRequests.has(u)), 'the flag adds no network request').toEqual([]);
     expect([...onRequests].filter((u) => /heights?-(current|review|confidence)/.test(u)), 'the CURRENT inventory is bundled, never fetched').toEqual([]);
@@ -176,11 +199,17 @@ test.describe('height review flag, desktop', () => {
     await heightPainted(page);
     const cell = await readCell(page);
     expect(cell.lines, 'two review lines: Amazon has a CURRENT record').toHaveLength(2);
+    expect(cell.blocks, 'one review block').toBe(1);
+    expect(cell.inCard && cell.followsFacts, 'the block is in the card, directly under the facts grid, and not inside the Height cell').toBe(true);
+    expect(cell.inCell, 'no review line inside the Height cell').toBe(0);
+    expect(cell.blockWidth, 'the review block is at least 60% of the card width').toBeGreaterThanOrEqual(0.6 * cell.cardWidth);
+    const rows = await page.locator('#bcHReview .bc-hreview').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+    expect(rows[1].top, 'each line has its own row: the second starts below the first').toBeGreaterThanOrEqual(rows[0].bottom - 0.5);
     expect(cell.lines[0]).toBe(`Evidence class: ${CLASS_WORDS[CONFIDENCE_OF_SOURCE[AMAZON_RUNG]]} · ${/ob25d/.test(AMAZON_RUNG) ? '2023' : '2023 epoch'} · ${cell.lines[0].split(' · ')[2]}`);
     expect(cell.lines[1]).toContain(`Documented record: ${AMAZON.h.toFixed(1)} m · reported building height, Sep 2019`);
     expect(cell.lines[1]).toContain('source');
     expect(cell.lines[1]).toContain(`heat and solar use ${BASELINE_H.toFixed(1)} m`);
-    await expect(page.locator(`#bcH ${REVIEW} a[href^="https://"]`)).toHaveCount(1);
+    await expect(page.locator(`#bcHReview ${REVIEW} a[href^="https://"]`)).toHaveCount(1);
     expect(cell.lines.join(' ')).not.toMatch(/validat|calibrat|verif|accura|bankab/i);
     /* the Height number itself is still the baseline's */
     expect((await page.locator('#bcH .bc-hv').textContent()) ?? '').toBe(`${BASELINE_H.toFixed(1)}\u00a0m`);
@@ -196,7 +225,20 @@ test.describe('height review flag, desktop', () => {
     await heightPainted(page);
     const cell = await readCell(page);
     expect(cell.lines).toEqual(['Evidence class: satellite model · 2023 · one pooled comparison, not per building']);
+    expect(cell.blocks).toBe(1);
+    expect(cell.blockWidth, 'the review block is at least 60% of the card width').toBeGreaterThanOrEqual(0.6 * cell.cardWidth);
     expect(cell.badges, 'the existing badge is still printed before the provenance line').toBe(1);
+    /* the block follows the selection: Amazon (two lines) then this building (one) leaves one line, and Close leaves none */
+    await openCard(page, AMAZON.idx, title(FD_FILE, AMAZON.idx));
+    await expect.poll(async () => (await readCell(page)).lines.length, { timeout: 30_000 }).toBe(2);
+    await openCard(page, OB25D_IDX, title(FD_FILE, OB25D_IDX));
+    await expect.poll(async () => (await readCell(page)).lines.length, { timeout: 30_000 }).toBe(1);
+    expect((await readCell(page)).blocks, 'a repaint replaces the block, it never stacks a second one').toBe(1);
+    await page.locator('#bcX').click();
+    await expect(page.locator('#bcard')).toBeHidden();
+    expect((await readCell(page)).blocks, 'Close removes the block').toBe(0);
+    await openCard(page, OB25D_IDX, title(FD_FILE, OB25D_IDX));
+    await heightPainted(page);
     await page.locator('#bcard').screenshot({ path: info.outputPath('card-desktop-ob25d-flag-on.png') });
   });
 
@@ -214,6 +256,7 @@ test.describe('height review flag, desktop', () => {
     await boot(on, `${KOLKATA}?heightReview=1`);
     const flagged = await openAndRead(on, KOLKATA_IDX, title(KOLKATA_FILE, KOLKATA_IDX));
     expect(flagged.lines, 'zero review lines on Kolkata').toEqual([]);
+    expect(flagged.blocks, 'and no review block').toBe(0);
     expect(flagged.html, 'the Height cell is byte-identical').toBe(off.html);
     expect(flagged.pageHas).toBe(0);
     await on.close();
@@ -230,7 +273,7 @@ test.describe('height review flag, phone (390 x 844)', () => {
     const h = document.getElementById('bcH')!;
     return {
       cardTop: c.top, cardX: c.x, cardRight: c.right,
-      lines: [...h.querySelectorAll('.bc-hreview')].map((x) => { const r = x.getBoundingClientRect(); return { x: r.x, right: r.right }; }),
+      lines: [...document.querySelectorAll('#bcard .bc-hreview')].map((x) => { const r = x.getBoundingClientRect(); return { x: r.x, right: r.right }; }),
       hOverflow: h.scrollWidth - h.clientWidth,
       pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       titleBottom: document.getElementById('coord')!.getBoundingClientRect().bottom,
@@ -247,9 +290,9 @@ test.describe('height review flag, phone (390 x 844)', () => {
     await page.waitForTimeout(1_500);   // the peek settles
   }
 
-  /** The Height cell's sideways overflow with the review lines taken out (the cell's own, pre-existing overflow, if any). Run last: it removes the lines. */
+  /** The Height cell's sideways overflow with the review block taken out (the cell's own, pre-existing overflow, if any). Run last: it removes the block. */
   const hOverflowWithoutReview = (page: Page): Promise<number> => page.evaluate(() => {
-    for (const x of document.querySelectorAll('#bcH .bc-hreview')) x.remove();
+    document.getElementById('bcHReview')?.remove();
     const h = document.getElementById('bcH')!;
     return h.scrollWidth - h.clientWidth;
   });
@@ -264,9 +307,10 @@ test.describe('height review flag, phone (390 x 844)', () => {
   test('a satellite-estimate building: the review line is held back in the peek, shows once the card is grown, and stays inside the phone and below the title card', async ({ page }, info) => {
     test.skip(info.project.name !== 'chromium-tier0', 'DOM checks: one tier is enough');
     await openOnPhone(page, OB25D_IDX, title(FD_FILE, OB25D_IDX));
-    await expect(page.locator(`#bcH ${REVIEW}`)).toHaveCount(1);
+    await expect(page.locator(`#bcHReview ${REVIEW}`)).toHaveCount(1);
     await expect(page.locator('#bcard'), 'the card opens as a peek').toHaveAttribute('data-peek', '1');
-    await expect(page.locator(`#bcH ${REVIEW}`), 'the peek holds the review line back').toBeHidden();
+    await expect(page.locator(`#bcHReview ${REVIEW}`), 'the peek holds the review line back').toBeHidden();
+    await expect(page.locator('#bcHReview'), 'and the block with it (no empty rule or padding in the peek)').toBeHidden();
     const g = await geometry(page);
     expect(g.cardX).toBeGreaterThanOrEqual(0);
     expect(g.cardRight, 'the card is inside the phone width').toBeLessThanOrEqual(390.5);
@@ -275,7 +319,7 @@ test.describe('height review flag, phone (390 x 844)', () => {
     expect(g.cardTop, 'the peek stays below the title card').toBeGreaterThan(g.titleBottom);
     await page.screenshot({ path: info.outputPath('card-phone-ob25d-flag-on.png') });
     await expandCard(page);
-    await expect(page.locator(`#bcH ${REVIEW}`), 'the grown card shows it').toBeVisible();
+    await expect(page.locator(`#bcHReview ${REVIEW}`), 'the grown card shows it').toBeVisible();
     const grown = await geometry(page);
     for (const l of grown.lines) { expect(l.x).toBeGreaterThanOrEqual(0); expect(l.right).toBeLessThanOrEqual(390.5); }
     expect(grown.pageOverflow).toBeLessThanOrEqual(0);
@@ -295,11 +339,12 @@ test.describe('height review flag, phone (390 x 844)', () => {
     const on = await page.context().newPage();
     await openOnPhone(on, AMAZON.idx, title(FD_FILE, AMAZON.idx));
     await expect(on.locator('#bcard')).toHaveAttribute('data-peek', '1');
-    await expect(on.locator(`#bcH ${REVIEW}`)).toHaveCount(2);
-    for (const line of await on.locator(`#bcH ${REVIEW}`).all()) await expect(line, 'the peek holds the review lines back').toBeHidden();
+    await expect(on.locator(`#bcHReview ${REVIEW}`)).toHaveCount(2);
+    for (const line of await on.locator(`#bcHReview ${REVIEW}`).all()) await expect(line, 'the peek holds the review lines back').toBeHidden();
+    await expect(on.locator('#bcHReview'), 'and the block with them').toBeHidden();
     const peek = await geometry(on);
     info.annotations.push({ type: 'phone-peek-top', description: `flag off ${Math.round(off.cardTop)} px, flag on ${Math.round(peek.cardTop)} px, title card bottom ${Math.round(peek.titleBottom)} px` });
-    expect(peek.cardTop, 'the flagged peek is not above the unflagged peek').toBeGreaterThanOrEqual(off.cardTop - 1);
+    expect(Math.abs(peek.cardTop - off.cardTop), 'the flagged peek starts at the same y as the unflagged peek').toBeLessThanOrEqual(1);
     expect(peek.cardTop, 'the flagged peek stays below the title card').toBeGreaterThan(peek.titleBottom);
     expect(peek.cardRight).toBeLessThanOrEqual(390.5);
     expect(peek.pageOverflow).toBeLessThanOrEqual(0);
@@ -307,7 +352,7 @@ test.describe('height review flag, phone (390 x 844)', () => {
 
     /* The phone card does have a grown state (data-peek="0", by "All details"): the two lines are there. */
     await expandCard(on);
-    for (const line of await on.locator(`#bcH ${REVIEW}`).all()) await expect(line).toBeVisible();
+    for (const line of await on.locator(`#bcHReview ${REVIEW}`).all()) await expect(line).toBeVisible();
     const grown = await geometry(on);
     expect(grown.cardRight).toBeLessThanOrEqual(390.5);
     for (const l of grown.lines) { expect(l.x).toBeGreaterThanOrEqual(0); expect(l.right).toBeLessThanOrEqual(390.5); }
@@ -315,5 +360,77 @@ test.describe('height review flag, phone (390 x 844)', () => {
     expect(grown.hOverflow, 'the review lines add no sideways overflow to the Height cell').toBeLessThanOrEqual(await hOverflowWithoutReview(on));
     await on.screenshot({ path: info.outputPath('card-phone-amazon-flag-on-expanded.png') });
     await on.close();
+  });
+});
+
+/**
+ * `?roofReview=1`: the "Roof preview · N estimates · Analysis unchanged" note. It lives in the title column's flow (under the title card and the compass; on a phone,
+ * under the title card), so it can never sit behind another card. Without the flag it is not created at all. The note is drawn by the relief renderer, which only the
+ * GPU project loads (`chromium-relief`, local only, like the other relief specs); on the software-rendered tier-0 project there is nothing to draw, so only the
+ * flag-off half runs there.
+ */
+test.describe('roof review note', () => {
+  test.setTimeout(300_000);
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const NOTE = '.roof-review-note';
+  /** every box the note must clear: title card, compass, New-city card and tip toast, the building card, the right-hand panels, the left panels and the map's controls and attribution */
+  const OTHERS = '#v2Title .tc, #v2Title .compass, .newcity, .toasts > *, #bcard, #legend, #aqiBlock, #v2Side, .mapstack .card, .toolbar, .attrib, .maplibregl-ctrl';
+  const clearance = (page: Page) => page.evaluate(({ note, others }) => {
+    const n = document.querySelector(note);
+    if (!n) return null;
+    const r = n.getBoundingClientRect();
+    const hits: string[] = [];
+    for (const e of document.querySelectorAll(others)) {
+      const s = getComputedStyle(e);
+      const q = e.getBoundingClientRect();
+      if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0 || q.width === 0 || q.height === 0) continue;
+      if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hits.push(`${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}.${String(e.className).split(' ')[0]}`);
+    }
+    return { hits, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, w: r.width, h: r.height, text: n.textContent ?? '' };
+  }, { note: NOTE, others: OTHERS });
+
+  test('flag off: the note does not exist', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium-tier0', 'DOM check: one tier is enough');
+    await watchContextLoss(page);
+    await boot(page, FD);
+    expect(await page.locator(NOTE).count()).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.outerHTML.includes('roof-review-note'))).toBe(false);
+  });
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+    test(`flag on, ${size.width} x ${size.height}: the note is fully visible and overlaps no panel, with and without the building card`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'chromium-relief', 'the note is drawn by the relief renderer: GPU project only');
+      await page.setViewportSize(size);
+      await watchContextLoss(page);
+      await boot(page, `${FD}?roofReview=1`);
+      await expect(page.locator(NOTE)).toBeVisible({ timeout: 120_000 });
+      const closed = await clearance(page);
+      expect(closed?.text).toMatch(/^Roof preview.*estimates?.*Analysis unchanged$/);
+      expect(closed?.inside, 'inside the viewport').toBe(true);
+      expect(closed?.hits, 'clear of every panel, card, control and the attribution').toEqual([]);
+      await openCard(page, AMAZON.idx, title(FD_FILE, AMAZON.idx));
+      await expect(async () => { expect((await clearance(page))?.hits).toEqual([]); }).toPass({ timeout: 30_000 });
+      await page.screenshot({ path: info.outputPath(`roof-note-${size.width}.png`) });
+    });
+  }
+
+  test('flag on, phone 390 x 844: visible under the title card with the building card collapsed, gone while it is grown', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium-relief', 'the note is drawn by the relief renderer: GPU project only');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => { try { sessionStorage.setItem('obos:entry-note-seen', '1'); sessionStorage.setItem('obos:rotate-nudge-dismissed', '1'); } catch { /* none */ } });
+    await watchContextLoss(page);
+    await boot(page, `${FD}?roofReview=1`);
+    await expect(page.locator(NOTE)).toBeVisible({ timeout: 120_000 });
+    expect((await clearance(page))?.hits).toEqual([]);
+    await openCard(page, AMAZON.idx, title(FD_FILE, AMAZON.idx));
+    await expect(page.locator('#bcard')).toHaveAttribute('data-peek', '1');
+    await expect(page.locator(NOTE)).toBeVisible();
+    const peek = await clearance(page);
+    expect(peek?.inside).toBe(true);
+    expect(peek?.hits, 'clear of the title card, the compass and the collapsed building card').toEqual([]);
+    await page.screenshot({ path: info.outputPath('roof-note-390-collapsed.png') });
+    await page.locator('#bcExpand').click();
+    await expect(page.locator('#bcard')).toHaveAttribute('data-peek', '0');
+    await expect(page.locator(NOTE), 'the grown card covers that row, so the note steps aside').toBeHidden();
   });
 });

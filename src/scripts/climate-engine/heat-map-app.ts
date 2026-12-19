@@ -894,6 +894,18 @@ export function mountHeatMap(): () => void {
     return gy * simN() + gx;
   }
 
+  /** `?heightReview=1` only: the review lines in one full-width block (`#bcHReview`) right under the facts grid that holds the Height cell. Always drops the previous block first. */
+  function paintHeightReview(lines: readonly string[]): void {
+    el('bcHReview')?.remove();
+    const stats = lines.length > 0 ? el('bcH')?.closest('.bc-stats') : null;
+    if (!stats) return;
+    const block = document.createElement('div');
+    block.id = 'bcHReview';
+    block.className = 'bc-hreviews';
+    block.innerHTML = lines.join('');
+    stats.after(block);
+  }
+
   function paintCard(b: BuildingMeta) {
     const i = cellIndexAt(b.cx, b.cz);
     const localC = fieldOnGrid()?.[i] ?? NaN;
@@ -987,11 +999,17 @@ export function mountHeatMap(): () => void {
       const own = heightsNote(resolve(state.ward).city.id);
       if (own !== null) hCell.setAttribute('title', own); else hCell.removeAttribute('title');
     }
-    if (HEIGHT_REVIEW && heightProv) {
-      const evidence = evidenceLineHtml(heightProv, b.idx);
-      if (evidence !== null) hCell?.insertAdjacentHTML('beforeend', evidence);
-      const newer = documentedRecordFor(heightCurrent, b);
-      if (newer !== undefined) hCell?.insertAdjacentHTML('beforeend', currentRecordHtml(newer, b.h));
+    if (HEIGHT_REVIEW) {
+      /* `?heightReview=1`: the review lines are NOT in the Height cell (a third of the card wide); they are one full-width block under the
+         facts grid, one line to a row. Rebuilt (or removed) on every paint, as the cell is, so no other building or area keeps a stale one. */
+      const lines: string[] = [];
+      if (heightProv) {
+        const evidence = evidenceLineHtml(heightProv, b.idx);
+        if (evidence !== null) lines.push(evidence);
+        const newer = documentedRecordFor(heightCurrent, b);
+        if (newer !== undefined) lines.push(currentRecordHtml(newer, b.h));
+      }
+      paintHeightReview(lines);
     }
     /* Provenance cities (Hyderabad): the row shows ONLY on a `floors` row whose file exports the count (`hFloors`), and prints that
        count, never h / 3.2 (QA M3). Every other city prints h / 3.2 as it always has; no `hidden` is ever set there. */
@@ -2116,6 +2134,7 @@ export function mountHeatMap(): () => void {
       el('coolTag')?.setAttribute('hidden', '');
       relief?.setSelection({ building: null, nearestCooling: null });
       bcard?.setAttribute('hidden', ''); bsel?.setAttribute('hidden', '');
+      if (HEIGHT_REVIEW) el('bcHReview')?.remove();
       for (const { el: id } of RINGS) el(id)?.setAttribute('hidden', '');
     }
     map.triggerRepaint();

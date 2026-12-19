@@ -202,6 +202,10 @@ html[data-ui="v2"] .obos-v2[data-side-shown="1"]:not([data-side-current="explore
 @media (min-width: 1366px) and (max-width: 1436px) and (max-height: 700px) {
   html[data-ui="v2"] .obos-v2[data-side-shown="1"][data-side-current="explore"][data-menu-eff="labels"] .toasts { display: none; }
 }
+/* ?roofReview=1 only: the "Roof preview" note sits in the title column under the compass, the very row the pills drop to in this band, so on a review page the pills step aside (as on the short window above; the New-city link is also in the crumb) */
+@media (min-width: 1366px) and (max-width: 1436px) {
+  html[data-ui="v2"] .obos-v2[data-side-shown="1"][data-side-current="explore"][data-menu-eff="labels"]:has(.roof-review-note) .toasts { display: none; }
+}
 html[data-ui="v2"] .obos-v2 .toasts > * { pointer-events: auto; }
 html[data-ui="v2"] .obos-v2 .toast { display: inline-flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 99px; font-size: 12.5px; color: var(--ink-1); white-space: nowrap; }
 /* the eyebrow is a visually hidden "New city" (the link's accessible name keeps it; never display:none) beside the drawn dot-matrix caption (shell/dot-caption.ts) */

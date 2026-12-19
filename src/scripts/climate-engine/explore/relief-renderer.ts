@@ -282,9 +282,15 @@ export class ThreeReliefRenderer implements ReliefRenderer {
     this.reviewLabel?.remove();
     if (review && this.profiles.size) {
       const tag = document.createElement('div');
-      tag.textContent = 'Roof preview · ' + this.profiles.size + (this.profiles.size === 1 ? ' estimate' : ' estimates') + ' · Analysis unchanged';
-      tag.style.cssText = 'position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:7px 13px;border-radius:15px;background:#092326;color:#ffe099;z-index:4;pointer-events:none;font:500 12px system-ui;text-align:center';
-      this.options.map.getContainer().appendChild(tag);
+      tag.className = 'roof-review-note';
+      /* a no-break space before each dot: where the note wraps it breaks AFTER a dot, never before one */
+      tag.textContent = 'Roof preview\u00a0· ' + this.profiles.size + (this.profiles.size === 1 ? ' estimate' : ' estimates') + '\u00a0· Analysis unchanged';
+      /* Its look is unchanged. Its place is the title column's own flow (`#v2Title`, under the title card and the compass; on a phone, right under the
+         title card), so it can never sit behind another card the way a fixed top-centre box did. A page with no title column keeps the old fixed box. */
+      const look = 'padding:7px 13px;border-radius:15px;background:#092326;color:#ffe099;pointer-events:none;font:500 12px system-ui;text-align:center;text-wrap:balance';
+      const host = document.getElementById('v2Title');
+      tag.style.cssText = host ? `${look};align-self:flex-start;max-width:100%;box-sizing:border-box` : `${look};position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:4`;
+      (host ?? this.options.map.getContainer()).appendChild(tag);
       this.reviewLabel = tag;
     }
     this.modelTransform = { ...bundle.mercatorOrigin, frame: bundle.frame };
