@@ -1175,6 +1175,10 @@ test('registry invariants hold', () => {
      registry references it. Read against it rather than trusted, because the
      defect being prevented is precisely the one that leaves both files internally
      consistent and quietly about different ground. */
+  /* THE PUBLISHED TABLE. An earlier attempt pointed this at RENDERABLE_WARDS so
+     Bengaluru could claim shipsData — that bent the gate to fit the mistake. The
+     invariant is right: an area that SHIPS DATA must be in the published ward
+     table, because shipsData is what puts it in the sitemap and the catalogue. */
   const tableIds = WARD_TABLE.map((w) => w.id);
   /* Walks the tree rather than the keys. Going back through a key would make this
      check depend on check 2 having already passed, and a check that only works on

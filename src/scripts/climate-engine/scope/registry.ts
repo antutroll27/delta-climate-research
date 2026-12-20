@@ -41,13 +41,8 @@
  * the registry has to exist and be proven correct before anything is pointed at it.
  */
 
-/* THE PUBLISHED TABLE. An earlier attempt pointed this at RENDERABLE_WARDS so
-   Bengaluru could claim shipsData — that bent the gate to fit the mistake. The
-   invariant is right: an area that SHIPS DATA must be in the published ward
-   table, because shipsData is what puts it in the sitemap and the catalogue. */
-import { WARDS as WARD_TABLE } from '../../../data/wards.ts';
 import { CITIES, SMALL_CITY_MAX_AREAS } from '../../../data/cities.ts';
-import { AMSTERDAM_SHEET_AREAS, AMSTERDAM_SHEET_IDS } from '../../../data/sheets/amsterdam.ts';
+import { AMSTERDAM_SHEET_AREAS } from '../../../data/sheets/amsterdam.ts';
 import type { AirNormals } from '../types.ts';
 
 /**
