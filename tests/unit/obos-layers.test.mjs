@@ -3,13 +3,9 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
-  LAYERS, LAYER_IDS, isLayerId, splitLayerId, layerAvailability, assertLayerLogic,
+  LAYERS, LAYER_IDS, isLayerId, splitLayerId, layerAvailability,
 } from '../../src/scripts/climate-engine/scope/layers.ts';
 import { paths, cityPaths } from '../../src/scripts/climate-engine/scope/paths.ts';
-
-test('layer registry invariants hold', () => {
-  assertLayerLogic();
-});
 
 test('every layer produces an id', () => {
   assert.ok(LAYER_IDS.includes('thermal/surface'));
@@ -190,5 +186,90 @@ test('the new components use scoped styles, and never :global inside is:global',
         `${name}.astro writes :global() inside an is:global block -- it ships `
         + 'verbatim and the browser discards the entire rule');
     }
+  }
+});
+
+/* Every assertion below guards a failure that is SILENT — one that ships green and
+   draws a wrong tree rather than throwing. Failures are COLLECTED rather than thrown on
+   sight: when one edit breaks three invariants, seeing them one at a time is three round
+   trips, and the second and third tend to be the real mistake. */
+test('layer registry invariants hold', () => {
+  const GROUPS = LAYERS;
+  const failures = [];
+  const need = (ok, msg) => { if (!ok) failures.push(msg); };
+
+  /* 1 · A flatten that returns nothing makes `isLayerId` reject EVERY id, including
+     the six that draw. No other check here can see it: each of the others iterates
+     the tree, so all of them pass vacuously on an empty one. */
+  need(LAYER_IDS.length > 0,
+    'LAYER_IDS is empty — no layer is registered, so isLayerId would reject every id '
+    + 'and the tree would render nothing while reporting no fault');
+
+  /* 2 · The id is a flat string with "/" as its separator, so (group, item) → id is
+     a bijection only while no slug contains one. Let one through and two rows answer
+     to a single id; the loser is unreachable, and WHICH one loses is decided by
+     declaration order.
+
+     What this actually proves, since it should not be overstated: an object literal
+     cannot carry a key twice, so with the tree written as a literal a duplicate is
+     reachable ONLY via a slug containing "/" — meaning check 2 never fires alone,
+     always alongside check 3. It earns its place by naming the CONSEQUENCE where
+     check 3 names the cause, and because LAYER_IDS need not always come from one
+     literal: a build that concatenated a plugin's layers could duplicate with no
+     slash anywhere, and then this is the only thing watching. */
+  const seen = new Set();
+  for (const id of LAYER_IDS) {
+    need(!seen.has(id),
+      `duplicate layer id "${id}" — two entries flatten to the same id, so one of them `
+      + 'is unreachable. Check for a "/" inside a slug');
+    seen.add(id);
+  }
+
+  const noSlash = (kind, slug) => {
+    need(!slug.includes('/'),
+      `${kind} slug "${slug}" contains a "/" — the separator that joins a group to an `
+      + 'item, so the id it builds cannot be read back unambiguously and a visibility '
+      + 'set persisted under it names a layer that does not exist');
+  };
+
+  /* Walks the TREE, not LAYER_IDS. Going through the ids would make checks 3–5
+     depend on check 2 having already passed, and a guard that only works on a
+     healthy registry is no use on the broken one it was written for. */
+  for (const [group, groupEntry] of Object.entries(GROUPS)) {
+    /* 3 · The root cause check 2 names the consequence of. It also catches the half
+       check 2 cannot see: a slash that happens to collide produces a duplicate and
+       check 2 fires, but a LONE slash-bearing slug produces a perfectly unique id
+       and sails past everything else. */
+    noSlash('group', group);
+
+    const items = Object.entries(groupEntry.items);
+
+    /* 4 · A group with no items produces no ids, so it draws an empty section
+       heading — a category the visitor is told exists and can never open. It still
+       appears in every count built from the tree. */
+    need(items.length > 0,
+      `layer group "${group}" has no items — it renders a heading over nothing, and a `
+      + 'group that can never be opened reads as a group whose data is missing');
+
+    /* 5 · An unlabelled row is a checkbox with no name. Groups are held to the same
+       rule for the same reason: the heading is the only thing telling a visitor what
+       the rows under it have in common, and an empty string renders as a gap rather
+       than as a fault. `.trim()` because a label of spaces is an empty label that
+       passes a length test. */
+    need(groupEntry.label.trim().length > 0,
+      `layer group "${group}" has an empty label — the section heading would render as `
+      + 'blank space, which reads as a layout bug rather than as a missing name');
+    for (const [item, itemEntry] of items) {
+      noSlash(`item in "${group}"`, item);
+      need(itemEntry.label.trim().length > 0,
+        `layer "${group}/${item}" has an empty label — the row would render as a `
+        + 'checkbox with nothing beside it, and nothing anywhere would report why');
+    }
+  }
+
+  if (failures.length > 0) {
+    for (const failure of failures) console.error(`FAIL ${failure}`);
+    throw new Error(
+      `scope/layers: ${failures.length} invariant(s) failed — see the FAIL lines above`);
   }
 });
