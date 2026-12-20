@@ -186,7 +186,23 @@ export default defineConfig({
     // (was ~927 kB / 259 kB on 4.7.1), and moved the tile-parsing worker out of the
     // bundle into its own ~505 kB raw / 147 kB gzip asset. 1250 is raised
     // deliberately, above that chunk, so the warning keeps meaning "it grew again".
-    build: { chunkSizeWarningLimit: 1250 },
+    build: {
+      chunkSizeWarningLimit: 1250,
+      // KEEP ROLLDOWN'S RUNTIME HELPER OUT OF THE HEAT-MAP CHUNK.
+      //
+      // `__export` (builds module-namespace objects; render-quality needs it because
+      // caps.ts and glass.ts import() it while the layout imports it statically) is
+      // placed by Rolldown with whichever modules share its set of entry points. While
+      // React was in the graph its entry set was evidently unique (the helper was a
+      // 716-byte chunk of its own). Without React it coincided with heat-map-model.ts + scope/resolve.ts,
+      // the helper moved into that chunk, and ~55 kB of heat-map code became a
+      // static import of EVERY page via the layout's render-quality import. Naming the
+      // two modules as a group splits them from the helper again. The group's modules
+      // are otherwise unchanged; they ship in one chunk instead of two.
+      rolldownOptions: {
+        output: { codeSplitting: { groups: [{ name: 'heat-map-core', test: /climate-engine[\\/](?:heat-map-model|scope[\\/]resolve)\.ts$/ }] } },
+      },
+    },
     // Pre-bundle three + EVERY addon both WebGL scenes use (the hero river AND
     // the About ocean's code-split Water.js), so Vite optimizes once at startup
     // and never re-optimizes mid-session — which otherwise 504s ("Outdated
