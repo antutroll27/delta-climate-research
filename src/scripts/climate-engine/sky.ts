@@ -30,7 +30,7 @@ export function saturationVapourPressure(tC: number): number {
  *               STAYS AT 1.24, and the ward-scale fit was refused here. The fit
  *               wanted 1.40 — the top of the published range — because a warmer
  *               sky warms the modelled surface, which is what it needed. Two
- *               invariants in assertSkyLogic say no:
+ *               invariants in tests/unit/heat-map-heatwave.test.mjs say no:
  *
  *                 · the clear sky must stay below air temperature, and at
  *                   Kolkata humidity (rh 80–95 % is routine) c ≥ 1.33 pushes
@@ -209,83 +209,4 @@ export function solarDayHours(doy: number, latDeg = 22.55):
   if (cosHa0 < -1 || cosHa0 > 1) return null;   // midnight sun / polar night
   const ha0 = Math.acos(cosHa0) / rad / 15;      // half-day length, hours
   return { sunrise: 12 - ha0, noon: 12, sunset: 12 + ha0 };
-}
-
-/** ponytail: one runnable check — `node --experimental-strip-types sky.ts` */
-export function assertSkyLogic(): void {
-  const ok = (c: boolean, m: string) => { if (!c) throw new Error(`sky: ${m}`); };
-  // sky is always colder than air, never warmer
-  for (const [t, r] of [[28, 80], [32, 60], [20, 40], [35, 95]] as const) {
-    ok(skyTemperatureC(t, r) < t, `T_sky >= T_air at ${t}/${r}`);
-  }
-  // humidity raises it — the whole point of the change
-  ok(skyTemperatureC(28, 80) > skyTemperatureC(28, 30), 'humidity did not raise T_sky');
-  // cloud raises it toward air temperature
-  ok(skyTemperatureC(28, 80, 1) > skyTemperatureC(28, 80, 0), 'cloud did not raise T_sky');
-  // Kolkata night conditions land 19–21 °C, not the old 11
-  const night = skyTemperatureC(28, 80);
-  ok(night > 19 && night < 21, `T_sky at 28/80 = ${night.toFixed(1)}, expected 19–21`);
-  // dewpoint sanity: 28 °C at 80 % RH is ~24.2 °C
-  const dp = dewpointC(28, 80);
-  ok(dp > 23.5 && dp < 25, `dewpoint at 28/80 = ${dp.toFixed(1)}, expected ~24.2`);
-  ok(dewpointC(28, 100) > 27.9, 'dewpoint at saturation should equal air temperature');
-
-  /* Heatwave forcing: today's air mass, warmed — and never an impossible one.
-     The envelope spans the muggiest live reading the wards produce (96 % RH) to
-     a dry pre-monsoon afternoon, all taken to the 74-year p99 of 38.4 °C. */
-  const HEAT_P99 = 38.4;
-  for (const [t, r] of [[30, 96], [32.5, 76], [31.4, 60], [28, 88], [35, 40]] as const) {
-    const shifted = shiftAirPreservingVapour(t, r, HEAT_P99);
-    ok(shifted < r, `warming ${t}→${HEAT_P99} should LOWER relative humidity, got ${shifted.toFixed(0)}%`);
-    const wb = wetBulbC(HEAT_P99, shifted);
-    ok(wb < 35, `heatwave wet-bulb ${wb.toFixed(1)} at ${t}/${r} — past human survivability`);
-  }
-  // …and holding the ratio instead is exactly what breaks it, which is why we do not.
-  ok(wetBulbC(HEAT_P99, 96) > 35, 'the RH-preserving alternative should be demonstrably impossible');
-  // vapour is conserved: shifting to the same temperature changes nothing
-  ok(Math.abs(shiftAirPreservingVapour(31, 70, 31) - 70) < 1e-9, 'no-op shift must be exact');
-
-  // solar geometry: sun is down at night, near-overhead at Kolkata midsummer noon
-  ok(solarElevationFactor(1, 180) === 0, 'sun should be below horizon at 01:00');
-  // --- solar azimuth -------------------------------------------------------
-  const near = (a: number, b: number, tol: number, m: string) =>
-    ok(Math.abs(((a - b + 540) % 360) - 180) <= tol, `${m} (got ${a.toFixed(1)}, want ~${b})`);
-  // Winter noon at Kolkata: declination is negative, well south of the latitude,
-  // so the sun is due south.
-  near(solarAzimuthDeg(12, 355), 180, 1.5, 'winter noon should be due south');
-  // June solstice noon: declination 23.4 N EXCEEDS lat 22.55, so the sun stands
-  // north of overhead. This is the case a hemisphere shortcut gets wrong.
-  near(solarAzimuthDeg(12, 172), 0, 3, 'tropical summer noon should be north of overhead');
-  // Morning is east of the meridian, afternoon west — the sign of the hour angle.
-  ok(solarAzimuthDeg(8, 80) < 180, 'morning sun should be in the eastern half');
-  ok(solarAzimuthDeg(16, 80) > 180, 'afternoon sun should be in the western half');
-  // Symmetry about solar noon: equal hours either side mirror across the meridian.
-  near(solarAzimuthDeg(9, 200) + solarAzimuthDeg(15, 200), 360, 0.5,
-    'azimuths either side of noon should mirror');
-  ok(solarAzimuthDeg(6, 80) >= 0 && solarAzimuthDeg(18, 80) <= 360, 'azimuth out of range');
-  // --- elevation in degrees, and the day's endpoints ------------------------
-  ok(Math.abs(solarElevationDeg(12, 355) - 44.0) < 2.0, 'Kolkata winter noon elevation ~44 deg');
-  ok(solarElevationDeg(2, 180) < 0, 'sun should be below the horizon at 02:00');
-  const jun = solarDayHours(172), dec = solarDayHours(355);
-  ok(jun !== null && dec !== null, 'Kolkata has no polar day or night');
-  if (jun && dec) {
-    const len = (d: { sunrise: number; sunset: number }) => d.sunset - d.sunrise;
-    ok(len(jun) > 13.0, `June day should exceed 13 h, got ${len(jun).toFixed(2)}`);
-    ok(len(dec) < 11.2, `December day should be under 11.2 h, got ${len(dec).toFixed(2)}`);
-    ok(len(jun) > len(dec), 'June day must be longer than December');
-    ok(Math.abs((jun.sunrise + jun.sunset) / 2 - 12) < 1e-9, 'noon must bisect the day');
-  }
-  const eq = solarDayHours(80);
-  ok(eq !== null && Math.abs((eq.sunset - eq.sunrise) - 12) < 0.15, 'equinox day should be ~12 h');
-  // A latitude that DOES go polar must say so rather than inventing a sunrise.
-  ok(solarDayHours(172, 80) === null, 'polar day must return null, not a fake crossing');
-
-
-  ok(solarElevationFactor(23, 180) === 0, 'sun should be below horizon at 23:00');
-  const noonJun = solarElevationFactor(12, 172);       // solstice; lat 22.55 ~= tropic
-  ok(noonJun > 0.99, `midsummer noon factor ${noonJun.toFixed(3)}, expected ~1`);
-  // equinox 07:00 -> cos(22.55°)·cos(−75°) ≈ 0.239, i.e. a quarter of overhead sun
-  const dawn = solarElevationFactor(7, 80);
-  ok(dawn > 0.20 && dawn < 0.28, `equinox 07:00 factor ${dawn.toFixed(3)}, expected ~0.24`);
-  ok(solarElevationFactor(12, 355) > solarElevationFactor(7, 355), 'noon must exceed morning');
 }

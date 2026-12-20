@@ -5,17 +5,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { ACCURACY, HEIGHTS, bandLabel, assertAccuracyLogic } from '../../src/scripts/climate-engine/accuracy.ts';
-import { assertSkyLogic } from '../../src/scripts/climate-engine/sky.ts';
 import { assertInterventionLogic } from '../../src/scripts/climate-engine/heat-map-model.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 test('published accuracy figures never overstate measured performance', () => {
   assertAccuracyLogic();
-});
-
-test('sky temperature, dewpoint and solar geometry hold their invariants', () => {
-  assertSkyLogic();
 });
 
 test('intervention model holds, including the night-ET humidity continuity', () => {
