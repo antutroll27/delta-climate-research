@@ -58,23 +58,3 @@ export function selectPhase(id: string, heatTairC: number | null): PhaseSelectio
       return null;
   }
 }
-
-/** ponytail: one runnable check — the invariants the UI depends on. */
-export function assertPhaseSelectLogic(): void {
-  const ok = (c: boolean, m: string) => { if (!c) throw new Error(`phase-select: ${m}`); };
-  const P99 = 38.4;
-
-  for (const id of ['now', 'peak', 'night', 'heatwave']) {
-    const sel = selectPhase(id, P99);
-    ok(sel !== null, `${id} should select something`);
-    ok(sel!.phase === 'peak' || sel!.phase === 'night', `${id} widened the phase union`);
-    /* Live mode and a forced air temperature are different questions; answering
-       both at once would show "now" over a temperature that is not now. */
-    ok(!(sel!.sunNow !== null && sel!.heatTairC !== null), `${id} set both sunNow and heatTairC`);
-  }
-  ok(selectPhase('heatwave', P99)!.phase === 'peak', 'heatwave must ride peak physics');
-  ok(selectPhase('heatwave', null) === null, 'heatwave without data must be inert');
-  for (const bad of ['retained', '', 'Peak', 'undefined']) {
-    ok(selectPhase(bad, P99) === null, `unknown id ${bad!} should change nothing`);
-  }
-}

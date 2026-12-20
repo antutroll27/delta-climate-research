@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { selectPhase, assertPhaseSelectLogic } from '../../src/scripts/climate-engine/phase-select.ts';
+import { selectPhase } from '../../src/scripts/climate-engine/phase-select.ts';
 import { shiftAirPreservingVapour, wetBulbC, assertSkyLogic } from '../../src/scripts/climate-engine/sky.ts';
 import { currentParams } from '../../src/scripts/climate-engine/heat-map-model.ts';
 import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
@@ -17,7 +17,6 @@ const LIVE = { tAir: 30, rh: 96, wind: 3, cloud: 20, feels: 40 };
 const CLIMATE = resolve('in/kolkata/ballygunge').climate;
 
 test('the modules self-check', () => {
-  assertPhaseSelectLogic();
   assertSkyLogic();
 });
 
@@ -110,4 +109,22 @@ test('the served percentile artefact is sourced and ordered', async () => {
   assert.ok(t.p50 < t.p95 && t.p95 < t.p99 && t.p99 <= t.max, 'percentiles out of order');
   assert.ok(t.p99 > 35 && t.p99 < 45, `p99 ${t.p99} °C is not a plausible Kolkata heatwave`);
   assert.ok(d.rows.usable / d.rows.total > 0.99, 'too much of the record was discarded');
+});
+
+test('phase selection keeps the invariants the UI depends on', () => {
+  const ok = (c, m) => assert.ok(c, `phase-select: ${m}`);
+
+  for (const id of ['now', 'peak', 'night', 'heatwave']) {
+    const sel = selectPhase(id, P99);
+    ok(sel !== null, `${id} should select something`);
+    ok(sel.phase === 'peak' || sel.phase === 'night', `${id} widened the phase union`);
+    /* Live mode and a forced air temperature are different questions; answering
+       both at once would show "now" over a temperature that is not now. */
+    ok(!(sel.sunNow !== null && sel.heatTairC !== null), `${id} set both sunNow and heatTairC`);
+  }
+  ok(selectPhase('heatwave', P99).phase === 'peak', 'heatwave must ride peak physics');
+  ok(selectPhase('heatwave', null) === null, 'heatwave without data must be inert');
+  for (const bad of ['retained', '', 'Peak', 'undefined']) {
+    ok(selectPhase(bad, P99) === null, `unknown id ${bad} should change nothing`);
+  }
 });
