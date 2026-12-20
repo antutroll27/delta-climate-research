@@ -9,7 +9,7 @@ import {
 } from '../../src/data/sheets/amsterdam.ts';
 import {
   REGISTRY, AREA_KEYS, PUBLIC_AREA_KEYS, areaKeysInCity, isDrawable, isPublicArea, nextDistinctArea,
-  assertRegistryLogic, sheetFlagProblems, TILED_CITY_READY,
+  sheetFlagProblems, TILED_CITY_READY,
 } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
 import { paths } from '../../src/scripts/climate-engine/scope/paths.ts';
@@ -211,7 +211,6 @@ test('NO SHEET IS DRAWABLE, PUBLIC, PUBLISHED OR ROUTED (only Canal Ring is, as 
   assert.equal(PUBLIC_AREA_KEYS.length, 7 + hyderabad, 'Kolkata 3 + Bengaluru 3 + Canal Ring + every Hyderabad area');
   assert.equal(AREA_KEYS.length, 41 + hyderabad, 'Kolkata 3 + Bengaluru 3 + Dubai 3 + Amsterdam 32 (Canal Ring and 31 sheets) + Hyderabad');
   assert.deepEqual(PUBLIC_AREA_KEYS.filter((k) => k.startsWith('nl/')), [CANAL]);
-  assertRegistryLogic();
 });
 
 test('every streamed area is named by its wijk (CC0 area-names.json) in the ward table, and carries the code and the district as its descriptor', () => {
@@ -343,6 +342,4 @@ test('F2 (second half): a sheet that is also drawable is refused until TILED_CIT
     const [country, city, area] = key.split('/');
     assert.notEqual(REGISTRY[country].cities[city].areas[area].drawable, true, `${key} is not drawable`);
   }
-  /* and the whole registry check agrees, through the assertion the build runs */
-  assertRegistryLogic();
 });
