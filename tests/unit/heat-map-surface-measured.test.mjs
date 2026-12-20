@@ -290,11 +290,10 @@ test('a ward with no scalar AND no measured level still gets no surface', async 
    around it reads 0.030 greener (fvc 0.2499 vs 0.2199). Checking the whole square
    against the polygon scalar would discard a correct texture and drop the ward to a
    flat field, so the check reads `pinCells` from surface-meta.json. This pins both
-   halves: the self-check (mask flip + masked mean) and the shipped artefacts agreeing
+   halves: the pin-cell unit check below (mask flip + masked mean) and the shipped artefacts agreeing
    only over the pinned cells. */
 test('Ballygunge is pinned over the Ward 68 cells, and only over them', async () => {
   const sr = await import('../../src/scripts/climate-engine/surface-raster.ts');
-  sr.assertSurfaceLogic();
   const meta = JSON.parse(await readFile(join(DATA, 'surface-meta.json'), 'utf8')).wards.ballygunge;
   assert.equal(meta.pinCells.rows, 'north-up');
   const cells = sr.pinCellsSouthUp(meta.pinCells.rle, meta.grid);
@@ -308,4 +307,47 @@ test('Ballygunge is pinned over the Ward 68 cells, and only over them', async ()
     const m = JSON.parse(await readFile(join(DATA, 'surface-meta.json'), 'utf8')).wards[ward];
     assert.equal(m.pinCells, undefined, `${ward} has no polygon, so it is pinned over its whole square`);
   }
+});
+
+test('surface resampling, the mean guard and the pin-cell flip keep their invariants', async () => {
+  const { resample, assertSurfaceMatches, pinCellsSouthUp } =
+    await import('../../src/scripts/climate-engine/surface-raster.ts');
+  const a = (ok, m) => assert.ok(ok, `surface-raster: ${m}`);
+
+  // A constant field must survive resampling unchanged — the cheapest way to
+  // catch an off-by-one in the bilinear index arithmetic.
+  const flat = new Float32Array(4 * 4).fill(0.25);
+  const up = resample(flat, 4, 8);
+  a(up.every(v => Math.abs(v - 0.25) < 1e-6), 'resampling a constant must not change it');
+  a(up.length === 64, 'resample must return targetN²');
+
+  // Corners are the samples most likely to be dropped by a bad scale factor.
+  const ramp = new Float32Array([0, 1, 2, 3]);   // 2×2
+  const r = resample(ramp, 2, 3);
+  a(Math.abs(r[0] - 0) < 1e-6, 'top-left corner must be preserved exactly');
+  a(Math.abs(r[8] - 3) < 1e-6, 'bottom-right corner must be preserved exactly');
+  a(Math.abs(r[4] - 1.5) < 1e-6, 'centre of a 2×2 ramp must be the mean of its corners');
+
+  // The invariant check must actually fire — a guard that never trips is worse
+  // than none, because it reads as protection.
+  const fake = { n: 2, veg: new Float32Array([0.5, 0.5, 0.5, 0.5]),
+                                albedo: new Float32Array([0.2, 0.2, 0.2, 0.2]) };
+  assertSurfaceMatches(fake, 0.5, 0.2);
+  let threw = false;
+  try { assertSurfaceMatches(fake, 0.9, 0.2); } catch { threw = true; }
+  a(threw, 'a drifted vegetation mean must throw, not pass quietly');
+
+  // Pinned over a mask: the mean is taken over the pinned cells only, and the
+  // north-up run lengths land on the SOUTH-up rows the decoded raster uses.
+  // 2x2, north-up mask = top row only -> south-up = the second row.
+  const cells = pinCellsSouthUp([0, 2, 2], 2);
+  a(cells !== null && cells[0] === 0 && cells[2] === 1 && cells[3] === 1,
+    'north-up pin cells must flip onto the south-up rows');
+  const split = { n: 2, veg: new Float32Array([0.1, 0.1, 0.5, 0.5]),
+                                 albedo: new Float32Array([0.2, 0.2, 0.2, 0.2]) };
+  assertSurfaceMatches(split, 0.5, 0.2, 0.01, cells);
+  threw = false;
+  try { assertSurfaceMatches(split, 0.5, 0.2); } catch { threw = true; }
+  a(threw, 'over the whole square the same texture must still be checked against the whole square');
+  a(pinCellsSouthUp([1, 2], 2) === null, 'runs that do not cover the grid must not be trusted');
 });

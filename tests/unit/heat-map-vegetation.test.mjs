@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { asCanopyRaster, assertCanopyLogic, canopyHeightsFromPixels } from '../../src/scripts/climate-engine/surface-raster.ts';
+import { asCanopyRaster, canopyHeightsFromPixels } from '../../src/scripts/climate-engine/surface-raster.ts';
 
 test('asCanopyRaster rejects malformed input and accepts a valid field', () => {
   assert.equal(asCanopyRaster(null, 'x'), null, 'null is not a canopy raster');
@@ -9,8 +9,6 @@ test('asCanopyRaster rejects malformed input and accepts a valid field', () => {
   const c = asCanopyRaster({ ward: 'x', n, hi: 30, height }, 'x');
   assert.ok(c && c.height.length === n * n, 'valid canopy raster accepted');
 });
-
-test('canopy self-check passes', () => { assertCanopyLogic(); });
 
 test('canopyHeightsFromPixels applies the N->S row flip and dequantises the R channel', () => {
   // 2x2 image, RGBA. Row 0 (north) reds = [255,0]; row 1 (south) reds = [0,128]. hi=30.
@@ -45,7 +43,7 @@ test('canopy blend preserves the ward-mean vegetation but redistributes it', () 
   for (const v of out) assert.ok(v >= 0 && v <= 1, 'stays in [0,1]');
 });
 
-import { asTreesFile, assertVegetationLogic, createVegetationLayer, TREE_COLS } from '../../src/scripts/climate-engine/vegetation-layer.ts';
+import { asTreesFile, createVegetationLayer, TREE_COLS } from '../../src/scripts/climate-engine/vegetation-layer.ts';
 
 const HEADER = { ward: 'x', grid: 140, sizeM: 1400, retrieved: '2026-08-10',
   cols: ['x_m', 'y_m', 'h_dm', 'r_dm', 'species'], speciesNames: ['neem', 'gulmohar', 'palm'] };
@@ -82,4 +80,30 @@ test('asTreesFile refuses a header or row it cannot trust', () => {
     null, 'a non-finite position (1e400 parses to Infinity)');
 });
 
-test('vegetation self-check passes', () => { assertVegetationLogic(); });
+
+test('tree file validation and the no-data layer keep their invariants', () => {
+  const ok = (c, m) => assert.ok(c, `vegetation: ${m}`);
+  const header = { ward: 'x', grid: 140, sizeM: 1400, retrieved: 'd',
+    cols: [...TREE_COLS], speciesNames: ['neem', 'gulmohar', 'palm'] };
+  ok(asTreesFile(null) === null, 'null rejected');
+  ok(asTreesFile({ ...header, speciesNames: ['oak'], trees: [[0, 0, 50, 10, 0]] }) === null, 'unknown species name rejected');
+  ok(asTreesFile({ ...header, trees: [{ x: 1, y: 2, h: 6, species: 'palm', r: 2 }] }) === null, 'old object rows rejected');
+  const f = asTreesFile({ ...header, trees: [[1, 2, 60, 20, 2]] });
+  ok(f !== null && f.trees[0].species === 'palm' && f.trees[0].h === 6 && f.trees[0].r === 2, 'valid rows accepted');
+  const bl = asTreesFile({ ...header, speciesNames: ['broadleaf'], trees: [[1, 2, 80, 28, 0]] });
+  ok(bl !== null && bl.trees[0].species === 'broadleaf', 'a file naming only broadleaf decodes: rows index into the file\'s own header');
+  ok(asTreesFile({ ...header, speciesNames: ['broadleaf'], trees: [[1, 2, 80, 28, 1]] }) === null, 'an index past the file\'s own header is refused');
+  // No-data path only: constructing InstancedMeshes requires a WebGL-capable
+  // renderer context that node does not provide, so real-data construction is
+  // NOT exercised here (it is covered by the headless-browser screenshot check).
+  ok(createVegetationLayer(null, { value: 1 }) === null, 'no data -> null layer');
+});
+
+test('canopy raster validation rejects malformed input and accepts a valid field', () => {
+  const ok = (c, m) => assert.ok(c, `canopy: ${m}`);
+  ok(asCanopyRaster(null, 'x') === null, 'null rejected');
+  ok(asCanopyRaster({ n: 4 }, 'x') === null, 'missing height rejected');
+  ok(asCanopyRaster({ ward: 'x', n: 2, hi: 30, height: new Float32Array(3) }, 'x') === null, 'wrong length rejected');
+  const good = asCanopyRaster({ ward: 'x', n: 2, hi: 30, height: new Float32Array(4).fill(5) }, 'x');
+  ok(good !== null && good.height[0] === 5, 'valid accepted');
+});
