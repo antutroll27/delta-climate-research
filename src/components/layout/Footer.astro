@@ -1,5 +1,5 @@
 ---
-import WarpShader from '../visuals/WarpShader';
+import WarpShader from '../visuals/WarpShader.astro';
 
 const year = new Date().getFullYear();
 const nav = [
@@ -21,7 +21,7 @@ const connect = [
   <div class="footer-wrap">
     <!-- LEFT: brand card (Warp shader + grain) -->
     <div class="fcard left" data-reveal>
-      <div class="shader" aria-hidden="true"><WarpShader client:visible /></div>
+      <div class="shader" aria-hidden="true"><WarpShader /></div>
       <span class="scrim" aria-hidden="true"></span>
       <span class="grain" aria-hidden="true"></span>
 
