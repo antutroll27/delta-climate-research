@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { asLayerManifest, creditLine } from '../../src/scripts/climate-engine/provenance.ts';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WARDS = ['ballygunge', 'barrackpore', 'baruipur'];
 const read = (p) => readFile(join(ROOT, p), 'utf8').then(JSON.parse);
@@ -94,4 +96,21 @@ test('the card reads the array by building index, not by guessing', async () => 
     'the card must distinguish "none published" from "low confidence"');
   const markup = await readFile(join(ROOT, 'src/components/ClimateEngine/v2/BuildingCardV2.astro'), 'utf8');
   assert.match(markup, /id="bcSrc"/, 'the card lost its provenance row while the app still writes it');
+});
+
+test('the layer manifest guard accepts a valid manifest, rejects malformed ones and builds the credit line', () => {
+  const record = {
+    id: 'footprints', label: 'Building footprints', kind: 'measured',
+    source: 'Overture Maps Foundation', licence: { name: 'ODbL' }, lineage: ['GERS merge'],
+  };
+  const good = { ward: 'ballygunge', generated: '2026-08-10', schema: 's', layers: [record] };
+
+  const m = asLayerManifest(good);
+  assert(m !== null && m.layers.length === 1 && m.layers[0].id === 'footprints', 'valid manifest accepted');
+  assert(asLayerManifest(null) === null, 'null rejected');
+  assert(asLayerManifest({ ...good, layers: [] }) === null, 'empty layers rejected');
+  assert(asLayerManifest({ ...good, layers: [{ id: 'x' }] }) === null, 'record missing fields rejected');
+  assert(asLayerManifest({ ...good, layers: [{ ...record, kind: 'bogus' }] }) === null, 'bad kind rejected');
+  assert(asLayerManifest({ ...good, layers: [{ ...record, licence: null }] }) === null, 'missing licence rejected');
+  assert(creditLine(m).includes('ODbL'), 'credit line built from manifest');
 });

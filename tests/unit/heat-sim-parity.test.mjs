@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { TsHeatSim } = await import('../../src/scripts/climate-engine/sim-ts.ts');
-const { requireGrid, DEFAULT_PARAMS, STORE_NIGHT, equilibriumC, stableDt } = await import('../../src/scripts/climate-engine/types.ts');
+const {
+  requireGrid, DEFAULT_PARAMS, STORE_NIGHT, equilibriumC, stableDt, cflDt, decayDt, allGreenReferenceC,
+} = await import('../../src/scripts/climate-engine/types.ts');
 const { RESET_BURST } = await import('../../src/scripts/climate-engine/heat-map-model.ts');
 
 /* Kolkata's admitted pair — the 192-cell grid this parity contract was written against. */
@@ -211,4 +213,27 @@ test('a uniform built ward relaxes to the calibrated equilibrium, not a damped o
   const t = sim.temperature()[0];
   const eq = equilibriumC(DEFAULT_PARAMS, 0.15, 0.1, 0.8);
   assert.ok(Math.abs(t - eq) < 1e-3, `uniform cell settled at ${t.toFixed(3)} C, equation says ${eq.toFixed(3)} C`);
+});
+
+test('the pure physics keeps its invariants: CFL bound, equilibrium contrast, all-green reference', () => {
+  const a = (ok, msg) => assert.ok(ok, `sim: ${msg}`);
+  const p = DEFAULT_PARAMS;
+
+  a(Math.abs(cflDt(0.15) - 1.3333) < 1e-3, 'cflDt(0.15) ≈ 1.333 (0.2/D margin)');
+  a(stableDt(p, 10) <= cflDt(p.D) && stableDt(p, 10) <= decayDt(p), 'stableDt respects both bounds');
+  a(stableDt(p, 0.5) === 0.5, 'stableDt passes through a safe request');
+
+  // dense built core runs hot; vegetated cell runs at/below air temp
+  const hot = equilibriumC(p, 0.3, 0, 1);
+  const cool = equilibriumC(p, 0.25, 1, 0);
+  a(hot > 40 && hot < 55, `built core equilibrium plausible (got ${hot.toFixed(1)}°C)`);
+  a(cool < p.tAir, `vegetated cell cools below air temp (got ${cool.toFixed(1)}°C)`);
+  a(hot - cool > 8, 'core vs veg contrast is legible');
+  a(allGreenReferenceC(p) === cool, 'all-green reference delegates to equilibriumC');
+  const night = { ...p, store: STORE_NIGHT };
+  const omittedStore = (night.S * 0.75 * night.sun - night.L + night.kRad * night.tSky
+    + night.h * night.wind * night.tAir) / (night.kRad + night.h * night.wind);
+  a(Math.abs(allGreenReferenceC(night) - omittedStore
+    - night.store / (night.kRad + night.h * night.wind)) < 1e-10,
+  'all-green reference includes nocturnal storage');
 });
