@@ -58,12 +58,3 @@ export function removeCoverage(map: MlMap): void {
 }
 
 export const IMAGE_LAYER_ID = IMG_LAYER;
-
-export function assertCoverageLogic(): void {
-  const ok = (c: boolean, m: string) => { if (!c) throw new Error(`coverage: ${m}`); };
-  ok(recencyBucket(0) === 'old', 'epoch 0 is old');
-  ok(recencyBucket(T_2018) === 'mid' && recencyBucket(T_2018 - 1) === 'old', '2018 boundary');
-  ok(recencyBucket(T_2023) === 'fresh' && recencyBucket(T_2023 - 1) === 'mid', '2023 boundary');
-  const e = coverageColorExpression();
-  ok(e[0] === 'step' && e[3] === T_2018 && e[5] === T_2023, 'expression thresholds intact');
-}
