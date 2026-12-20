@@ -1,7 +1,7 @@
 /**
  * Delta Climate Urban Resilience Score (DC-URS) — the engine.
  *
- * Pure: no DOM, no GL, no I/O. Self-checked via `assertDcUrsLogic()`.
+ * Pure: no DOM, no GL, no I/O. Self-checked by tests/unit/dc-urs-logic.test.mjs.
  *
  * Contract: **docs/dc-urs-source-of-truth.md is the final source of truth for v1.**
  * The engine ships the CEO's formulation as written, plus exactly THREE fixes,
@@ -233,7 +233,7 @@ export function structuralFloor(i: DcUrsInputs): StructuralFloor {
  * Each indicator's share of the final 0–100 score.
  *
  * DERIVED from `W`, never re-typed from the spec, so this cannot drift from the
- * formula. `assertDcUrsLogic()` re-measures the socio entry against the engine
+ * formula. tests/unit/dc-urs-logic.test.mjs re-measures the socio entry against the engine
  * by finite difference rather than trusting the arithmetic here.
  *
  * The shares sum above 1 on purpose: `lstDayC` and `ruralBaseC` both feed the
@@ -341,101 +341,3 @@ export const GOLDEN = [
     }),
   },
 ] as const;
-
-/** Runnable self-check. node --experimental-strip-types -e
- *  "import('./dc-urs.ts').then(m=>m.assertDcUrsLogic())" */
-export function assertDcUrsLogic(): void {
-  const a = (ok: boolean, msg: string) => { if (!ok) throw new Error(`dc-urs: ${msg}`); };
-
-  // VSI guard — the bug that gave a river perfect vegetation stability
-  a(vsi(-0.30, 0.05) === 0, 'water must score 0 stability, not 1');
-  a(vsi(0.05, 0.06) === 0, 'bare ground must score 0 stability');
-  a(vsi(0.75, 0.04) > 0.9, `mature canopy should be stable, got ${vsi(0.75, 0.04).toFixed(2)}`);
-  a(vsi(NaN, 0.04) === 0, 'NaN NDVI must not propagate');
-
-  // golden cases reproduce
-  for (const g of GOLDEN) {
-    const s = dcUrs(g.inputs);
-    a(s >= 0 && s <= 100, `${g.id}: ${s} out of range`);
-    a(Math.abs(s - g.expected) < 0.05,
-      `${g.id}: ${s.toFixed(2)} vs frozen ${g.expected}`);
-  }
-
-  // tiers agree with the frozen scores
-  a(tierFor(dcUrs(GOLDEN[0].inputs)).id === 'critical', 'Ballygunge should be Critical Hotspot');
-  a(tierFor(dcUrs(GOLDEN[1].inputs)).id === 'moderate', 'Baruipur should be Moderate Resilience');
-  a(tierFor(100).id === 'optimal' && tierFor(0).id === 'critical', 'tier bounds');
-
-  // ── v1 KNOWN LIMITATION, asserted so it stays visible ────────────────────
-  // The source document's weighted sum permits FULL compensation: a strong
-  // pillar can buy off a lethal one. This is pinned as a test rather than left
-  // implicit, so that (a) nobody mistakes it for an accident, and (b) the day
-  // v2 adopts geometric aggregation, this assertion fails loudly and forces the
-  // limitation note to be removed with it.
-  const HOT = { aci: 0.90, evi: 0.50, thi: 0.85 };   // dangerous heat, lush
-  const COOL = { aci: 0.35, evi: 0.50, thi: 0.30 };  // cool, bare
-  const hotS = aggregate(HOT.aci, HOT.evi, HOT.thi);
-  const coolS = aggregate(COOL.aci, COOL.evi, COOL.thi);
-  a(hotS > coolS,
-    `v1 additive aggregation is EXPECTED to rank the hot ward above the cool one ` +
-    `(${hotS.toFixed(1)} vs ${coolS.toFixed(1)}). If this now fails, aggregation has ` +
-    `changed — adopt the v2 note in dcUrs() and delete this assertion.`);
-
-  // monotone in hazard, which the weighted sum does guarantee
-  a(aggregate(0.90, 0.46, 0.99) < aggregate(0.90, 0.46, 0.85),
-    'score must fall as hazard rises');
-  a(aggregate(0.90, 0.46, 0.5) > aggregate(0.30, 0.46, 0.5),
-    'score must rise with adaptive capacity');
-
-  // monotone in each pillar
-  const base = GOLDEN[0].inputs;
-  a(dcUrs({ ...base, fvc: { ...base.fvc, value: 0.9 } }) > dcUrs(base), 'more vegetation must raise the score');
-  a(dcUrs({ ...base, lstDayC: { ...base.lstDayC, value: 48 } }) <= dcUrs(base), 'more heat must not raise the score');
-  a(dcUrs({ ...base, popDensity: { ...base.popDensity, value: 25_000 } }) < dcUrs(base), 'more exposure must lower the score');
-
-  // canopyFrac is collected but NOT used by the v1 greenness formula (it is the
-  // v2 replacement for the redundant FVC term). Assert it is genuinely inert, so
-  // that wiring it in cannot happen silently.
-  const withCanopy = { ...base, canopyFrac: { ...base.canopyFrac, value: 1 } };
-  a(dcUrs(withCanopy) === dcUrs(base), 'canopyFrac must not affect the v1 score');
-
-  // structural floor
-  const f = structuralFloor(GOLDEN[0].inputs);
-  a(f.ceiling < 100, `a perfect retrofit cannot reach 100, got ${f.ceiling.toFixed(1)}`);
-  a(f.ceiling > f.current, 'ceiling must exceed current');
-  a(Math.abs(f.withheld + f.ceiling - 100) < 1e-9, 'withheld + ceiling must be 100');
-  a(Math.abs((f.current + f.headroom) - f.ceiling) < 1e-9, 'current + headroom must be ceiling');
-
-  // ── the disclosure ───────────────────────────────────────────────────────
-  // Its magnitude must be MEASURED off the engine, not asserted by a table
-  // someone edits. Finite-difference socioVuln end to end.
-  const svLo = dcUrs({ ...base, socioVuln: { ...base.socioVuln, value: 0 } });
-  const svHi = dcUrs({ ...base, socioVuln: { ...base.socioVuln, value: ANCHORS.socioVulnMax } });
-  a(Math.abs((svLo - svHi) - 100 * SCORE_WEIGHT.socioVuln) < 1e-9,
-    `SCORE_WEIGHT.socioVuln claims ${(100 * SCORE_WEIGHT.socioVuln).toFixed(2)} pts but the ` +
-    `engine moves ${(svLo - svHi).toFixed(2)} — the disclosure would understate itself`);
-
-  // The copy says "best case". That holds only because zero is the FLATTERING
-  // end of this indicator, which is true only because it measures vulnerability.
-  a(svLo > svHi, 'zero vulnerability must be the optimistic end — the "best case" wording rests on it');
-
-  // An inert field must never raise a disclosure about a score it cannot move.
-  a(SCORE_WEIGHT.canopyFrac === 0, 'canopyFrac carries no weight and must not be reported as a gap');
-
-  // and the accounting itself
-  const gapNone = unmeasured(GOLDEN[0].inputs);
-  a(gapNone.points === 0, 'fully measured inputs must report no gap');
-  const gapSocio = unmeasured({ ...base, socioVuln: { ...base.socioVuln, source: 'placeholder' } });
-  a(gapSocio.fields.length === 1 && gapSocio.fields[0] === 'socioVuln',
-    'an unmeasured socioVuln must be reported, alone');
-  const gapCanopy = unmeasured({ ...base, canopyFrac: { ...base.canopyFrac, source: 'placeholder' } });
-  a(gapCanopy.points === 0, 'an unmeasured but inert field must not be reported');
-
-  // a zero pillar must not produce NaN or a negative score
-  const dead = inputsOf({
-    lstDayC: 60, lstNightC: 45, ruralBaseC: 20, popDensity: 99_999, far: 20, socioVuln: 10,
-    fvc: 0, canopyFrac: 0, ndviMean: 0, ndviStd: 0, albedo: 0, distCoolM: 99_999,
-  });
-  const d = dcUrs(dead);
-  a(Number.isFinite(d) && d >= 0 && d <= 100, `degenerate ward gave ${d}`);
-}
