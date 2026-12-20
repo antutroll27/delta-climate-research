@@ -22,9 +22,3 @@ export function closeViewer(): void {
   try { viewer?.remove(); } catch { /* already gone */ }
   viewer = null;
 }
-
-export function assertStreetViewLogic(): void {
-  const ok = (c: boolean, m: string) => { if (!c) throw new Error(`street-view: ${m}`); };
-  ok(shouldOpen('MLY|t', 'i') === true, 'valid opens');
-  ok(shouldOpen('', 'i') === false && shouldOpen('t', '') === false, 'guards missing inputs');
-}

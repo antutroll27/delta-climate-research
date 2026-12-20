@@ -304,7 +304,7 @@ export function streamedAreaPaths(areaId: string): AreaPaths {
  * THE AREA ID IS THE FILE STEM, and there is deliberately no `stem` field
  * anywhere — a reader will look for one, so: both sides come from
  * `src/data/wards.ts`. The Python pipeline emits each artefact under the ward id,
- * and `assertRegistryLogic` check 7 with `areaTableDrift` pins the registry's
+ * and check 7 of the registry invariants test (tests/unit/obos-scope.test.mjs) with `areaTableDrift` pins the registry's
  * data-shipping ids to that same table in BOTH directions, so the two cannot
  * drift apart without a test failing. A `stem` field could only ever be a second
  * copy of a name we already have, free to disagree with the first — which is

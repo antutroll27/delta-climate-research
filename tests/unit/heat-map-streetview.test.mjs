@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { recencyBucket, coverageColorExpression, assertCoverageLogic } from '../../src/scripts/climate-engine/streetview/coverage-layer.ts';
+import { recencyBucket, coverageColorExpression, T_2018, T_2023 } from '../../src/scripts/climate-engine/streetview/coverage-layer.ts';
 import { nearestImage, asNearest } from '../../src/scripts/climate-engine/streetview/nearest-image.ts';
 
 test('recencyBucket maps captured_at (epoch-ms) to old/mid/fresh at the 2018/2023 boundaries', () => {
@@ -18,8 +18,6 @@ test('coverageColorExpression is a MapLibre step expression over captured_at', (
   assert.equal(e[3], 1514764800000);
   assert.equal(e[5], 1672531200000);
 });
-
-test('coverage self-check passes', () => { assertCoverageLogic(); });
 
 test('asNearest parses a Graph image row and string-casts the id', () => {
   assert.equal(asNearest({}), null);
@@ -40,11 +38,25 @@ test('nearestImage returns null on empty coverage', async () => {
   assert.equal(await nearestImage(88.43, 22.36, 'MLY|tok', fakeFetch), null);
 });
 
-import { shouldOpen, assertStreetViewLogic } from '../../src/scripts/climate-engine/streetview/street-view-panel.ts';
+import { shouldOpen } from '../../src/scripts/climate-engine/streetview/street-view-panel.ts';
 
 test('shouldOpen guards missing token / imageId (no viewer construction)', () => {
   assert.equal(shouldOpen('', 'img1'), false);
   assert.equal(shouldOpen('MLY|t', ''), false);
   assert.equal(shouldOpen('MLY|t', 'img1'), true);
 });
-test('street-view self-check passes', () => { assertStreetViewLogic(); });
+
+test('coverage layer keeps its recency boundaries and expression thresholds', () => {
+  const ok = (c, m) => assert.ok(c, `coverage: ${m}`);
+  ok(recencyBucket(0) === 'old', 'epoch 0 is old');
+  ok(recencyBucket(T_2018) === 'mid' && recencyBucket(T_2018 - 1) === 'old', '2018 boundary');
+  ok(recencyBucket(T_2023) === 'fresh' && recencyBucket(T_2023 - 1) === 'mid', '2023 boundary');
+  const e = coverageColorExpression();
+  ok(e[0] === 'step' && e[3] === T_2018 && e[5] === T_2023, 'expression thresholds intact');
+});
+
+test('street-view panel opens only with a token and an image id', () => {
+  const ok = (c, m) => assert.ok(c, `street-view: ${m}`);
+  ok(shouldOpen('MLY|t', 'i') === true, 'valid opens');
+  ok(shouldOpen('', 'i') === false && shouldOpen('t', '') === false, 'guards missing inputs');
+});

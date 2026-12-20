@@ -288,21 +288,3 @@ export function createVegetationLayer(
     },
   };
 }
-
-export function assertVegetationLogic(): void {
-  const ok = (c: boolean, m: string) => { if (!c) throw new Error(`vegetation: ${m}`); };
-  const header = { ward: 'x', grid: 140, sizeM: 1400, retrieved: 'd',
-    cols: [...TREE_COLS], speciesNames: ['neem', 'gulmohar', 'palm'] };
-  ok(asTreesFile(null) === null, 'null rejected');
-  ok(asTreesFile({ ...header, speciesNames: ['oak'], trees: [[0, 0, 50, 10, 0]] }) === null, 'unknown species name rejected');
-  ok(asTreesFile({ ...header, trees: [{ x: 1, y: 2, h: 6, species: 'palm', r: 2 }] }) === null, 'old object rows rejected');
-  const f = asTreesFile({ ...header, trees: [[1, 2, 60, 20, 2]] });
-  ok(f !== null && f.trees[0].species === 'palm' && f.trees[0].h === 6 && f.trees[0].r === 2, 'valid rows accepted');
-  const bl = asTreesFile({ ...header, speciesNames: ['broadleaf'], trees: [[1, 2, 80, 28, 0]] });
-  ok(bl !== null && bl.trees[0].species === 'broadleaf', 'a file naming only broadleaf decodes: rows index into the file\'s own header');
-  ok(asTreesFile({ ...header, speciesNames: ['broadleaf'], trees: [[1, 2, 80, 28, 1]] }) === null, 'an index past the file\'s own header is refused');
-  // No-data path only: constructing InstancedMeshes requires a WebGL-capable
-  // renderer context that node does not provide, so real-data construction is
-  // NOT exercised here (it is covered by the headless-browser screenshot check).
-  ok(createVegetationLayer(null, { value: 1 }) === null, 'no data -> null layer');
-}

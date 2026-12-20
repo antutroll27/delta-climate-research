@@ -1,14 +1,15 @@
 /**
  * Heat-map intervention model — the pure (DOM-free, GL-free) physics/economics
  * layer. Every constant is cited in docs/heat-map-intervention-model.md; this
- * module is the single source of truth for them and is unit-testable via
- * `assertInterventionLogic()` (run with `node --experimental-strip-types`).
+ * module is the single source of truth for them and is unit-tested by
+ * tests/unit/heat-map-accuracy.test.mjs.
  *
  * Deterministic footprint rasterisation lives in `ward-raster.ts`; everything
  * here is pure array math.
  */
 // .ts extension: keeps this module runnable under `node --experimental-strip-types`
-// for assertInterventionLogic() (node doesn't do extensionless resolution).
+// (scripts/*.mjs such as validate-model.mjs and sim-field-dump.mjs load it that way;
+// node doesn't do extensionless resolution).
 import { requireGrid, DEFAULT_PARAMS, STORE_NIGHT, type AirNormals, type ClimateConstants, type Costs, type SimParams, type SimLayers } from './types.ts';
 import { skyTemperatureC, dewpointC, shiftAirPreservingVapour } from './sky.ts';
 
@@ -1010,158 +1011,4 @@ export function greenScoreParts(greenG: number, coolingC: number, cost: number) 
 
 export function greenScore(greenG: number, coolingC: number, cost: number): number {
   return greenScoreParts(greenG, coolingC, cost).total;
-}
-
-/** Runnable self-check (no DOM/GL). node --experimental-strip-types -e
- *  "import('./heat-map-model.ts').then(m=>m.assertInterventionLogic())" */
-export function assertInterventionLogic(): void {
-  const a = (ok: boolean, msg: string) => { if (!ok) throw new Error(`heat-map-model: ${msg}`); };
-  /* Kolkata's admitted pair, named rather than assumed: the park centres below
-     ([48,48], [140,140]) and the 7.29 m `cellM` in `sp` are 1400 m / 192 cells
-     facts, so this self-check states which ward size it is imitating. */
-  const N2 = requireGrid(1400).n ** 2;
-  const mk = (): SimLayers => ({ albedo: new Float32Array(N2), veg: new Float32Array(N2), built: new Float32Array(N2), water: new Float32Array(N2) });
-  // realistic morphology: alternating building / bare-street columns (streets
-  // start low-veg like real roads, so trees have somewhere to green)
-  const base = mk(); const streets: number[] = [];
-  for (let i = 0; i < N2; i++) { const built = (i % 2 === 0) ? 1 : 0; base.built[i] = built; base.albedo[i] = built ? 0.2 : 0.32; base.veg[i] = built ? 0 : 0.05; if (!built) streets.push(i); }
-  const sp: Spatial = { corridorSorted: Int32Array.from(streets), corridorKm: 40, parkCenters: [[48, 48], [140, 140]], roofM2: 5e5, facadeM2: 8e5, cellArea: 53.1, cellM: 7.29 };
-
-  /* A TEST FIXTURE, not the constants coming back. The four scope constants left
-     this module (see the note near the top) and the shipped values now live in the
-     scope directory's `registry.ts`; these are inputs to a self-check, written here
-     rather than imported because a physics module that had to reach for an identity
-     module to check itself would have the layering backwards.
-
-     They match Kolkata's because the physical bars asserted below — a built core
-     equilibrating at 40–50 °C, cool roofs cooling the mean by 0.2 K — were measured
-     against that climatology. Substitute Gulf air and the bars would need re-deriving
-     rather than re-labelling. What matters for the migration is not these numbers but
-     that the physics READS them, which the first block of assertions proves. */
-  const climate: ClimateConstants = {
-    pathDelta: { '2025': 0, ssp245: 1.25, ssp585: 4.1 },
-    /* Flat by month and hour, so the physical bars below see the 32 °C they were
-       derived against whatever clock a case carries. */
-    airNormals: { station: 'fixture', period: 'fixture', source: 'fixture', measured: false,
-      maxC: Array(12).fill(32), minC: Array(12).fill(32) },
-    parkRadiusM: 50,
-    rampHotFloorC: null,
-    /* `XTS` IS ISO 4217'S RESERVED TEST CODE, and it is here rather than the real
-       code for the same reason the note above gives about the numbers: this is a
-       fixture, and the self-check never formats it. Naming a real currency would
-       put a country's money inside the physics module — which is precisely what
-       the money tripwire in tests/unit/obos-scope.test.mjs now refuses, and it
-       would have to be waved through as an exception to keep passing. An exception
-       is how a tripwire stops meaning anything. */
-    costs: { currency: 'XTS', roofM2: 150, tree: 1500, park: 15_000_000, facadeM2: 9500 },
-  };
-  const CLOCK = { month: 4, hour: 13 };
-  const p: SimParams = currentParams({ live: null, phase: 'peak', path: '2025', climate, iv: { trees: 0, roof: 0, parks: 0, facades: 0 }, clock: CLOCK });
-
-  /* ── the scope constants are READ, never remembered ───────────────────────
-     The migration's whole risk is a constant that appears to move and does not —
-     a parameter added, threaded, and then shadowed by a leftover literal. These
-     three assertions make that impossible to ship: the answers must FOLLOW the
-     scope object, and a scope naming a pathway that does not exist must be refused
-     rather than quietly warmed by zero. */
-  const zeroIv = { trees: 0, roof: 0, parks: 0, facades: 0 };
-  const gulf: ClimateConstants = { pathDelta: {}, parkRadiusM: 50, costs: null, rampHotFloorC: null,
-    airNormals: { station: 'fixture', period: 'fixture', source: 'fixture', measured: false,
-      maxC: Array(12).fill(40), minC: Array(12).fill(40) } };
-  const noFeed = (c: ClimateConstants) =>
-    currentParams({ live: null, phase: 'peak', path: '2025', climate: c, iv: zeroIv, clock: CLOCK }).tAir;
-  a(noFeed(climate) === 32 && noFeed(gulf) === 40,
-    `the fallback air temperature must come from the scope (got ${noFeed(climate)}, ${noFeed(gulf)})`);
-  /* An empty table is a DECLARED absence: no adopted projection, so no warming,
-     whatever the control says. It must not throw — Dubai has to be reachable. */
-  a(currentParams({ live: null, phase: 'peak', path: 'ssp585', climate: gulf, iv: zeroIv, clock: CLOCK }).tAir === 40,
-    'a scope with no pathway must contribute zero warming, not throw');
-  let refused = false;
-  try { currentParams({ live: null, phase: 'peak', path: 'ssp858', climate, iv: zeroIv, clock: CLOCK }); }
-  catch { refused = true; }
-  a(refused, 'an unknown pathway against a POPULATED table must throw, not warm by zero');
-
-  /* ── heatwave: a FORCING OVERRIDE, and only that ─────────────────────────
-     The risk this pins down is scope creep in a substitution. The override must
-     move air temperature (and the humidity that travels with it) and leave every
-     other term of the forcing exactly where the plain peak scenario put it. */
-  const iv0 = { trees: 0, roof: 0, parks: 0, facades: 0 };
-  const live = { tAir: 30, rh: 96, wind: 3, cloud: 20, feels: 40 } as Ambient;
-  const P99 = 38.4;
-  const plain = currentParams({ live, phase: 'peak', path: '2025', climate, iv: iv0, clock: CLOCK });
-  const heat = currentParams({ live, phase: 'peak', path: '2025', climate, iv: iv0, heatTairC: P99, clock: CLOCK });
-  a(Math.abs(heat.tAir - P99) < 1e-9, `heatwave tAir ${heat.tAir}, expected ${P99}`);
-  a(heat.sun === plain.sun && heat.wind === plain.wind && heat.Q === plain.Q,
-    'heatwave changed sun, wind or Q — it may only change the air');
-  a(heat.store === plain.store, 'heatwave changed the storage term');
-  // hotter air holds more, so the same water is a LOWER relative humidity, and the
-  // drier air evaporates harder — L must rise, never fall.
-  a(heat.L > plain.L, 'heatwave should dry the air and raise the latent term');
-  // the pathway composes on top rather than being replaced by the override
-  const hot585 = currentParams({ live, phase: 'peak', path: 'ssp585', climate, iv: iv0, heatTairC: P99, clock: CLOCK });
-  a(Math.abs(hot585.tAir - (P99 + climate.pathDelta.ssp585)) < 1e-9,
-    `heatwave + ssp585 = ${hot585.tAir}, expected ${P99 + climate.pathDelta.ssp585} — the pathway was swallowed`);
-  // absent, it must be exactly the old behaviour
-  a(currentParams({ live, phase: 'peak', path: '2025', climate, iv: iv0, heatTairC: null, clock: CLOCK }).tAir === plain.tAir,
-    'a null override changed the forcing');
-
-  const base0 = eqMean(base, p);
-  const roofed = eqMean(applyInterventions(base, { trees: 0, roof: 100, parks: 0, facades: 0 }, sp, climate.parkRadiusM), p);
-  const treed = eqMean(applyInterventions(base, { trees: 50, roof: 0, parks: 0, facades: 0 }, sp, climate.parkRadiusM), p);
-  a(roofed < base0 - 0.2, `cool roofs cool the mean (${base0.toFixed(1)}→${roofed.toFixed(1)})`);
-  a(treed < base0 - 0.05, `trees cool the mean (${base0.toFixed(1)}→${treed.toFixed(1)})`);
-
-  // a fully-built cell equilibrates hot (orange/red band) at default ambient
-  const hotCell = eqCell(p, 0.2, 0, 1);
-  a(hotCell > 40 && hotCell < 50, `built-core equilibrium plausible (got ${hotCell.toFixed(1)}°C)`);
-
-  // costs monotonic + non-zero
-  const costs = climate.costs;
-  if (costs === null) throw new Error('heat-map-model: the self-check fixture must declare costs');
-  const c1 = computeCost({ trees: 10, roof: 20, parks: 1, facades: 2 }, sp, costs);
-  const c2 = computeCost({ trees: 20, roof: 40, parks: 2, facades: 4 }, sp, costs);
-  a(c1 > 0 && c2 > c1, 'cost increases with intervention');
-  /* Doubling one unit price must double that lever's share of the total, which no
-     leftover module-level COST could do. */
-  const dearRoofs = computeCost({ trees: 0, roof: 20, parks: 0, facades: 0 }, sp, { ...costs, roofM2: costs.roofM2 * 2 });
-  a(Math.abs(dearRoofs - 2 * computeCost({ trees: 0, roof: 20, parks: 0, facades: 0 }, sp, costs)) < 1e-6,
-    'the roof unit price must come from the `costs` argument');
-
-  // score bounded, rises with cooling
-  a(greenScore(0.3, 0, 0) >= 0 && greenScore(0.3, 2, 1e7) <= 100, 'score bounded 0–100');
-  a(greenScore(0.4, 2, 5e7) > greenScore(0.4, 0.5, 5e7), 'score rewards cooling');
-
-  // REGRESSION: the night ET taper must stay continuous in humidity. A hard
-  // dewpoint cutoff put a 0.39 K step on park cells at RH ~86 %, right inside
-  // the band Kolkata monsoon nights occupy, so the live feed jerked the map.
-  const zero = { trees: 0, roof: 0, parks: 0, facades: 0 };
-  let prev = NaN, worst = 0;
-  for (let rh = 40; rh <= 99; rh += 0.5) {
-    const np = currentParamsForReference({ tAir: 28, rh, wind: 3, cloud: 0, feels: 30 }, 'night', zero);
-    const park = eqCell(np, 0.20, 0.75, 0.05);
-    if (!Number.isNaN(prev)) worst = Math.max(worst, Math.abs(park - prev));
-    prev = park;
-  }
-  a(worst < 0.1, `night ET must vary smoothly with humidity (worst step ${worst.toFixed(3)} K per 0.5 % RH)`);
-
-  // ...and must still shut off entirely once the surface is condensing.
-  //
-  // THE CASE CHANGED WHEN THE STORAGE TERM LANDED, and the change is correct.
-  // This used to test tAir 28 / rh 97. Under the old constants the surface was
-  // dragged BELOW air by strong sky coupling, so it fell under the dewpoint and
-  // ET shut off. It no longer does: the nocturnal storage release holds the
-  // surface at 29.1 °C against a 27.5 °C dewpoint. That is not a regression —
-  // 28 °C at 97 % RH is muggy monsoon air, and Kolkata's monsoon nights are not
-  // dewy. Asserting condensation there was asserting something false that the
-  // old constants happened to satisfy.
-  //
-  // Dew forms on a radiative-cooling winter night: cold, near-saturated, calm.
-  // The taper still fires there, which is what this now checks. Verified across
-  // the range: it shuts off at tAir <= 12 with rh >= 98, and tapers smoothly
-  // above it rather than switching.
-  const frost = currentParamsForReference({ tAir: 10, rh: 100, wind: 1, cloud: 0, feels: 10 }, 'night', zero);
-  a(frost.L === 0, 'ET must reach zero once the surface is below the dewpoint');
-  // and it must NOT shut off in warm humid air, where no dew forms
-  const muggy = currentParamsForReference({ tAir: 28, rh: 97, wind: 3, cloud: 0, feels: 30 }, 'night', zero);
-  a(muggy.L > 0, 'ET must keep running in warm humid air — a warm surface does not condense');
 }

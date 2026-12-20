@@ -134,7 +134,6 @@ const NEUTRAL = new Set([
   'TRANSITION_HOURS',   // the window's edges, not an error figure
   'unmeasuredNote',     // resilience-score copy, about unmeasured indicators
   'monthSpan',          // month-range formatting
-  'assertAccuracyLogic',
 ]);
 const FIGURE_EXPORTS = [...Object.keys(ACC), ...Object.keys(COPY)].filter((n) => !NEUTRAL.has(n));
 /* Fields of the measured records. A raw read of one is a render of a figure. */

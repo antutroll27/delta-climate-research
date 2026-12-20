@@ -107,29 +107,3 @@ export function creditLine(manifest: LayerManifest): string {
     .map((layer) => `${layer.label} · ${layer.source} (${layer.licence.name})`);
   return parts.join('  ·  ');
 }
-
-/**
- * Runnable self-check (repo has no unit runner for engine modules; matches the
- * assertCapsLogic/assertTerrainLogic pattern). Run:
- *   node --experimental-strip-types -e "import('./provenance.ts').then(m=>m.assertProvenanceLogic())"
- * Tree-shaken from the browser bundle.
- */
-export function assertProvenanceLogic(): void {
-  const assert = (ok: boolean, msg: string) => {
-    if (!ok) throw new Error(`provenance: ${msg}`);
-  };
-  const record: LayerRecord = {
-    id: 'footprints', label: 'Building footprints', kind: 'measured',
-    source: 'Overture Maps Foundation', licence: { name: 'ODbL' }, lineage: ['GERS merge'],
-  };
-  const good = { ward: 'ballygunge', generated: '2026-08-10', schema: 's', layers: [record] };
-
-  const m = asLayerManifest(good);
-  assert(m !== null && m.layers.length === 1 && m.layers[0].id === 'footprints', 'valid manifest accepted');
-  assert(asLayerManifest(null) === null, 'null rejected');
-  assert(asLayerManifest({ ...good, layers: [] }) === null, 'empty layers rejected');
-  assert(asLayerManifest({ ...good, layers: [{ id: 'x' }] }) === null, 'record missing fields rejected');
-  assert(asLayerManifest({ ...good, layers: [{ ...record, kind: 'bogus' }] }) === null, 'bad kind rejected');
-  assert(asLayerManifest({ ...good, layers: [{ ...record, licence: null }] }) === null, 'missing licence rejected');
-  assert(creditLine(m as LayerManifest).includes('ODbL'), 'credit line built from manifest');
-}

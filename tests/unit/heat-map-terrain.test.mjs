@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   terrainAt, terrainDrawAt, terrainLabel, asTerrainField,
-  assertTerrainLogic, TERRAIN_N, TERRAIN_EXAGGERATION,
+  TERRAIN_N, TERRAIN_EXAGGERATION,
 } from '../../src/scripts/climate-engine/terrain.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -15,10 +15,6 @@ const WARDS = ['ballygunge', 'barrackpore', 'baruipur'];
 const fields = Object.fromEntries(await Promise.all(WARDS.map(async w => [
   w, JSON.parse(await readFile(join(ROOT, `public/heat-map/data/${w}-terrain.json`), 'utf8')),
 ])));
-
-test('the module self-checks', () => {
-  assertTerrainLogic();
-});
 
 test('every ward ships a well-formed field', () => {
   for (const w of WARDS) {
@@ -99,4 +95,65 @@ test('terrain never reaches the simulation', async () => {
   const accuracy = await readFile(join(ROOT, 'src/scripts/climate-engine/accuracy.ts'), 'utf8');
   assert.ok(!/terrain/i.test(accuracy),
     'accuracy.ts mentions terrain — no published band may depend on an indicative layer');
+});
+
+test('terrain interpolation keeps its shapes: ramp, north-south axis, clamping, exaggeration, guard', () => {
+  const ok = (c, m) => assert.ok(c, `terrain: ${m}`);
+
+  // A 4×4 ramp rising west→east: interpolation must be monotonic and exact at nodes.
+  const n = 4, sizeM = 400;
+  const h = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) h.push(c);
+  const f = { ward: 't', h, n, sizeM, rawSpanM: 3, smoothSpanM: 3, confidence: 'indicative', exaggeration: TERRAIN_EXAGGERATION };
+
+  ok(Math.abs(terrainAt(f, -sizeM / 2, 0) - 0) < 1e-9, 'west edge should read the first column');
+  /* The east edge lands at 2.999, not 3: `n - 1.001` deliberately holds the
+     sample one thousandth inside the last cell so that x0 + 1 can never index
+     past the array. A millimetre of height at the frame's rim is the correct
+     price for never reading out of bounds. */
+  ok(Math.abs(terrainAt(f, sizeM / 2, 0) - 3) < 0.01, 'east edge should read the last column');
+  const mid = terrainAt(f, 0, 0);
+  ok(mid > 1.4 && mid < 1.6, `centre of a 0..3 ramp should be ~1.5, got ${mid}`);
+  ok(terrainAt(f, -100, 0) < terrainAt(f, 100, 0), 'the ramp must rise eastward');
+
+  /* THE NORTH–SOUTH AXIS. This check did not exist, and its absence is why an
+     inverted row order shipped: every probe above varies by COLUMN, so a
+     north–south flip was invisible to the whole self-check.
+
+     Row 0 is the window's NORTH edge (scripts/fetch-terrain.py walks terrarium
+     tiles, whose y grows southward). So a field that rises with row number rises
+     SOUTHWARD, and a northward sample must read a LOWER value. */
+  const hRow = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { void c; hRow.push(r); }
+  const fRow = { ...f, h: hRow };
+  ok(Math.abs(terrainAt(fRow, 0, sizeM / 2) - 0) < 1e-9,
+    'the NORTH edge must read row 0 — if this reads 3, terrainAt is mirrored and the '
+    + 'ground will draw upside-down against the buildings standing on it');
+  ok(Math.abs(terrainAt(fRow, 0, -sizeM / 2) - 3) < 0.01, 'the SOUTH edge must read the last row');
+  ok(terrainAt(fRow, 0, 100) < terrainAt(fRow, 0, -100),
+    'this field rises southward, so a northward sample must be lower');
+
+  // Out of window clamps rather than throwing or returning NaN.
+  for (const x of [-9999, 9999]) {
+    const v = terrainAt(f, x, 0);
+    ok(Number.isFinite(v), `out-of-window sample at ${x} must be finite, got ${v}`);
+  }
+
+  // Exaggeration applies once, and a missing field is flat — never broken.
+  ok(terrainDrawAt(f, 0, 0) === TERRAIN_EXAGGERATION * mid, 'draw height must scale exactly once');
+  ok(terrainDrawAt(null, 0, 0) === 0, 'a missing field must read flat, not NaN');
+  ok(terrainLabel(null) === '', 'no field, no label');
+  ok(terrainLabel(f).includes(`×${TERRAIN_EXAGGERATION}`), 'the label must state the multiplier');
+
+  // The guard: malformed artefacts are rejected, not half-loaded.
+  ok(asTerrainField(null) === null, 'null is not a field');
+  ok(asTerrainField({ h: [1, 2], n: 4, sizeM: 400 }) === null, 'a short h array must be rejected');
+  ok(asTerrainField({ h, n, sizeM })?.n === n, 'a well-formed artefact must load');
+
+  // The artefact's own multiplier wins; an absent or nonsense one falls back to x4.
+  const flat = asTerrainField({ h, n, sizeM, exaggeration: 1 });
+  ok(flat !== null && terrainDrawAt(flat, 0, 0) === mid, 'an x1 artefact must draw unexaggerated');
+  ok(flat !== null && terrainLabel(flat).includes('1:1'), 'an x1 artefact must say 1:1');
+  ok(asTerrainField({ h, n, sizeM, exaggeration: -2 })?.exaggeration === TERRAIN_EXAGGERATION,
+    'a non-positive multiplier must fall back, not invert the ground');
 });

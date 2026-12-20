@@ -5,19 +5,16 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
-  REGISTRY, AREA_KEYS, isAreaKey, splitKey, assertRegistryLogic,
-  areaTableDrift, shippingAreaIds,
+  REGISTRY, AREA_KEYS, isAreaKey, splitKey, RESERVED_SLUGS, TIERS,
+  areaTableDrift, shippingAreaIds, sheetFlagProblems,
 } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { paths, cityPaths } from '../../src/scripts/climate-engine/scope/paths.ts';
 import { resolve, requireCosts } from '../../src/scripts/climate-engine/scope/resolve.ts';
 import { WARDS as WARD_TABLE } from '../../src/data/wards.ts';
+import { AMSTERDAM_SHEET_IDS } from '../../src/data/sheets/amsterdam.ts';
 import { currentParams, fallbackTair } from '../../src/scripts/climate-engine/heat-map-model.ts';
 import { fmtMoney, fmtRate, currencyMark } from '../../src/scripts/climate-engine/money.ts';
 import { tabKind, areaRefusal } from '../../src/scripts/climate-engine/scope/reachability.ts';
-
-test('registry invariants hold', () => {
-  assertRegistryLogic();
-});
 
 test('every registered area produces a key', () => {
   assert.ok(AREA_KEYS.includes('in/kolkata/ballygunge'));
@@ -437,7 +434,7 @@ test('the physics names no place and no currency, with one recorded exception', 
   assert.deepEqual(await found('heat-map-model.ts'), []);
   assert.deepEqual(await found('sim-ts.ts'), []);
   assert.deepEqual([...new Set(await found('dc-urs.ts'))].sort(),
-    ['Ballygunge', 'Baruipur', 'ballygunge', 'baruipur'],
+    ['ballygunge', 'baruipur'],
     'dc-urs.ts names a place outside its frozen GOLDEN fixture');
 });
 
@@ -1097,5 +1094,202 @@ test('the unit a page calls an area: Kolkata and Bengaluru keep "ward"; Hyderaba
   for (const [key, unit] of [['in/kolkata/ballygunge', 'ward'], ['in/kolkata/baruipur', 'ward'], ['in/bengaluru/mg-road', 'ward'],
     ['in/hyderabad/jubilee-hills', 'area'], ['in/hyderabad/financial-district', 'area'], ['nl/amsterdam/canal-ring', 'area']]) {
     assert.equal(resolve(key).area.unit, unit, key);
+  }
+});
+
+/* Every assertion here guards a failure that is SILENT — one that ships green and shows a
+   wrong page rather than throwing. Failures are collected rather than thrown on first sight:
+   when a registry edit breaks three invariants, seeing one and re-running is three round
+   trips, and the second and third are the ones that tend to be the real mistake. */
+test('registry invariants hold', () => {
+  const COUNTRIES = REGISTRY;
+  const failures = [];
+  const need = (ok, msg) => { if (!ok) failures.push(msg); };
+
+  /* 1 · A country slug that collides with a real route is unreachable for ever,
+     and nothing anywhere reports it. See RESERVED_SLUGS. */
+  const reserved = RESERVED_SLUGS;
+  for (const country of Object.keys(COUNTRIES)) {
+    need(!reserved.includes(country),
+      `country slug "${country}" is a reserved route under /heat-map/ — Astro resolves `
+      + 'the static page first, so this country could never be reached');
+  }
+
+  /* 2 · The key is a flat string with "/" as its separator, so (country, city,
+     area) → key is a bijection only while no slug contains a "/". Let one through
+     and two different places answer to one key; the loser is silently unreachable,
+     and which one loses depends on declaration order.
+
+     Precisely what this proves, since the file should not overstate it: an object
+     literal cannot carry the same key twice, so a duplicate is reachable ONLY via a
+     slug containing a "/" — meaning check 2 never fires alone, always alongside
+     check 8. It is kept for two reasons. It names the CONSEQUENCE where check 8
+     names the cause, and AREA_KEYS need not always come from one literal: a
+     migration that concatenated legacy aliases could duplicate with no slash at
+     all, and then check 2 would be the only thing watching. */
+  const seen = new Set();
+  for (const key of AREA_KEYS) {
+    need(!seen.has(key),
+      `duplicate area key "${key}" — two entries flatten to the same key, so one of `
+      + 'them is unreachable. Check for a "/" inside a slug');
+    seen.add(key);
+  }
+
+  /* 3 · A flattening that returns nothing makes isAreaKey reject EVERY key,
+     including the three that ship real data. No other check here can see it:
+     each of them iterates areas, so all of them pass vacuously. */
+  need(AREA_KEYS.length > 0,
+    'AREA_KEYS is empty — no area is registered, so isAreaKey would reject every key');
+
+  const tiers = TIERS;
+  for (const [country, entry] of Object.entries(COUNTRIES)) {
+    for (const [city, cityEntry] of Object.entries(entry.cities)) {
+      /* 4 · A mistyped tier is not a runtime error. It falls through every switch
+         to the default branch — and a default shows the MOST confident label, so
+         a typo fails in the direction of overclaiming. */
+      need(tiers.includes(cityEntry.tier),
+        `${country}/${city} has tier "${cityEntry.tier}", which is not one of `
+        + `${tiers.join(' | ')} — an unknown tier falls through to the default label, `
+        + 'which overclaims');
+
+      const areaIds = Object.keys(cityEntry.areas);
+
+      /* 5 · "validated" is the strongest claim the page can make, and it is a claim
+         about the WHOLE city. One area without measured data behind it and the
+         label is false for that area while reading true for all of them. */
+      if (cityEntry.tier === 'validated') {
+        for (const areaId of areaIds) {
+          need(cityEntry.areas[areaId].shipsData,
+            `${country}/${city} claims tier "validated" but area "${areaId}" ships no `
+            + 'data — a city may only claim validation its areas can each support');
+        }
+      }
+
+      /* 6 · A city with no areas produces no keys, so it is unreachable while still
+         appearing in every count and every menu built from the registry. */
+      need(areaIds.length > 0, `${country}/${city} has no areas — it can never be reached`);
+    }
+  }
+
+  /* 7 · THE ANTI-DIVERGENCE CHECK. src/data/wards.ts is the one area table; this
+     registry references it. Read against it rather than trusted, because the
+     defect being prevented is precisely the one that leaves both files internally
+     consistent and quietly about different ground. */
+  /* THE PUBLISHED TABLE. An earlier attempt pointed this at RENDERABLE_WARDS so
+     Bengaluru could claim shipsData — that bent the gate to fit the mistake. The
+     invariant is right: an area that SHIPS DATA must be in the published ward
+     table, because shipsData is what puts it in the sitemap and the catalogue. */
+  const tableIds = WARD_TABLE.map((w) => w.id);
+  /* Walks the tree rather than the keys. Going back through a key would make this
+     check depend on check 2 having already passed, and a check that only works on
+     a healthy registry is no use on a broken one — see the note above AREA_PARTS. */
+  for (const [country, entry] of Object.entries(COUNTRIES)) {
+    for (const [city, cityEntry] of Object.entries(entry.cities)) {
+      for (const [areaId, areaEntry] of Object.entries(cityEntry.areas)) {
+        if (!areaEntry.shipsData) continue;
+        need(tableIds.includes(areaId),
+          `"${country}/${city}/${areaId}" ships data but "${areaId}" is not in `
+          + 'src/data/wards.ts — an area that ships data must be described there, not here');
+      }
+    }
+  }
+  /* Against EVERY data-shipping area in the registry, not against Kolkata's.
+     Kolkata is merely the only city shipping data TODAY, and hard-coding that made
+     the two halves of this check contradict each other: the first says the ward
+     table must CONTAIN each shipping area, the second used to say it must EQUAL
+     Kolkata's. Give Dubai's creek `shipsData: true`, add the ward row that first
+     half then requires, and the second fired anyway. Loud, but wrong, and it would
+     have blocked Task 3 onwards. */
+  const drift = areaTableDrift(shippingAreaIds(), tableIds);
+  if (drift !== null) failures.push(drift);
+
+  /* 8 · No slug may contain a "/". Numbered last because it was added last, but it
+     belongs with check 2: it is that failure's ROOT CAUSE, and it catches the half
+     check 2 cannot see. A slash that happens to collide produces a duplicate key and
+     check 2 fires; a LONE slash-bearing slug produces a perfectly unique key and
+     sails past every check above. The converse holds too, and check 2's comment
+     says so: a duplicate is unreachable WITHOUT a slash, so the two always fire
+     together and check 2 never fires alone.
+
+     It still breaks two things. The key is the URL form — routing puts these into
+     /heat-map/{country}/{city}/{area} — where a slug carrying a slash silently
+     becomes an extra path segment, so the route no longer matches what the registry
+     thinks it registered. And `ae/dubai/al/quoz` cannot be read back by eye or by
+     any consumer that parses on "/", even though splitKey itself now looks the parts
+     up rather than re-deriving them. Refusing the slug is cheaper than making every
+     downstream consumer slash-aware. */
+  const noSlash = (kind, slug) => {
+    need(!slug.includes('/'),
+      `${kind} slug "${slug}" contains a "/" — a slug is ONE path segment in `
+      + '/heat-map/{country}/{city}/{area}, so a slash splits it into two and the area '
+      + 'key it builds cannot be read back unambiguously');
+  };
+  for (const [country, entry] of Object.entries(COUNTRIES)) {
+    noSlash('country', country);
+    for (const [city, cityEntry] of Object.entries(entry.cities)) {
+      noSlash(`city in "${country}"`, city);
+      for (const areaId of Object.keys(cityEntry.areas)) {
+        noSlash(`area in "${country}/${city}"`, areaId);
+      }
+    }
+  }
+
+  /* 9 · THE CLOCK ZONE MUST BE AN IANA NAME, and "Intl accepts it" is not that
+     check. MEASURED: `new Intl.DateTimeFormat('en-GB', { timeZone: '+05:30' })`
+     constructs without complaint and resolves to '+05:30', so a fixed offset —
+     precisely what the old WARD_TZ comment warned against before hardcoding a zone
+     anyway — would sail through a construct-and-see test and then be wrong twice a
+     year in every city that keeps DST.
+
+     `Etc/GMT-4` is refused for the same reason wearing a legal name: it is in the
+     zone database but carries no transition rules, so it is an offset spelled as a
+     region. What the tooltip prints is this string, so it also has to READ as a
+     place to a human.
+
+     The Intl construction stays, second: it is what catches `Asia/Kolkta`, a typo
+     that has the right shape, throws RangeError from inside a formatter built at
+     mount, and takes the whole instrument down on the city it was added for. */
+  const IANA_NAME = /^[A-Za-z]+\/[A-Za-z0-9_+-]+$/;
+  for (const [country, entry] of Object.entries(COUNTRIES)) {
+    for (const [city, cityEntry] of Object.entries(entry.cities)) {
+      const tz = cityEntry.tz;
+      const shaped = IANA_NAME.test(tz) && !tz.startsWith('Etc/');
+      need(shaped,
+        `${country}/${city} declares tz "${tz}", which is not an IANA Region/Zone name — `
+        + 'a fixed offset is right by luck where it is right at all, and it is the first '
+        + 'thing that breaks in a city that observes DST');
+      if (!shaped) continue;
+      let known = true;
+      try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); } catch { known = false; }
+      need(known,
+        `${country}/${city} declares tz "${tz}", which the zone database does not contain — `
+        + 'Intl throws when the formatter is built, which is at mount, on the very city '
+        + 'this entry was added for');
+    }
+  }
+
+  /* 10 · THE CURRENCY CODE IS NOW LOAD-BEARING, so its shape has to be checked
+     somewhere that is not a readout. `money.ts` hands it to Intl.NumberFormat,
+     which throws RangeError on anything that is not a well-formed ISO 4217 code —
+     inside a paint function, on a slider frame, taking the score panel down. It
+     was safe to leave unchecked only while nothing read the field at all. */
+  for (const [country, entry] of Object.entries(COUNTRIES)) {
+    if (entry.costs === null) continue;
+    need(/^[A-Z]{3}$/.test(entry.costs.currency),
+      `country "${country}" declares currency "${entry.costs.currency}", which is not a `
+      + 'three-letter ISO 4217 code — Intl.NumberFormat throws on it, from inside the '
+      + 'cost readout rather than from here');
+  }
+
+  /* 11 · THE SHEET FLAG IS ONLY FOR A TILED CITY'S SHEETS (city-streaming F2). `sheet: true` hides an area from every
+     per-city list, so on a Kolkata ward it would silently remove that ward from the switcher, the comparison and the
+     catalogue, with every other check green. See sheetFlagProblems. */
+  failures.push(...sheetFlagProblems(
+    COUNTRIES, { 'nl/amsterdam': AMSTERDAM_SHEET_IDS }, 'canal-ring'));
+
+  if (failures.length > 0) {
+    for (const failure of failures) console.error(`FAIL ${failure}`);
+    throw new Error(
+      `scope/registry: ${failures.length} invariant(s) failed — see the FAIL lines above`);
   }
 });

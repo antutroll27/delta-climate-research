@@ -7,8 +7,8 @@
  * consulted the wrong area's flag, or no flag, and then did nothing quietly.
  *
  * PURE, AND SEPARATE, FOR THE REASON `nextDistinctKey` NEXT DOOR IS: the state that
- * breaks them does not exist in today's registry. `assertRegistryLogic` check 5
- * forbids a non-shipping area inside a `validated` city and Kolkata is validated,
+ * breaks them does not exist in today's registry. check 5 of the registry invariants test
+ * (tests/unit/obos-scope.test.mjs) forbids a non-shipping area inside a `validated` city and Kolkata is validated,
  * so a city with a MIXED set of areas cannot be built right now — and the Dubai
  * plan is to ship exactly that, one tile at a time, as a pure data change. A rule
  * that can only be exercised by editing the registry is a rule nobody exercises.
@@ -71,7 +71,7 @@ export function tabKind(
  * THE ORDER IS DELIBERATE and it is not the order the two checks were in. "Ships no
  * artefacts" is a DESIGNED absence — a registered area a city has not got to yet —
  * and it is what a visitor is actually looking at. "No row in the ward table" is an
- * authoring fault that `assertRegistryLogic` check 7 already refuses to ship, so it
+ * authoring fault that check 7 of the registry invariants test already refuses to ship, so it
  * can only be reached by an area that ships data and has no coordinates; putting it
  * first would have answered every ordinary Dubai tab with a sentence about an
  * internal table.

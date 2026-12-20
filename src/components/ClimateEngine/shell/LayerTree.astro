@@ -171,7 +171,7 @@ interface Group {
  * Groups appear in first-seen order, which is registry declaration order, which
  * is tree order. A group with no items therefore cannot appear — correctly: it
  * would be a heading over nothing, a category a visitor is told exists and can
- * never open. `assertLayerLogic`'s check 4 refuses to let one be declared at all.
+ * never open. check 4 of tests/unit/obos-layers.test.mjs refuses to let one be declared at all.
  */
 const groups: Group[] = [];
 const byGroup = new Map<string, Group>();

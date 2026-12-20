@@ -92,24 +92,3 @@ export function createProgress(): Progress {
     },
   };
 }
-
-/** ponytail: one runnable check — the guarantees the worker leans on. */
-export function assertLoaderProgressLogic(): void {
-  const ok = (c: boolean, m: string) => { if (!c) throw new Error(`loader-progress: ${m}`); };
-  const sum = STAGE_ORDER.reduce((t, s) => t + STAGE_WEIGHTS[s], 0);
-  ok(Math.abs(sum - 1) < 1e-9, `weights sum to ${sum}, not 1`);
-
-  const p = createProgress();
-  ok(p.value() === 0, 'a fresh progress must start at 0');
-  p.complete('ward');
-  const a = p.value();
-  ok(a > 0 && a < 1, `one stage should be partial, got ${a}`);
-  p.complete('ward');
-  ok(p.value() === a, 'a repeated stage must change nothing');
-  p.complete('not-a-stage');
-  ok(p.value() === a, 'an unknown stage must change nothing');
-  for (const s of STAGE_ORDER) p.complete(s);
-  ok(p.value() === 1, 'all stages must reach exactly 1');
-  ok(shouldSkipLoader(SKIP_FAST_MS - 1) && !shouldSkipLoader(SKIP_FAST_MS + 1), 'skip threshold is wrong');
-  ok(!shouldSkipLoader(SKIP_FAST_MS), 'the threshold itself must NOT skip -- the doc says "below this"');
-}

@@ -460,13 +460,13 @@ canonical 192×192 grid did not.
 (one-sided — Kolkata's daytime maximum [4]; the former `[4.8, 8.1]` band was withdrawn
 2026-08-08, see §3.3); eqMean vs converged diffused mean drift < 0.3 °C; corridor Δveg ≤ CAP.
 
-**Self-checks now in place** (all runnable with `node --experimental-strip-types`):
+**Self-checks now in place** (unit tests, run by `npm run test:unit`):
 
 | Check | Asserts | Where |
 |---|---|---|
-| `assertSkyLogic()` | tSky < tAir always; rises with humidity and cloud; 19–21 °C at 28 °C/80 %; dewpoint ≈ 24.2 °C at 28/80; sun down at 01:00 and 23:00; ≈1 at midsummer noon; ≈0.24 at equinox 07:00 | `sky.ts` |
-| `assertInterventionLogic()` | cool roofs and trees cool the mean; built-core equilibrium 40–50 °C; cost monotonic; score bounded; **night ET varies smoothly with humidity (no step > 0.1 K over RH 40–99 %)**; **ET reaches exactly zero below the dewpoint** | `heat-map-model.ts` |
-| `assertAccuracyLogic()` | model error never beats the data ceiling; displayed band never understates measured error; daytime never presented as more certain than night | `accuracy.ts` |
+| sky invariants | tSky < tAir always; rises with humidity and cloud; 19–21 °C at 28 °C/80 %; dewpoint ≈ 24.2 °C at 28/80; sun down at 01:00 and 23:00; ≈1 at midsummer noon; ≈0.24 at equinox 07:00 | `tests/unit/heat-map-heatwave.test.mjs` |
+| intervention model | cool roofs and trees cool the mean; built-core equilibrium 40–50 °C; cost monotonic; score bounded; **night ET varies smoothly with humidity (no step > 0.1 K over RH 40–99 %)**; **ET reaches exactly zero below the dewpoint** | `tests/unit/heat-map-accuracy.test.mjs` |
+| accuracy honesty | model error never beats the data ceiling; displayed band never understates measured error; daytime never presented as more certain than night | `tests/unit/heat-map-accuracy.test.mjs` |
 | `validate-model.mjs` | 8 checks against published benchmarks, 8/8 passing | `scripts/` |
 
 ---

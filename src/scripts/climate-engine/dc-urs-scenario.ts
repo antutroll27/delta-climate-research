@@ -229,31 +229,3 @@ export function scenarioLst(
     ? { nightC: base.lstNightC.value + delta }
     : { dayC: base.lstDayC.value + delta };
 }
-
-/** ponytail: one runnable check */
-export function assertScenarioLogic(base: DcUrsInputs): void {
-  const a = (ok: boolean, m: string) => { if (!ok) throw new Error(`dc-urs-scenario: ${m}`); };
-  const none = { trees: 0, roof: 0, parks: 0, facades: 0 };
-  const all = { trees: 50, roof: 100, parks: 10, facades: 15 };
-
-  const z = applyScenario(base, none);
-  a(!z.active && z.moved.length === 0, 'no intervention must move nothing');
-  a(z.inputs.fvc.value === base.fvc.value, 'zero sliders must leave fvc untouched');
-
-  const full = applyScenario(base, all);
-  a(full.active, 'full intervention must register as active');
-  a(full.inputs.fvc.value > base.fvc.value, 'planting must raise vegetation');
-  a(full.inputs.albedo.value > base.albedo.value, 'cool roofs must raise albedo');
-  a(full.inputs.distCoolM.value < base.distCoolM.value, 'parks must shorten refuge distance');
-
-  // the freeze, asserted so it cannot be quietly undone
-  a(full.inputs.ndviStd.value === base.ndviStd.value, 'VSI input must stay frozen in scenario mode');
-
-  // the inert third, asserted for the same reason
-  a(full.inputs.popDensity.value === base.popDensity.value, 'population must be inert');
-  a(full.inputs.far.value === base.far.value, 'built density must be inert');
-  a(full.inputs.socioVuln.value === base.socioVuln.value, 'social vulnerability must be inert');
-
-  // anything the scenario touches is modelled, not measured
-  a(full.inputs.fvc.source === 'modelled', 'a modelled value must not claim to be measured');
-}

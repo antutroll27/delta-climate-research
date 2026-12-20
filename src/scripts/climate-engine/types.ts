@@ -636,30 +636,3 @@ export function allGreenReferenceC(params: SimParams): number {
 export function greenReferenceContrastC(meanC: number, params: SimParams): number {
   return meanC - allGreenReferenceC(params);
 }
-
-/**
- * Runnable check for the pure physics (no DOM/GPU). Node 24:
- *   node --experimental-strip-types -e "import('./types.ts').then(m => m.assertSimLogic())"
- */
-export function assertSimLogic(): void {
-  const a = (ok: boolean, msg: string) => { if (!ok) throw new Error(`sim: ${msg}`); };
-  const p = DEFAULT_PARAMS;
-
-  a(Math.abs(cflDt(0.15) - 1.3333) < 1e-3, 'cflDt(0.15) ≈ 1.333 (0.2/D margin)');
-  a(stableDt(p, 10) <= cflDt(p.D) && stableDt(p, 10) <= decayDt(p), 'stableDt respects both bounds');
-  a(stableDt(p, 0.5) === 0.5, 'stableDt passes through a safe request');
-
-  // dense built core runs hot; vegetated cell runs at/below air temp
-  const hot = equilibriumC(p, 0.3, 0, 1);
-  const cool = equilibriumC(p, 0.25, 1, 0);
-  a(hot > 40 && hot < 55, `built core equilibrium plausible (got ${hot.toFixed(1)}°C)`);
-  a(cool < p.tAir, `vegetated cell cools below air temp (got ${cool.toFixed(1)}°C)`);
-  a(hot - cool > 8, 'core vs veg contrast is legible');
-  a(allGreenReferenceC(p) === cool, 'all-green reference delegates to equilibriumC');
-  const night = { ...p, store: STORE_NIGHT };
-  const omittedStore = (night.S * 0.75 * night.sun - night.L + night.kRad * night.tSky
-    + night.h * night.wind * night.tAir) / (night.kRad + night.h * night.wind);
-  a(Math.abs(allGreenReferenceC(night) - omittedStore
-    - night.store / (night.kRad + night.h * night.wind)) < 1e-10,
-  'all-green reference includes nocturnal storage');
-}

@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { CITIES, wardsOfCity } from '../../src/data/cities.ts';
 import { RENDERABLE_CITIES, RENDERABLE_WARDS, WARDS } from '../../src/data/wards.ts';
-import { REGISTRY, AREA_KEYS, assertRegistryLogic } from '../../src/scripts/climate-engine/scope/registry.ts';
+import { REGISTRY, AREA_KEYS } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { resolve } from '../../src/scripts/climate-engine/scope/resolve.ts';
 import { requireGrid } from '../../src/scripts/climate-engine/types.ts';
 
@@ -39,7 +39,6 @@ test('the registry entry says what is known: Cfb, geometry tier, Europe/Amsterda
   assert.equal(city.tier, 'geometry');
   assert.equal(city.tz, 'Europe/Amsterdam');
   assert.deepEqual(city.data, { heatwave: null, dcUrs: null });
-  assertRegistryLogic();
 });
 
 test('it is drawable (A12) and released (A13) but not published: noindex, out of the sitemap, no catalogue record', () => {
