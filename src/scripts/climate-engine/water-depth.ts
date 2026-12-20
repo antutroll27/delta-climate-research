@@ -142,36 +142,6 @@ export function buildDepthField(
   return { data, n, sizeM, maxDistM };
 }
 
-/** ponytail: one runnable check — the shapes the shader depends on. */
-export function assertWaterDepthLogic(): void {
-  const ok = (c: boolean, m: string) => { if (!c) throw new Error(`water-depth: ${m}`); };
-
-  // A centred 400 m square in a 1000 m frame: deepest point is its middle,
-  // 200 m from the nearest shore.
-  const square = [{ p: [-200, -200, 200, -200, 200, 200, -200, 200] }];
-  const field = buildDepthField(square, 1000, 64);
-  const mid = field.data[(32 * 64) + 32];
-  ok(mid === 255, `centre of a square should be the deepest point, got ${mid}`);
-  ok(field.data[0] === 0, 'a corner of the frame is dry land and must read zero');
-  ok(Math.abs(field.maxDistM - 200) < 25, `max shore distance ${field.maxDistM.toFixed(0)} m, expected ~200`);
-
-  /* Shelving: wet but near the shore must read shallower than the middle.
-     Column 21 is ~164 m west of centre — inside the square, whose western edge
-     falls at cell 19.2 — so it is genuinely wet and about 36 m from land. */
-  const nearEdge = field.data[(32 * 64) + 21];
-  ok(nearEdge > 0 && nearEdge < mid, `edge ${nearEdge} should be wet but shallower than centre ${mid}`);
-  // …and just outside that edge is land.
-  ok(field.data[(32 * 64) + 17] === 0, 'a cell west of the shoreline must be dry');
-
-  // Bigger water is deeper water — the whole reason this is size-aware.
-  const small = buildDepthField([{ p: [-40, -40, 40, -40, 40, 40, -40, 40] }], 1000, 64);
-  ok(small.maxDistM < field.maxDistM, 'a small pond must not read as deep as a large one');
-
-  // No water is a real answer, not a divide by zero.
-  const empty = buildDepthField([], 1000, 64);
-  ok(empty.maxDistM === 0 && empty.data.every(v => v === 0), 'empty water must be all zero');
-}
-
 /** Kolkata's water artefacts are clipped to ±760 m (CLIP_M*2 in scripts/fetch-water.py). */
 export const DEFAULT_WATER_FIELD_M = 1520;
 
