@@ -14,8 +14,6 @@
     "tests/fixtures"
   ],
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "jsxImportSource": "react",
     // Allow `.ts` import specifiers (Vite/Astro resolve them; also lets the
     // climate-engine self-checks run under `node --experimental-strip-types`).
     // noEmit is required alongside it — Astro/Vite own emit, tsc only type-checks.

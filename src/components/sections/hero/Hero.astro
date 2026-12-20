@@ -2,7 +2,7 @@
 // Hero — Section 1. Colossal stacked wordmark (Noomo-inspired typography) over
 // the tamed vortex. Kept lean: kicker, 3-line headline, lede, one corner label.
 // Each word stays a .word span so the --i stagger entrance still runs.
-import HeroRiver from '../../visuals/HeroRiver';
+import HeroRiver from '../../visuals/HeroRiver.astro';
 import ClimateClock from './ClimateClock.astro';
 import DescentFacts from './DescentFacts.astro';
 ---
@@ -10,7 +10,7 @@ import DescentFacts from './DescentFacts.astro';
 <div id="hero-track" class="hero-track">
 <section id="hero" class="hero-sticky relative overflow-hidden flex flex-col bg-base" aria-label="Introduction">
   <div class="vortex-bg vortex-bg--fade-b vortex-hero" aria-hidden="true">
-    <HeroRiver client:visible />
+    <HeroRiver />
   </div>
 
   <!-- THE HOLOGRAM LOADER. A worker-driven reconstruction of the same river
@@ -20,8 +20,8 @@ import DescentFacts from './DescentFacts.astro';
        part of the composition, not an apology), then the real river wipes in
        left-to-right as this wipes out. Skipped under reduced motion and on
        repeat views within a session. The is:inline script below runs during
-       HTML parse, before hydration — the worker is usually painting before
-       React exists. -->
+       HTML parse, before any module runs — the worker is usually painting
+       before the river's mount script has even loaded. -->
   <div class="holo-stage" id="holo-stage">
     <canvas id="holo-canvas" aria-hidden="true"></canvas>
     <div class="holo-status" role="status" aria-live="polite">
@@ -59,7 +59,7 @@ import DescentFacts from './DescentFacts.astro';
 
   <script is:inline data-astro-rerun>
   // HOLOGRAM ORCHESTRATOR. is:inline so it runs during HTML parse — before any
-  // module is fetched, before React hydrates, before the GLB request even
+  // module is fetched, before the river mounts, before the GLB request even
   // starts. It owns the loader's whole lifecycle; the engine (public/
   // holo-engine.js) owns every drawn pixel, in a Worker when the browser
   // allows. Communication with the river is via window CustomEvents
@@ -91,7 +91,7 @@ import DescentFacts from './DescentFacts.astro';
     var WIPE_MS = 950;
     var finished = false;
 
-    // The river stays clipped out until the reveal. Set NOW, before the island
+    // The river stays clipped out until the reveal. Set NOW, before the river
     // exists, so its first painted frame is already behind the curtain.
     if (vortex) vortex.style.clipPath = 'inset(0 100% 0 0)';
 

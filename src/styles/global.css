@@ -427,9 +427,6 @@
     radial-gradient(60% 80% at 78% 50%, rgb(111 202 214 / 0.10), transparent 60%),
     var(--color-base);
 }
-/* Astro wraps the island in <astro-island>; collapse it so the canvas's
-   containing block is .vortex-bg (which is sized via inset:0). */
-.vortex-bg astro-island { display: contents; }
 /* Bottom fade — dissolves the vortex into the base toward the section footer
    so it blends seamlessly into the next section (used on the Hero). */
 .vortex-bg--fade-b {

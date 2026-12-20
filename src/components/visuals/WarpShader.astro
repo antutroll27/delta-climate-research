@@ -1,0 +1,22 @@
+---
+// Animated Warp shader for the footer brand card, palette-tuned to Delta. Put
+// it inside the card's `.shader` layer, which owns the fallback gradient shown
+// until the mount (src/scripts/visuals/warp-shader.ts) has run, and for good
+// under reduced motion, where the mount removes the wrappers and draws nothing.
+// The script is fetched only once the layer nears the viewport and is torn down
+// on every ClientRouter swap — see src/scripts/visuals/island.ts.
+// Two wrappers because the shader library mounts its canvas inside `target`
+// while the frame loop and pixel budget watch the outer `mount`.
+---
+
+<div data-warp-mount style="width:100%;height:100%">
+  <div data-warp-target style="width:100%;height:100%"></div>
+</div>
+
+<script>
+  import { registerIsland } from '../../scripts/visuals/island';
+
+  registerIsland<HTMLElement>('[data-warp-mount]', async (mount) =>
+    (await import('../../scripts/visuals/warp-shader')).mountWarpShader(mount),
+  );
+</script>
