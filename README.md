@@ -1,6 +1,6 @@
 # Delta Climate Research
 
-The public site for Delta Climate Research, an interdisciplinary climate studio working across science, technology, policy, and finance. The site is built as a static Astro application with React islands for the WebGL scenes.
+The public site for Delta Climate Research, an interdisciplinary climate studio working across science, technology, policy, and finance. The site is built as a static Astro application; the WebGL scenes are plain Astro components that load their own scripts as they scroll into view.
 
 ## Local setup
 
@@ -31,7 +31,7 @@ The development server is available at `http://localhost:4321` by default.
 ## Project structure
 
 - `src/pages/` defines the routes.
-- `src/components/` contains Astro sections and React WebGL islands.
+- `src/components/` contains Astro sections and the WebGL visuals (`visuals/`, mounted by `src/scripts/visuals/`).
 - `src/data/` is the source of truth for project and paper catalogue metadata.
 - `src/scripts/` owns page transitions, scroll effects, live climate data, and the Three.js river scene.
 - `src/styles/global.css` contains the design tokens, global utilities, and shared interaction states.

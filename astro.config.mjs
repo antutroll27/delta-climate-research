@@ -5,8 +5,6 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
-import react from '@astrojs/react';
-
 // Drive sitemap exclusion off the same `published` flags the pages use for
 // `noindex`, so the two never drift: a coming-soon page is both noindexed AND
 // absent from the sitemap, and flips into both the moment its data publishes.
@@ -152,7 +150,6 @@ export default defineConfig({
     // deploy timestamp would falsely mark every page as newly updated.
     // Delta Elektron is a separate app proxied under /deltaElektron/app (vercel.json rewrites); list its home here.
     sitemap({ filter: sitemapFilter, customPages: ['https://deltaclimate.earth/deltaElektron/app'] }),
-    react(),
   ],
   vite: {
     plugins: [tailwindcss(), devApiProxies()],
@@ -190,10 +187,10 @@ export default defineConfig({
     // bundle into its own ~505 kB raw / 147 kB gzip asset. 1250 is raised
     // deliberately, above that chunk, so the warning keeps meaning "it grew again".
     build: { chunkSizeWarningLimit: 1250 },
-    // Pre-bundle three + EVERY addon both WebGL islands use (the hero river AND
+    // Pre-bundle three + EVERY addon both WebGL scenes use (the hero river AND
     // the About ocean's code-split Water.js), so Vite optimizes once at startup
     // and never re-optimizes mid-session — which otherwise 504s ("Outdated
-    // Optimize Dep") the late-hydrating About ocean. Including the addons next to
+    // Optimize Dep") the late-loading About ocean. Including the addons next to
     // 'three' also keeps them on the SAME three instance (no duplicate-module bug).
     optimizeDeps: {
       include: [
