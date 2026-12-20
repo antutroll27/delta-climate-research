@@ -213,7 +213,7 @@ CANDIDATES = [
     Cand("A", "ward-scale baseline (shipping structure)",
          ("q_day", "ratio", "c"), (0.30, 0.50, 1.24),
          (0.02, 0.15, 1.20), (0.60, 1.50, 1.40), False),
-    # THE HONEST BASELINE. A fits c to 1.40, which assertSkyLogic rejects — at
+    # THE HONEST BASELINE. A fits c to 1.40, which the sky-temperature test in tests/unit/heat-map-heatwave.test.mjs rejects — at
     # Kolkata humidity it makes the clear sky as warm as the air. Comparing a
     # candidate against a baseline that itself violates the physics flatters the
     # candidate. This is the shipping structure with every constant admissible,
