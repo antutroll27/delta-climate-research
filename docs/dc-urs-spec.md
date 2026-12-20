@@ -323,7 +323,7 @@ data/dc-urs/
   golden-cases.json              NEW   frozen regression fixture
 ```
 
-`dc-urs.ts` carries `assertDcUrsLogic()` — bounded 0–100, geometric guard against zero pillars,
+`tests/unit/dc-urs-logic.test.mjs` checks the engine — bounded 0–100, geometric guard against zero pillars,
 VSI returns 0 for water, monotonicity in each pillar, and the frozen golden cases.
 
 ---
