@@ -1,7 +1,7 @@
 // river-scene.ts — framework-agnostic three.js scene for the hero river.
 // Ported from previews/hero-river-native.html (the locked native-water look):
 // animates the photogrammetry scan's OWN water in-shader via a baked channel
-// flow-field, with a 3-tier perf ladder. The React island (HeroRiver.tsx) owns
+// flow-field, with a 3-tier perf ladder. The mount shell (visuals/hero-river.ts) owns
 // the lifecycle (IntersectionObserver gate, gsap.ticker, dispose); this module
 // owns the scene and exposes tick/resize/dispose/onReady/setScrollProgress.
 import * as THREE from './three-runtime';
