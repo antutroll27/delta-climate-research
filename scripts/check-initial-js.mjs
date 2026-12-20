@@ -43,6 +43,8 @@ for (const page of pages) {
     raw += Buffer.byteLength(code);
     stack.push(...imports(code, f));
   }
+  // A graph of zero files means the HTML parsing went stale, not that the page is clean.
+  if (raw === 0) { console.error(`check-initial-js: found no initial JS in ${page}; the script-tag parsing needs updating`); failed = true; }
   for (const f of seen) {
     if (forbidden.test(basename(f))) {
       console.error(`check-initial-js: ${page} statically loads ${basename(f)} on first paint (heat-map-*, resolve* and three* chunks must stay dynamic; check the heat-map-core codeSplitting group in astro.config.mjs)`);
