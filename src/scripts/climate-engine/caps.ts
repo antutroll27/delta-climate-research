@@ -82,7 +82,7 @@ function probeFloatRenderTargets(): boolean {
 
 /**
  * Pure tier -> workload decision, split from I/O so it is trivially checkable
- * (see assertCapsLogic). GPU compute is gated on tier 2 on purpose: render-quality
+ * (see tests/unit/heat-map-compare.test.mjs). GPU compute is gated on tier 2 on purpose: render-quality
  * already demotes software renderers and old igpus to tier 0/1, and on those a
  * shared-memory ping-pong + readback is routinely slower than the CPU loop it
  * would replace. So GPU is an opt-in accelerator for hardware that already earned
@@ -119,7 +119,7 @@ export function resolveHeatCaps(
 /**
  * Detect once on the main thread; hand the result to the sim worker. The two
  * render-quality helpers are pulled in dynamically so this module has no static
- * runtime deps — that is what lets assertCapsLogic run in isolation under Node.
+ * runtime deps — that is what lets the unit test import it in isolation under Node.
  */
 export async function detectHeatCaps(): Promise<HeatCaps> {
   const [{ getBaseRenderQuality, isSoftwareRenderer }, { motionOK }] = await Promise.all([
@@ -137,46 +137,4 @@ export async function detectHeatCaps(): Promise<HeatCaps> {
   const webgpu = await probeWebGpu();
   const floatRenderTargets = probeFloatRenderTargets();
   return resolveHeatCaps(quality.tier, animate, { webgpu, floatRenderTargets }, quality.gpuLabel, isSoftwareRenderer(quality.gpuLabel));
-}
-
-/**
- * Runnable check for the pure decision logic. Called from tests/unit — a
- * self-check nothing executes is a self-check that rots, and this one did:
- * the shipped solver was narrowed to WebGL2 float render targets while the
- * fixture below still called a WebGPU-only device a GPU device, so the module
- * asserted its own opposite (`assertCapsLogic FAIL: caps: tier 2 + gpu path ->
- * gpu`) and no gate noticed.
- *
- * Also runnable directly (Node 24 strips the types):
- *   node --experimental-strip-types -e "import('./caps.ts').then(m => m.assertCapsLogic())"
- * Unused in the browser, so it tree-shakes out of the production bundle.
- */
-export function assertCapsLogic(): void {
-  const none: SimCapabilities = { webgpu: false, floatRenderTargets: false };
-  /** The one executable GPU path: WebGL2 render-to-float. */
-  const gpu: SimCapabilities = { webgpu: false, floatRenderTargets: true };
-  /** An adapter with no shipped solver behind it — evidence, not a backend. */
-  const webgpuOnly: SimCapabilities = { webgpu: true, floatRenderTargets: false };
-  const assert = (ok: boolean, msg: string) => {
-    if (!ok) throw new Error(`caps: ${msg}`);
-  };
-
-  // GPU only on the full tier AND only with a real GPU compute path
-  assert(resolveHeatCaps(2, true, gpu, '').backend === 'gpu', 'tier 2 + gpu path -> gpu');
-  assert(resolveHeatCaps(2, true, none, '').backend === 'ts', 'tier 2 no path -> ts');
-  assert(resolveHeatCaps(1, true, gpu, '').backend === 'ts', 'tier 1 never gpu');
-  // WebGPU alone cannot select an implementation that does not exist yet
-  assert(resolveHeatCaps(2, true, webgpuOnly, '').backend === 'ts', 'webgpu without float RTs -> ts');
-  assert(resolveHeatCaps(2, true, webgpuOnly, '').webgpu, 'webgpu is still reported as evidence');
-  // reduced motion never animates and never spins up the GPU
-  const rm = resolveHeatCaps(2, false, gpu, '');
-  assert(!rm.animate && rm.backend === 'ts', 'reduced-motion -> static ts');
-  // tier 0 opens on the 3D view too (2026-09-03): the flat map was hiding the
-  // city from every modern Mali phone, and the solver backend, not the view
-  // mode, is what carries the cost. A visitor can still drop to 2D by hand.
-  assert(resolveHeatCaps(0, true, none, '').mode === 'relief', 'tier 0 -> relief');
-  assert(resolveHeatCaps(2, true, none, '').mode === 'relief', 'tier 2 -> relief');
-  // no GPU at all is not a weak GPU: a software rasteriser opens flat (2026-09-06)
-  assert(resolveHeatCaps(0, true, none, 'SwiftShader', true).mode === 'isotherm', 'software renderer -> isotherm');
-  assert(resolveHeatCaps(2, true, gpu, '', true).mode === 'isotherm', 'software renderer -> isotherm at any tier');
 }

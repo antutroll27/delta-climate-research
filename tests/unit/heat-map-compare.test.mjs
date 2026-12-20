@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { assertCapsLogic, resolveHeatCaps } from '../../src/scripts/climate-engine/caps.ts';
+import { resolveHeatCaps } from '../../src/scripts/climate-engine/caps.ts';
 import { applyInterventions } from '../../src/scripts/climate-engine/heat-map-model.ts';
 import { requireGrid } from '../../src/scripts/climate-engine/types.ts';
 /* Kolkata's grid, named rather than imported: the solver grid is a property of
@@ -93,15 +93,6 @@ test('WebGPU alone does not select the WebGL2-only GPU solver', () => {
   const webGpuOnly = { webgpu: true, floatRenderTargets: false };
   assert.equal(resolveHeatCaps(2, true, webGpuOnly, '').backend, 'ts');
   assert.equal(resolveHeatCaps(2, true, { webgpu: true, floatRenderTargets: true }, '').backend, 'gpu');
-});
-
-/* caps.ts carries its own runnable self-check. Nothing executed it, so when the
-   backend rule was narrowed to WebGL2 float render targets the check kept
-   asserting the old rule and failed against the module it lives in — silently,
-   because `npm run verify` never ran it. Executing it here is what makes the
-   invariant a gate rather than a comment. */
-test('the capability module satisfies its own backend invariants', () => {
-  assert.doesNotThrow(() => assertCapsLogic());
 });
 
 test('footprint rasterisation is deterministic and unions subcell coverage', () => {
@@ -362,4 +353,35 @@ test('a Compare link states no solver grid it cannot know (audit M2)', () => {
     const query = new URLSearchParams(serializePairedScenario(parsePairedScenario(search)));
     assert.equal(query.has('grid'), false, `${search} -> ${query}`);
   }
+});
+
+/* caps.ts carries no self-check of its own any more; this is the gate for the backend
+   rule. It was once a function inside the module that nothing executed, so when the
+   rule was narrowed to WebGL2 float render targets it kept asserting the old rule
+   (a WebGPU-only device counted as a GPU device) and no gate noticed. */
+test('the capability module satisfies its own backend invariants', () => {
+  const none = { webgpu: false, floatRenderTargets: false };
+  /** The one executable GPU path: WebGL2 render-to-float. */
+  const gpu = { webgpu: false, floatRenderTargets: true };
+  /** An adapter with no shipped solver behind it — evidence, not a backend. */
+  const webgpuOnly = { webgpu: true, floatRenderTargets: false };
+
+  // GPU only on the full tier AND only with a real GPU compute path
+  assert(resolveHeatCaps(2, true, gpu, '').backend === 'gpu', 'tier 2 + gpu path -> gpu');
+  assert(resolveHeatCaps(2, true, none, '').backend === 'ts', 'tier 2 no path -> ts');
+  assert(resolveHeatCaps(1, true, gpu, '').backend === 'ts', 'tier 1 never gpu');
+  // WebGPU alone cannot select an implementation that does not exist yet
+  assert(resolveHeatCaps(2, true, webgpuOnly, '').backend === 'ts', 'webgpu without float RTs -> ts');
+  assert(resolveHeatCaps(2, true, webgpuOnly, '').webgpu, 'webgpu is still reported as evidence');
+  // reduced motion never animates and never spins up the GPU
+  const rm = resolveHeatCaps(2, false, gpu, '');
+  assert(!rm.animate && rm.backend === 'ts', 'reduced-motion -> static ts');
+  // tier 0 opens on the 3D view too (2026-09-03): the flat map was hiding the
+  // city from every modern Mali phone, and the solver backend, not the view
+  // mode, is what carries the cost. A visitor can still drop to 2D by hand.
+  assert(resolveHeatCaps(0, true, none, '').mode === 'relief', 'tier 0 -> relief');
+  assert(resolveHeatCaps(2, true, none, '').mode === 'relief', 'tier 2 -> relief');
+  // no GPU at all is not a weak GPU: a software rasteriser opens flat (2026-09-06)
+  assert(resolveHeatCaps(0, true, none, 'SwiftShader', true).mode === 'isotherm', 'software renderer -> isotherm');
+  assert(resolveHeatCaps(2, true, gpu, '', true).mode === 'isotherm', 'software renderer -> isotherm at any tier');
 });
