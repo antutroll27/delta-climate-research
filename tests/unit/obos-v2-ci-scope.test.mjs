@@ -37,9 +37,9 @@ test('verify.yml: the existing job runs the main scope; a separate obos-v2-brows
   const q = wf.jobs.quality;
   const verify = q.steps.find((s) => /npm run verify:static/.test(s.run ?? ''));
   assert.equal((verify.env ?? q.env ?? {}).OBOS_PW_SCOPE, 'main', 'the existing job is scoped to everything but the @v2 parts');
-  // PR #62: the main scope is split in two by --shard too (it ran past its 38-minute stop once v2 became the default).
-  assert.deepEqual(q.strategy.matrix.shard, [1, 2]);
-  assert.match(verify.run, /npx playwright test --shard="\$SHARD\/2"/);
+  // The main scope is split by --shard too: in two since PR #62, in four since shard 2/2 kept hitting the 50-minute job limit (Dec 2026).
+  assert.deepEqual(q.strategy.matrix.shard, [1, 2, 3, 4]);
+  assert.match(verify.run, /npx playwright test --shard="\$SHARD\/4"/);
   const j = wf.jobs['obos-v2-browser'];
   assert.ok(j, 'job obos-v2-browser');
   assert.deepEqual(j.strategy.matrix.part, ['a', 'b']);
