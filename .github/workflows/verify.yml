@@ -18,15 +18,19 @@ permissions:
 
 jobs:
   quality:
-    name: Build and browser contracts (shard ${{ matrix.shard }}/2)
+    name: Build and browser contracts (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # PR #62: with v2 the default, its full-bleed map makes the tier-0 specs ~1.5x slower on the 2-CPU runner,
     # and the main scope ran past its 38-minute stop (178 passed, 23 never ran). Split in two by test with
     # --shard, as the v2 job is. ponytail: each leg repeats verify:static (~10 min); split it out if minutes matter.
+    # 2026-12-22: two became FOUR. Shard 2/2 was cancelled at the 50-minute limit on PR #117 and twice on
+    # PR #119, with setup and the static checks up to 20 min on a slow runner. Not three: --shard splits by
+    # test count and the slow relief and solar specs are neighbours, so 2/3 would still hold ~28 min of tests.
+    # Simulated from those runs' own durations, four legs hold about 6, 13, 17 and 5 min.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     # Measured 2026-09-05: this job has taken 17.5-20.0 min on every push to main since
     # 0355181 (e2e on SwiftShader is the bulk), so 20 had no headroom and the run for
     # c2b7bbb was cancelled at 21.8 min once test:py grew by the tree-shading self-check.
@@ -187,7 +191,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           npm run verify:static
-          if [ "$BROWSER" = true ]; then npx playwright test --shard="$SHARD/2"; fi
+          if [ "$BROWSER" = true ]; then npx playwright test --shard="$SHARD/4"; fi
 
       # ON SUCCESS TOO (it was `if: failure()`), for one file: test-results/durations.json, the
       # json reporter's record of how long every test took. A passing run is the baseline a slow
