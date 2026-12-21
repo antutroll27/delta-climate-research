@@ -1,0 +1,206 @@
+/*
+ * THE BLOG'S ONLY STYLESHEET. Imported by src/pages/blog/index.astro and
+ * src/pages/blog/[slug].astro and by nothing else; every rule hangs off `.blog`, so a
+ * restyle starts and ends here. The markup is plain semantic HTML (header, article,
+ * h1-h3, p, time, figure, blockquote, table, section[data-footnotes]) with a handful
+ * of plain class names: blog-head, post-list, post-item, post-meta, post-head,
+ * post-cover, post-body, post-end, table-scroll, blog-foot.
+ *
+ * Tokens and fonts come from global.css. Text sits on --color-base, so the pairs are:
+ *   --color-paper     #ecedf0 on #050606  ~17:1   body, headings
+ *   --color-ink-muted #8fa3a5 on #050606  ~7.6:1  meta, captions
+ *   --color-cyan      #6fcad6 on #050606  ~11:1   links
+ * all clear WCAG AA (4.5:1) with room to spare.
+ */
+
+.blog {
+  --measure: 68ch;
+  padding: clamp(7.5rem, 16vh, 10rem) var(--spacing-gutter) clamp(4rem, 10vh, 7rem);
+  background: var(--color-base);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  overflow-wrap: break-word;
+}
+.blog > *,
+.blog-post article > * {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+.blog a {
+  color: var(--color-cyan);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.blog a:hover { color: var(--color-paper-bright); }
+.blog h1, .blog h2, .blog h3 {
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  text-wrap: balance;
+  color: var(--color-paper);
+}
+.blog .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* ── Meta line (author, date, reading time) ───────────────────────────────── */
+.blog .post-meta {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+
+/* ── Index: a lead story, then a grid of identical items ──────────────────── */
+.blog-index { --measure: 72rem; }
+.blog .post-topic {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-cyan-muted);
+}
+.blog .blog-head { padding-bottom: 2.5rem; }
+.blog .blog-head h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.4rem, 6vw, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: var(--tracking-display);
+}
+.blog .blog-head p { margin: 0; max-width: 40rem; font-size: 1.125rem; line-height: 1.6; color: var(--color-ink-muted); }
+.blog .post-cover { display: block; }
+.blog .post-cover img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.blog .post-item h2, .blog .post-lead h2 { margin: 0 0 0.6rem; line-height: 1.2; }
+.blog .post-item h2 a, .blog .post-lead h2 a { color: var(--color-paper); text-decoration-color: var(--color-ink-faint); }
+.blog .post-item h2 a:hover, .blog .post-lead h2 a:hover { color: var(--color-cyan); }
+.blog .post-item-desc { margin: 0 0 0.8rem; font-size: 1.0625rem; line-height: 1.6; color: var(--color-ink-muted); }
+
+.blog .post-lead {
+  display: grid;
+  gap: 1.5rem 2.5rem;
+  padding-block: 2rem;
+  border-top: 1px solid var(--color-hairline);
+}
+.blog .post-lead h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); }
+.blog .post-lead.no-cover .post-text { max-width: var(--measure-text, 46rem); }
+@media (min-width: 900px) {
+  .blog .post-lead:not(.no-cover) { grid-template-columns: 3fr 2fr; align-items: end; }
+}
+
+.blog .post-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+.blog .post-item { max-width: none; padding-block: 1.5rem 2rem; border-top: 1px solid var(--color-hairline); }
+.blog .post-item .post-cover { margin-bottom: 1rem; }
+.blog .post-item h2 { font-size: 1.25rem; }
+.blog .blog-foot { margin-top: 1.5rem; font-size: 0.9375rem; }
+
+/* ── Post header and cover ────────────────────────────────────────────────── */
+.blog .post-head { padding-bottom: 2rem; }
+.blog .post-head h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-display);
+}
+.blog .post-head .post-meta + .post-meta { margin-top: 0.15rem; }
+.blog .post-cover { max-width: 52rem; margin-block: 0 2.5rem; }
+.blog .post-cover img { display: block; width: 100%; height: auto; }
+.blog .post-cover figcaption { margin-top: 0.6rem; }
+
+/* ── Body ─────────────────────────────────────────────────────────────────── */
+.blog .post-body { font-size: 1.125rem; line-height: 1.7; }
+.blog .post-body > * { margin-block: 0 1.4em; }
+.blog .post-body h2 { margin-top: 2.6em; margin-bottom: 0.7em; font-size: 1.65rem; line-height: 1.25; }
+.blog .post-body h3 { margin-top: 2em; margin-bottom: 0.5em; font-size: 1.25rem; line-height: 1.3; }
+.blog .post-body ul, .blog .post-body ol { padding-left: 1.4em; }
+.blog .post-body ul { list-style: disc; }
+.blog .post-body ol { list-style: decimal; }
+.blog .post-body sup { line-height: 0; }
+.blog .post-body li { margin-block: 0.4em; }
+.blog .post-body li::marker { color: var(--color-ink-muted); }
+.blog .post-body strong { font-weight: 650; }
+
+.blog .post-body blockquote {
+  margin-inline: 0;
+  padding: 1rem 0;
+  border-block: 1px solid var(--color-hairline);
+  font-size: 1.3rem;
+  line-height: 1.5;
+}
+.blog .post-body blockquote > :first-child { margin-top: 0; }
+.blog .post-body blockquote > :last-child { margin-bottom: 0; }
+
+.blog .post-body img { max-width: 100%; height: auto; }
+.blog .post-body figure { margin-inline: 0; }
+.blog .post-body figure img { display: block; }
+.blog figcaption {
+  margin-top: 0.6rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+
+.blog .table-scroll { overflow-x: auto; max-width: 100%; }
+/* A bare Markdown table (no .table-scroll wrapper) still scrolls inside itself. */
+.blog .post-body > table { display: block; max-width: 100%; overflow-x: auto; }
+.blog .post-body table { width: 100%; border-collapse: collapse; font-size: 1rem; line-height: 1.5; }
+.blog .post-body th, .blog .post-body td {
+  padding: 0.65rem 1rem 0.65rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.blog .post-body th { font-weight: 600; color: var(--color-paper); border-bottom-color: var(--color-ink-faint); }
+.blog .post-body td { color: var(--color-paper); font-variant-numeric: tabular-nums; }
+
+.blog .post-body code {
+  font-family: var(--font-data);
+  font-size: 0.88em;
+  padding: 0.1em 0.35em;
+  background: rgb(255 255 255 / 0.06);
+}
+.blog .post-body pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.blog .post-body pre code { padding: 0; background: none; font-size: inherit; }  /* pre's own colours come from the code highlighter, inline */
+.blog .post-body hr { height: 0; border: 0; border-top: 1px solid var(--color-hairline); margin-block: 2.6em; }
+
+/* ── Footnotes (remark-gfm output: section[data-footnotes]) ────────────────── */
+.blog .post-body a[data-footnote-ref], .blog .post-body a[data-footnote-backref] {
+  display: inline-block;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  text-align: center;
+  text-decoration: none;
+}
+.blog .post-body section[data-footnotes] {
+  margin-top: 3em;
+  padding-top: 1.2em;
+  border-top: 1px solid var(--color-hairline);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--color-ink-muted);
+}
+.blog .post-body section[data-footnotes] ol { margin: 0; }
+.blog .post-body section[data-footnotes] p { margin: 0; }
+
+/* ── End of post ──────────────────────────────────────────────────────────── */
+.blog .post-end {
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-hairline);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-ink-muted);
+}
+.blog .post-end p { margin: 0 0 0.6rem; }

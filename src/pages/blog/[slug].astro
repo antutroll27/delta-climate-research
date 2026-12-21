@@ -1,0 +1,102 @@
+---
+// One blog post at /blog/<slug>/. Drafts exist only under `astro dev`: getStaticPaths
+// takes its posts from getVisiblePosts(), the same helper the index and the RSS feed use.
+import { render } from 'astro:content';
+import { Image, getImage } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import Nav from '../../components/layout/Nav.astro';
+import Footer from '../../components/layout/Footer.astro';
+import { blogOgFile, ogProps } from '../../data/og-cards.ts';
+import { memberSlug } from '../../data/team.ts';
+import { getVisiblePosts, authorOf, topicLabel, readingMinutes, formatDate, isoDate, type Post } from '../../lib/blog/posts.ts';
+import '../../styles/blog.css';
+
+export async function getStaticPaths() {
+  return (await getVisiblePosts()).map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props as { post: Post };
+const { data } = post;
+const { Content } = await render(post);
+const author = authorOf(post);
+const authorName = `${author.first} ${author.last}`;
+const minutes = readingMinutes(post.body ?? '');
+
+const site = Astro.site!.href.replace(/\/$/, '');
+const url = `${site}/blog/${post.id}/`;
+const card = ogProps(blogOgFile(post.id));
+const coverUrl = data.cover ? `${site}${(await getImage({ src: data.cover, width: 1200 })).src}` : `${site}${card.ogImage}`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BlogPosting',
+      headline: data.title,
+      articleSection: topicLabel(post),
+      description: data.description,
+      datePublished: isoDate(data.pubDate),
+      dateModified: isoDate(data.updatedDate ?? data.pubDate),
+      image: coverUrl,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+      author: { '@type': 'Person', '@id': `${site}/team/#${memberSlug(author)}`, name: authorName, url: `${site}/team/` },
+      publisher: { '@id': `${site}/#organization` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${site}/` },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${site}/blog/` },
+        { '@type': 'ListItem', position: 3, name: data.title, item: url },
+      ],
+    },
+  ],
+};
+---
+
+<Base
+  {...card}
+  title={`${data.title} — Delta Climate Research`}
+  description={data.description}
+  ogType="article"
+  structuredData={jsonLd}
+  nativeScroll
+>
+  <Fragment slot="head">
+    <meta property="article:published_time" content={data.pubDate.toISOString()} />
+    {data.updatedDate && <meta property="article:modified_time" content={data.updatedDate.toISOString()} />}
+    <link rel="alternate" type="application/rss+xml" title="Delta Climate Research — Blog" href="/rss.xml" />
+  </Fragment>
+  <Nav />
+  <main id="main" tabindex="-1" class="blog blog-post">
+    <article>
+      <header class="post-head">
+        <p class="post-topic">{topicLabel(post)}</p>
+        <h1>{data.title}</h1>
+        <p class="post-meta">
+          By <a href="/team/">{authorName}</a>, {author.tier}
+        </p>
+        <p class="post-meta">
+          <time datetime={isoDate(data.pubDate)}>{formatDate(data.pubDate)}</time>
+          {data.updatedDate && <> · Updated <time datetime={isoDate(data.updatedDate)}>{formatDate(data.updatedDate)}</time></>}
+          · {minutes} min read
+          {data.draft && ' · Draft (dev only)'}
+        </p>
+      </header>
+      {data.cover && (
+        <figure class="post-cover">
+          <Image src={data.cover} alt={data.coverAlt ?? ''} widths={[480, 800, 1200]} sizes="(min-width: 800px) 760px, 100vw" loading="eager" fetchpriority="high" />
+          {data.coverCredit && <figcaption>{data.coverCredit}</figcaption>}
+        </figure>
+      )}
+      <div class="post-body">
+        <Content />
+      </div>
+      <footer class="post-end">
+        <p>Written by <a href="/team/">{authorName}</a>, {author.tier} at Delta Climate Research.</p>
+        <p><a href="/blog/">← All posts</a></p>
+      </footer>
+    </article>
+  </main>
+  <Footer />
+</Base>
