@@ -79,6 +79,7 @@ export const OG_CARDS: readonly OgCard[] = [
     headline: need(PAPER_HEADLINE[p.slug], `paper ${p.slug}`), size: 82,
     bg: { kind: 'ghost', html: p.id, size: 470, top: 60 },
   })),
+  { file: 'blog.jpg', tag: 'Blog', eyebrow: 'Urban heat · blue carbon · embodied carbon', headline: 'Notes from<br><em>the field</em>', size: 96, bg: { kind: 'contours', cx: 860, cy: 310, rings: 10, seed: 5.2 } },
   { file: 'projects.jpg', tag: 'Case study', eyebrow: 'Case studies', headline: 'Ongoing <em>projects</em>', size: 96, bg: { kind: 'contours', cx: 840, cy: 300, rings: 10, seed: 3.0 } },
   ...projects.map((p): OgCard => {
     const c = need(PROJECT_CARD[p.slug], `project ${p.slug}`);
@@ -96,6 +97,9 @@ export const OG_CARDS: readonly OgCard[] = [
 ];
 
 const BY_FILE = new Map(OG_CARDS.map((c) => [c.file, c]));
+
+/** A post's link-preview card: its own `blog-<slug>.jpg` when one has been made, else the shared blog.jpg. */
+export const blogOgFile = (slug: string): string => (BY_FILE.has(`blog-${slug}.jpg`) ? `blog-${slug}.jpg` : 'blog.jpg');
 
 /** The Base.astro props for one card. Throws at build time on an unknown file, so a typo cannot ship a broken preview. */
 export function ogProps(file: string): { ogImage: string; ogImageAlt: string } {
