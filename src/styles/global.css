@@ -133,7 +133,6 @@
   --text-secindex: clamp(1rem, 1.6vw, 1.25rem);
   --text-body: clamp(1rem, 1.4vw, 1.2rem);
   --text-ctabody: clamp(1rem, 1.4vw, 1.15rem);
-  --text-mednisub: clamp(1rem, 1.3vw, 1.15rem);
   --text-lede: clamp(0.95rem, 1.4vw, 1.125rem);
 
   /* fluid space scale (exact existing clamps) */

@@ -7,8 +7,6 @@ export interface RenderQualityProfile {
   maxDevicePixelRatio: number;
   /** The hero's post-process pass is reserved for the full-fidelity tier. */
   bloom: boolean;
-  /** Runtime-controlled upper bound for Vortex's ray-march loop. */
-  vortexIterations: number;
   /** Size of the About water reflection target at boot. */
   waterReflectionSize: number;
   /** Decorative render cadence. Scrolling and interaction stay unthrottled. */
@@ -37,7 +35,6 @@ const PROFILES: Record<RenderTier, Omit<RenderQualityProfile, 'gpuLabel'>> = {
     tier: 2,
     maxDevicePixelRatio: 1.6,
     bloom: true,
-    vortexIterations: 64,
     waterReflectionSize: 512,
     targetFps: 60,
   },
@@ -45,7 +42,6 @@ const PROFILES: Record<RenderTier, Omit<RenderQualityProfile, 'gpuLabel'>> = {
     tier: 1,
     maxDevicePixelRatio: 1.25,
     bloom: false,
-    vortexIterations: 40,
     waterReflectionSize: 384,
     targetFps: 60,
   },
@@ -53,7 +49,6 @@ const PROFILES: Record<RenderTier, Omit<RenderQualityProfile, 'gpuLabel'>> = {
     tier: 0,
     maxDevicePixelRatio: 1,
     bloom: false,
-    vortexIterations: 24,
     waterReflectionSize: 256,
     targetFps: 30,
   },
