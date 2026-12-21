@@ -13,6 +13,9 @@ import { projects } from './src/data/projects.ts';
 // Same idea, one layer up: an area page's indexability is its `shipsData` flag, so
 // the sitemap reads the registry rather than keeping a list of heat-map routes.
 import { areaPageIndexable } from './src/scripts/climate-engine/scope/public-routes.ts';
+// Blog posts publish the same way, but live in Markdown: read their `draft: false` off the disk
+// (astro:content is not available in this file). Fails closed: no explicit false, not published.
+import { publishedSlugsOnDisk } from './src/lib/blog/published.ts';
 
 /**
  * Vercel functions in `npm run dev`.
@@ -73,11 +76,15 @@ function devApiProxies() {
   };
 }
 
+const publishedPosts = publishedSlugsOnDisk();
+
 /** @param {string} page */
 const sitemapFilter = (page) => {
   const path = new URL(page).pathname;
   if (path === '/climate-highlights/') return false;               // always coming-soon (no publish flag)
-  if (path === '/blog/') return false;                             // coming-soon, no publish flag yet
+  if (path === '/blog/') return publishedPosts.length > 0;         // coming-soon until the first post is published
+  const post = path.match(/^\/blog\/([^/]+)\/$/);
+  if (post) return publishedPosts.includes(post[1]);
   if (path === '/cbam/cbam-calculator/') return false;             // coming-soon, no publish flag yet
   // /cbam is the informational half of the CBAM pair and IS meant to be indexed
   // — but only once it has the explainer copy. Until then it is noindex like any
