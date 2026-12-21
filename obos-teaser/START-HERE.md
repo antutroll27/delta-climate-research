@@ -4,10 +4,15 @@
 
 Build a municipal climate and urban operations platform with Hyderabad as the first pilot. Give officials evidence they can act on and a credible view of what funding and authorised camera, drone and lidar access could enable. Keep experimental results, scenarios and live observations distinguishable. Future needs include traffic planning, human review of possible land-use changes, flooding and water supply. No live city access is assumed.
 
-## Open both local folders in Antigravity
+## Read the full brief before choosing a sprint
+
+[Hyderabad roadmap and original pilot plans](HYDERABAD-BRIEF.md) covers the operational pilot, seven product ideas and Project HELIOS. Read it for context. The active work remains Mobility validation and interactive previews. The video pause overrides any film directions in the planning documents.
+
+## Open all three local folders in Antigravity
 
 | Folder on this Mac | Branch | Read first |
 |---|---|---|
+| `/Volumes/VSTSAMPLES/Projects/Angad/output/obos-monsoon` | `feat/obos-monsoon` | docs/hyderabad-municipal-pilot.md and docs/OBOS-Seven-Product-Ideas.md. Preserve local edits. Use as reference. |
 | `/Volumes/VSTSAMPLES/Projects/Angad/output/obos-mobility` | `feat/obos-mobility` | mobility/README.md, mobility/HANDOFF.md, mobility/SPRINT-B4.md |
 | `/Volumes/VSTSAMPLES/Projects/Angad/output/obos-teaser-vid` | `obos-teaser-vid` | obos-teaser/START-HERE.md and obos-teaser/README.md |
 
