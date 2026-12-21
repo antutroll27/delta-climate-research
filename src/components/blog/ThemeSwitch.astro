@@ -1,0 +1,34 @@
+---
+// The blog's light/dark switch. LIGHT is the default for everyone; the choice is kept in
+// localStorage under a blog-only key and applied as html[data-blog-theme="dark"]. The rest of the
+// site never reads it. The attribute is set before paint by the inline script in each blog page
+// (data-astro-rerun, so it also runs after a ClientRouter swap, which resets <html>'s attributes).
+---
+<button type="button" class="theme-switch label" data-theme-switch aria-pressed="false" hidden>
+  Dark mode <span class="theme-state" aria-hidden="true">Off</span>
+</button>
+
+<script>
+  const KEY = 'blog-theme';
+  function bind(): void {
+    const btn = document.querySelector<HTMLButtonElement>('[data-theme-switch]');
+    if (!btn) return;
+    const root = document.documentElement;
+    const paint = (): void => {
+      const dark = root.getAttribute('data-blog-theme') === 'dark';
+      btn.setAttribute('aria-pressed', String(dark));
+      btn.querySelector('.theme-state')!.textContent = dark ? 'On' : 'Off';
+    };
+    btn.hidden = false;
+    paint();
+    btn.addEventListener('click', () => {
+      const dark = root.getAttribute('data-blog-theme') !== 'dark';
+      if (dark) root.setAttribute('data-blog-theme', 'dark');
+      else root.removeAttribute('data-blog-theme');
+      try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch { /* the choice just is not remembered */ }
+      paint();
+    });
+  }
+  // astro:page-load fires on first load and after every ClientRouter navigation (the button is new each time).
+  document.addEventListener('astro:page-load', bind);
+</script>

@@ -6,7 +6,7 @@ import { getVisiblePosts } from '../lib/blog/posts.ts';
 export async function GET(context: APIContext) {
   const posts = await getVisiblePosts();
   return rss({
-    title: 'Delta Climate Research — Blog',
+    title: 'Delta Climate Research — Field Notes',
     description: 'Field notes from Delta Climate Research on urban heat, blue carbon and embodied carbon.',
     site: context.site!,
     items: posts.map((post) => ({

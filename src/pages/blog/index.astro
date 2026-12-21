@@ -1,22 +1,33 @@
 ---
-// Blog index. With no published post it is exactly the night-tide coming-soon page it
-// has always been (noindex, out of the sitemap); the first post with `draft: false`
-// turns it into a real list, indexable and in the sitemap. astro.config.mjs reads the
-// same fact off the disk for the sitemap, so the two flip together.
+// Field Notes: the blog index. With no published post it is exactly the night-tide coming-soon page it
+// has always been (noindex, out of the sitemap); the first post with `draft: false` turns it into the
+// list, indexable and in the sitemap. astro.config.mjs reads the same fact off the disk for the
+// sitemap, so the two flip together.
 //
 // SoonTide rather than SoonDraft because this is an Insights feed, not an instrument.
-// The register is set per section, not per page.
+import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import Nav from '../../components/layout/Nav.astro';
 import Footer from '../../components/layout/Footer.astro';
 import SoonTide from '../../components/states/SoonTide.astro';
+import ThemeSwitch from '../../components/blog/ThemeSwitch.astro';
 import { ogProps } from '../../data/og-cards.ts';
-import { Image } from 'astro:assets';
-import { getVisiblePosts, authorOf, topicLabel, formatDate, isoDate } from '../../lib/blog/posts.ts';
+import { getVisiblePosts, authorOf, topicLabel, formatDate, isoDate, type Post } from '../../lib/blog/posts.ts';
+import ballygunge from '../../assets/blog/twin-in-kolkata-ballygunge.jpg';
+import mgRoad from '../../assets/blog/twin-in-bengaluru-mg-road.jpg';
+import canalRing from '../../assets/blog/twin-nl-amsterdam-canal-ring.jpg';
 import '../../styles/blog.css';
 
 const posts = await getVisiblePosts();
 const [lead, ...rest] = posts;
+// Until there are four posts the page would look empty, so it ends with a way into the work itself.
+const showCities = posts.length < 4;
+const cities = [
+  { name: 'Ballygunge', place: 'Kolkata', href: '/heat-map/in/kolkata/ballygunge/', image: ballygunge },
+  { name: 'MG Road', place: 'Bengaluru', href: '/heat-map/in/bengaluru/mg-road/', image: mgRoad },
+  { name: 'Canal Ring', place: 'Amsterdam', href: '/heat-map/nl/amsterdam/canal-ring/', image: canalRing },
+];
+
 const site = Astro.site!.href.replace(/\/$/, '');
 const listJsonLd = {
   '@context': 'https://schema.org',
@@ -29,6 +40,10 @@ const listJsonLd = {
       ],
     },
   ],
+};
+const byline = (post: Post) => {
+  const a = authorOf(post);
+  return `${a.first} ${a.last}`;
 };
 ---
 
@@ -62,54 +77,80 @@ const listJsonLd = {
 ) : (
   <Base
     {...ogProps('blog.jpg')}
-    title="Blog — Delta Climate Research"
-    description="Field notes from Delta Climate Research on urban heat, blue carbon and embodied carbon: what the data says, and the parts that did not work."
+    title="Field Notes: the Delta Climate Research blog"
+    description="Writing from Delta Climate Research on urban heat, blue carbon, embodied carbon and policy: what the data shows, and where it falls short."
     structuredData={listJsonLd}
     nativeScroll
   >
-    <link slot="head" rel="alternate" type="application/rss+xml" title="Delta Climate Research — Blog" href="/rss.xml" />
+    <link slot="head" rel="alternate" type="application/rss+xml" title="Delta Climate Research — Field Notes" href="/rss.xml" />
+    <script is:inline data-astro-rerun>try{var r=document.documentElement;if(localStorage.getItem('blog-theme')==='dark')r.setAttribute('data-blog-theme','dark');else r.removeAttribute('data-blog-theme')}catch(e){}</script>
     <Nav />
     <main id="main" tabindex="-1" class="blog blog-index">
-      <header class="blog-head">
-        <h1>Blog</h1>
-        <p>Field notes from Delta Climate Research: what the data says on urban heat, blue carbon and embodied carbon, and the parts that did not work.</p>
-      </header>
+      <header class="mast"><h1>Field Notes</h1></header>
+      <div class="strap label">
+        <span>Writing from Delta Climate Research</span>
+        <span class="strap-r">Heat · Carbon · Policy</span>
+        <ThemeSwitch />
+      </div>
+
       {lead && (
         <article class={`post-lead${lead.data.cover ? '' : ' no-cover'}`}>
           {lead.data.cover && (
-            <a class="post-cover" href={`/blog/${lead.id}/`} tabindex="-1" aria-hidden="true">
-              <Image src={lead.data.cover} alt="" widths={[480, 800, 1200]} sizes="(min-width: 1000px) 720px, 100vw" loading="eager" fetchpriority="high" />
-            </a>
+            <div class="pic">
+              <div>
+                <Image src={lead.data.cover} alt="" widths={[480, 800, 1200, 1600]} sizes="(min-width: 900px) 58vw, 100vw" loading="eager" fetchpriority="high" />
+              </div>
+            </div>
           )}
-          <div class="post-text">
-            <p class="post-topic">{topicLabel(lead)}</p>
-            <h2><a href={`/blog/${lead.id}/`}>{lead.data.title}</a></h2>
-            <p class="post-item-desc">{lead.data.description}</p>
-            <p class="post-meta">
-              {authorOf(lead).first} {authorOf(lead).last} · <time datetime={isoDate(lead.data.pubDate)}>{formatDate(lead.data.pubDate)}</time>{lead.data.draft && ' · Draft (dev only)'}
-            </p>
+          <div class="txt">
+            <p class="label"><b>{topicLabel(lead)}</b> <time datetime={isoDate(lead.data.pubDate)}>{formatDate(lead.data.pubDate)}</time>{lead.data.draft && ' · Draft (dev only)'}</p>
+            <div>
+              <h2><a href={`/blog/${lead.id}/`}>{lead.data.title}</a></h2>
+              <p class="post-item-desc">{lead.data.description}</p>
+              <span class="go" aria-hidden="true">Read the article</span>
+              <p class="label byline">{byline(lead)}, {authorOf(lead).tier}</p>
+            </div>
           </div>
         </article>
       )}
+
       {rest.length > 0 && (
-        <ol class="post-list" role="list">
+        <ol class="cells" role="list">
           {rest.map((post) => (
-            <li>
-              <article class={`post-item${post.data.cover ? '' : ' no-cover'}`}>
-                {post.data.cover && (
-                  <a class="post-cover" href={`/blog/${post.id}/`} tabindex="-1" aria-hidden="true">
-                    <Image src={post.data.cover} alt="" widths={[320, 480, 640]} sizes="(min-width: 1000px) 320px, (min-width: 600px) 45vw, 100vw" />
-                  </a>
-                )}
-                <p class="post-topic">{topicLabel(post)}</p>
-                <h2><a href={`/blog/${post.id}/`}>{post.data.title}</a></h2>
-                <p class="post-meta"><time datetime={isoDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>{post.data.draft && ' · Draft (dev only)'}</p>
-              </article>
+            <li class={`cell${post.data.cover ? '' : ' text'}`}>
+              {post.data.cover ? (
+                <>
+                  <div class="ph"><Image src={post.data.cover} alt="" widths={[480, 800, 1200]} sizes="(min-width: 900px) 33vw, 100vw" /></div>
+                  <p class="label"><b>{topicLabel(post)}</b></p>
+                  <h2><a href={`/blog/${post.id}/`}>{post.data.title}</a></h2>
+                </>
+              ) : (
+                <>
+                  <h2><a href={`/blog/${post.id}/`}>{post.data.title}</a></h2>
+                  <p class="label"><b>{topicLabel(post)}</b></p>
+                </>
+              )}
+              <p class="label">{byline(post)} <time datetime={isoDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>{post.data.draft && ' · Draft (dev only)'}</p>
             </li>
           ))}
         </ol>
       )}
-      <p class="blog-foot"><a href="/rss.xml">Subscribe by RSS</a></p>
+
+      {showCities && (
+        <section class="explore" aria-labelledby="explore-h">
+          <div class="sect"><h2 id="explore-h">Explore the cities we model</h2><span class="label">OBOS digital twins</span></div>
+          <ul class="cells" role="list">
+            {cities.map((c) => (
+              <li class="cell">
+                <div class="ph"><Image src={c.image} alt="" widths={[480, 800, 1200]} sizes="(min-width: 900px) 33vw, 100vw" /></div>
+                <h3><a href={c.href}>{c.name}</a></h3>
+                <p class="label">{c.place}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p class="blog-foot label"><a href="/rss.xml">Subscribe by RSS</a></p>
     </main>
     <Footer />
   </Base>

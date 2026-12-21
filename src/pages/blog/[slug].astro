@@ -6,6 +6,7 @@ import { Image, getImage } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import Nav from '../../components/layout/Nav.astro';
 import Footer from '../../components/layout/Footer.astro';
+import ThemeSwitch from '../../components/blog/ThemeSwitch.astro';
 import { blogOgFile, ogProps } from '../../data/og-cards.ts';
 import { memberSlug } from '../../data/team.ts';
 import { getVisiblePosts, authorOf, topicLabel, readingMinutes, formatDate, isoDate, type Post } from '../../lib/blog/posts.ts';
@@ -65,37 +66,45 @@ const jsonLd = {
   <Fragment slot="head">
     <meta property="article:published_time" content={data.pubDate.toISOString()} />
     {data.updatedDate && <meta property="article:modified_time" content={data.updatedDate.toISOString()} />}
-    <link rel="alternate" type="application/rss+xml" title="Delta Climate Research — Blog" href="/rss.xml" />
+    <link rel="alternate" type="application/rss+xml" title="Delta Climate Research — Field Notes" href="/rss.xml" />
   </Fragment>
+  <script is:inline data-astro-rerun>try{var r=document.documentElement;if(localStorage.getItem('blog-theme')==='dark')r.setAttribute('data-blog-theme','dark');else r.removeAttribute('data-blog-theme')}catch(e){}</script>
   <Nav />
   <main id="main" tabindex="-1" class="blog blog-post">
+    <div class="strap label">
+      <a href="/blog/">← Field Notes</a>
+      <ThemeSwitch />
+    </div>
     <article>
-      <header class="post-head">
-        <p class="post-topic">{topicLabel(post)}</p>
+      <header class="art-h">
         <h1>{data.title}</h1>
-        <p class="post-meta">
-          By <a href="/team/">{authorName}</a>, {author.tier}
-        </p>
-        <p class="post-meta">
-          <time datetime={isoDate(data.pubDate)}>{formatDate(data.pubDate)}</time>
-          {data.updatedDate && <> · Updated <time datetime={isoDate(data.updatedDate)}>{formatDate(data.updatedDate)}</time></>}
-          · {minutes} min read
-          {data.draft && ' · Draft (dev only)'}
-        </p>
       </header>
+      <dl class="meta">
+        <div><dt class="label">Topic</dt><dd>{topicLabel(post)}</dd></div>
+        <div><dt class="label">Author</dt><dd><a href="/team/">{authorName}</a><span class="role">{author.tier}</span></dd></div>
+        <div>
+          <dt class="label">Published</dt>
+          <dd>
+            <time datetime={isoDate(data.pubDate)}>{formatDate(data.pubDate)}</time>
+            {data.updatedDate && <span class="role">Updated <time datetime={isoDate(data.updatedDate)}>{formatDate(data.updatedDate)}</time></span>}
+            {data.draft && <span class="role">Draft (dev only)</span>}
+          </dd>
+        </div>
+        <div><dt class="label">Reading time</dt><dd>{minutes} {minutes === 1 ? 'minute' : 'minutes'}</dd></div>
+      </dl>
       {data.cover && (
         <figure class="post-cover">
-          <Image src={data.cover} alt={data.coverAlt ?? ''} widths={[480, 800, 1200]} sizes="(min-width: 800px) 760px, 100vw" loading="eager" fetchpriority="high" />
+          <Image src={data.cover} alt={data.coverAlt ?? ''} widths={[480, 800, 1200, 1600]} sizes="(min-width: 1500px) 1400px, 100vw" loading="eager" fetchpriority="high" />
           {data.coverCredit && <figcaption>{data.coverCredit}</figcaption>}
         </figure>
       )}
       <div class="post-body">
         <Content />
+        <footer class="post-end">
+          <p>Written by <a href="/team/">{authorName}</a>, {author.tier} at Delta Climate Research.</p>
+          <p><a href="/blog/">← All field notes</a></p>
+        </footer>
       </div>
-      <footer class="post-end">
-        <p>Written by <a href="/team/">{authorName}</a>, {author.tier} at Delta Climate Research.</p>
-        <p><a href="/blog/">← All posts</a></p>
-      </footer>
     </article>
   </main>
   <Footer />
