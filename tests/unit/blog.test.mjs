@@ -79,3 +79,10 @@ test('blog link card: blog.jpg exists, a post falls back to it unless it has its
   assert.ok(OG_CARDS.some((c) => c.file === 'blog.jpg'));
   assert.equal(blogOgFile('some-post'), 'blog.jpg');
 });
+
+test('the three cities on the index strip are real public area pages', async () => {
+  const { areaPath } = await import('../../src/scripts/climate-engine/scope/paths.ts');
+  assert.equal(areaPath('in/kolkata/ballygunge'), '/heat-map/in/kolkata/ballygunge/');
+  assert.equal(areaPath('in/bengaluru/mg-road'), '/heat-map/in/bengaluru/mg-road/');
+  assert.equal(areaPath('nl/amsterdam/canal-ring'), '/heat-map/nl/amsterdam/canal-ring/');
+});
