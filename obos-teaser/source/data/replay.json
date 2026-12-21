@@ -1,0 +1,126 @@
+{
+  "camera": {
+    "name": "hyd-moving",
+    "axis": "x",
+    "position": 0.5,
+    "width": 0,
+    "height": 0,
+    "reference_focus": 0.0,
+    "reference_luma": 0.0
+  },
+  "bridged_occupancy": 0,
+  "mode": "occupancy",
+  "person_crop_votes": {
+    "unknown": 1709,
+    "unhelmeted": 29,
+    "helmeted": 51
+  },
+  "sampled": 282,
+  "processed": 282,
+  "skipped": 0,
+  "health_flags": {},
+  "gap_seconds": 0.0,
+  "detector_calls": {
+    "yolo": 282,
+    "uvh": 282
+  },
+  "route_frames": {
+    "yolo": 227,
+    "uvh": 55
+  },
+  "switches": 7,
+  "recovered_tracks": 9,
+  "mean_inference_ms": 150.7,
+  "confidence": {
+    "motorbike_uvh": {
+      "detections": 735,
+      "mean_score": 0.7454
+    },
+    "person_yolo": {
+      "detections": 1942,
+      "mean_score": 0.6939
+    },
+    "car_yolo": {
+      "detections": 358,
+      "mean_score": 0.5666
+    },
+    "truck_yolo": {
+      "detections": 59,
+      "mean_score": 0.5272
+    },
+    "bicycle_yolo": {
+      "detections": 4,
+      "mean_score": 0.51
+    },
+    "bus_yolo": {
+      "detections": 8,
+      "mean_score": 0.4059
+    },
+    "car_uvh": {
+      "detections": 18,
+      "mean_score": 0.7749
+    },
+    "truck_uvh": {
+      "detections": 5,
+      "mean_score": 0.5515
+    },
+    "bus_uvh": {
+      "detections": 2,
+      "mean_score": 0.6678
+    }
+  },
+  "crossings": {
+    "positive": {
+      "person": 10,
+      "bicycle": 0,
+      "car": 2,
+      "motorbike": 4,
+      "bus": 0,
+      "truck": 0
+    },
+    "negative": {
+      "person": 15,
+      "bicycle": 0,
+      "car": 3,
+      "motorbike": 8,
+      "bus": 0,
+      "truck": 0
+    },
+    "motorbike_occupancy": {
+      "positive": {
+        "one": 1,
+        "two": 1,
+        "three": 0,
+        "unknown": 2
+      },
+      "negative": {
+        "one": 0,
+        "two": 1,
+        "three": 0,
+        "unknown": 7
+      }
+    },
+    "rider_helmets": {
+      "positive": {
+        "helmeted": 0,
+        "unhelmeted": 0,
+        "unknown": 3
+      },
+      "negative": {
+        "helmeted": 0,
+        "unhelmeted": 0,
+        "unknown": 2
+      }
+    }
+  },
+  "wall_s": 46.903,
+  "paired": true,
+  "backend": "MPS + Core ML (CPU partitions allowed)",
+  "head_method": "b4-imvtd",
+  "bike_crops": {
+    "processed": 735,
+    "skipped": 0,
+    "proposed": 493,
+    "linked": 227
+  }
+}
