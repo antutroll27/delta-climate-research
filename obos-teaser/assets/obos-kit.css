@@ -1,0 +1,268 @@
+/* OBOS Teaser Shared Dual-Theme UI Kit (H-01)
+   Helvetica Neue across headings, controls, labels, and tabular readouts.
+   Dual themes: Ash Swiss Black (default) and Clay Studio Light ([data-theme="light"]). */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  color-scheme: dark;
+  --obos-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --obos-mono: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --obos-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Ash Swiss Black (default) — mineral matte graphite/ash, zero pure #000/#fff */
+  --obos-bg: #111213;
+  --obos-bg-deep: #0c0d0e;
+  --obos-plate: rgba(23, 24, 26, 0.90);
+  --obos-plate-solid: #17181a;
+  --obos-well: #202224;
+  --obos-well-hover: #292c2f;
+  --obos-line: rgba(242, 241, 237, 0.095);
+  --obos-line-strong: rgba(242, 241, 237, 0.20);
+
+  --obos-ink: #f2f1ed;
+  --obos-ink-2: #b4b6b3;
+  --obos-ink-3: #808380;
+  --obos-on-accent: #111213;
+
+  /* Semantic roles tuned for razor-sharp contrast on Ash Swiss Black */
+  --obos-mint: #62ebb8;
+  --obos-mint-soft: rgba(98, 235, 184, 0.13);
+  --obos-sky: #8bc7e8;
+  --obos-sky-soft: rgba(139, 199, 232, 0.13);
+  --obos-amber: #eba434;
+  --obos-amber-soft: rgba(235, 164, 52, 0.15);
+  --obos-coral: #ee4b40;
+  --obos-coral-soft: rgba(238, 75, 64, 0.16);
+  --obos-neutral-bar: #2d3033;
+
+  --obos-shadow: 0 1px 2px rgba(0, 0, 0, 0.42), 0 20px 44px -22px rgba(0, 0, 0, 0.78);
+  --obos-focus: #8bc7e8;
+  --obos-vignette: radial-gradient(ellipse at 58% 46%, transparent 36%, rgba(12, 13, 14, 0.72) 100%);
+  --obos-scrim-top: linear-gradient(180deg, rgba(12, 13, 14, 0.88) 0%, rgba(12, 13, 14, 0.34) 65%, transparent 100%);
+  --obos-scrim-bottom: linear-gradient(0deg, rgba(12, 13, 14, 0.92) 0%, rgba(12, 13, 14, 0.40) 60%, transparent 100%);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --obos-bg: #ece8e1;
+  --obos-bg-deep: #e2ddd4;
+  --obos-plate: rgba(248, 248, 246, 0.92);
+  --obos-plate-solid: #f8f8f6;
+  --obos-well: #e4dfd6;
+  --obos-well-hover: #d8d2c7;
+  --obos-line: rgba(20, 22, 20, 0.14);
+  --obos-line-strong: rgba(20, 22, 20, 0.28);
+
+  --obos-ink: #141614;
+  --obos-ink-2: #363936;
+  --obos-ink-3: #4a4d49;
+  --obos-on-accent: #f8f8f6;
+
+  /* AA-checked semantic accents on Clay Studio Light */
+  --obos-mint: #167452;
+  --obos-mint-soft: rgba(22, 116, 82, 0.12);
+  --obos-sky: #0d6b7d;
+  --obos-sky-soft: rgba(13, 107, 125, 0.12);
+  --obos-amber: #9d6406;
+  --obos-amber-soft: rgba(157, 100, 6, 0.13);
+  --obos-coral: #c4262c;
+  --obos-coral-soft: rgba(196, 38, 44, 0.12);
+  --obos-neutral-bar: #cfc9be;
+
+  --obos-shadow: 0 1px 2px rgba(20, 22, 20, 0.06), 0 16px 36px -20px rgba(20, 22, 20, 0.24);
+  --obos-focus: #0d6b7d;
+  --obos-vignette: radial-gradient(ellipse at 58% 46%, transparent 40%, rgba(226, 221, 212, 0.65) 100%);
+  --obos-scrim-top: linear-gradient(180deg, rgba(236, 232, 225, 0.92) 0%, rgba(236, 232, 225, 0.45) 65%, transparent 100%);
+  --obos-scrim-bottom: linear-gradient(0deg, rgba(236, 232, 225, 0.94) 0%, rgba(236, 232, 225, 0.48) 60%, transparent 100%);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--obos-bg);
+  color: var(--obos-ink);
+  font-family: var(--obos-font);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+a { color: inherit; text-decoration: none; }
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--obos-focus);
+  outline-offset: 2px;
+}
+
+[hidden] { display: none !important; }
+
+.obos-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.obos-kicker {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--obos-ink-3);
+}
+
+.obos-plate {
+  background: var(--obos-plate);
+  border: 1px solid var(--obos-line);
+  border-radius: 14px;
+  box-shadow: var(--obos-shadow);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+}
+
+.obos-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--obos-line);
+  background: var(--obos-plate);
+  color: var(--obos-ink);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: background-color 160ms var(--obos-ease), border-color 160ms var(--obos-ease), color 160ms var(--obos-ease);
+}
+
+.obos-pill:hover {
+  background: var(--obos-well-hover);
+  border-color: var(--obos-line-strong);
+}
+
+.obos-pill[aria-pressed="true"] {
+  background: var(--obos-ink);
+  color: var(--obos-bg);
+  border-color: var(--obos-ink);
+}
+
+.obos-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--obos-line);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.obos-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.obos-badge.replay {
+  color: var(--obos-sky);
+  background: var(--obos-sky-soft);
+  border-color: color-mix(in oklch, var(--obos-sky) 35%, transparent);
+}
+
+.obos-badge.live {
+  color: var(--obos-mint);
+  background: var(--obos-mint-soft);
+  border-color: color-mix(in oklch, var(--obos-mint) 35%, transparent);
+}
+
+.obos-badge.simulated {
+  color: var(--obos-amber);
+  background: var(--obos-amber-soft);
+  border-color: color-mix(in oklch, var(--obos-amber) 35%, transparent);
+}
+
+.obos-badge.outage {
+  color: var(--obos-coral);
+  background: var(--obos-coral-soft);
+  border-color: color-mix(in oklch, var(--obos-coral) 45%, transparent);
+}
+
+.obos-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--obos-well);
+  border: 1px solid var(--obos-line);
+}
+
+.obos-seg button {
+  flex: 1;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--obos-ink-2);
+  white-space: nowrap;
+  transition: background-color 160ms var(--obos-ease), color 160ms var(--obos-ease);
+}
+
+.obos-seg button:hover {
+  color: var(--obos-ink);
+}
+
+.obos-seg button[aria-pressed="true"] {
+  background: var(--obos-ink);
+  color: var(--obos-bg);
+}
+
+.obos-rule {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: var(--obos-line);
+}
+
+/* Film and alpha plate export helpers for Blender 5.3 / EffectCraft */
+html.alpha, html.alpha body {
+  background: transparent !important;
+}
+
+html.alpha .obos-plate-bg,
+html.alpha .obos-vignette,
+html.alpha .obos-scrim {
+  display: none !important;
+}
+
+body.film .obos-ui-chrome-only {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

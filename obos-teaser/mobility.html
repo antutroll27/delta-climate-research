@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OBOS Mobility · Necklace Road</title>
+  <link rel="stylesheet" href="assets/obos-kit.css">
+  <link rel="stylesheet" href="assets/mobility.css">
+</head>
+<body>
+  <main id="app" class="mx-app" data-view="cv" data-outage="0">
+    <!-- Left Column: Spatial Viewport + Zero-Wasted-Space Bottom Card Dock (05, 06, 07) -->
+    <div class="mx-left-col">
+      <section id="stageViewport" class="mx-stage obos-plate-bg" aria-label="Necklace Road spatial monitor">
+        <canvas id="cvCanvas" class="mx-cv-canvas" aria-label="Overhead junction aggregate computer vision overlay"></canvas>
+        <div id="corridorHost" class="mx-corridor-host" aria-label="3D wireframe Hussain Sagar corridor"></div>
+        <div class="mx-stage-vignette obos-vignette" aria-hidden="true"></div>
+
+        <div id="corridorFallback" class="mx-fallback" hidden>
+          <p class="obos-kicker">3D view unavailable</p>
+          <p>WebGL could not start in this browser. Returning to Camera + CV keeps every metric live.</p>
+        </div>
+
+        <!-- Top-left calm status pill -->
+        <div class="mx-stage-top">
+          <span class="obos-badge replay" id="sourceBadge">
+            <span class="obos-badge-dot" aria-hidden="true"></span>
+            <span id="sourceBadgeText">Pilot replay · B4</span>
+          </span>
+          <span class="mx-stage-meta obos-num" id="stageMeta">282 samples · 6.01 / s</span>
+        </div>
+
+        <!-- Floating privacy-safe actor inspect popover -->
+        <div id="actorPopover" class="mx-actor-popover" role="status" aria-live="polite" hidden>
+          <div class="mx-ap-head">
+            <strong id="apClass">Motorbike</strong>
+            <button id="apClose" class="mx-ap-close" type="button" aria-label="Close inspection popover">×</button>
+          </div>
+          <div class="mx-ap-row obos-num">
+            <span id="apDir">Dir A (+)</span>
+            <span class="mx-ap-pill" id="apOcc">Unknown</span>
+          </div>
+          <p class="mx-ap-note" id="apNote">Aggregate track · no ID or plate stored.</p>
+        </div>
+
+        <!-- Tiny GTA 6-inspired Hussain Sagar minimap -->
+        <div id="minimapCard" class="mx-minimap" aria-label="Monitored area minimap: Hussain Sagar and Necklace Road">
+          <canvas id="minimapCanvas" class="mx-minimap-canvas" title="Click to zoom minimap"></canvas>
+          <div class="mx-minimap-top">
+            <span class="mx-coord obos-num">17.425° N · 78.474° E</span>
+            <span class="mx-north" aria-hidden="true">N</span>
+          </div>
+          <div class="mx-minimap-bottom">
+            <div>
+              <span class="mx-mini-kicker" id="miniZoneState">Monitoring</span>
+              <strong class="mx-mini-name">Necklace Rd · Hyd</strong>
+            </div>
+            <div class="mx-mini-actions">
+              <button id="minimapZoomBtn" class="mx-mini-zoom obos-num" type="button" aria-pressed="false" aria-label="Toggle minimap zoom" title="Toggle 1× / 2× minimap zoom">1×</button>
+              <button id="minimapExpandBtn" class="mx-plus-btn mx-plus-sm" type="button" aria-label="Toggle 3D corridor view" title="Open 3D corridor (2)">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Minimal floating playback + view capsule -->
+        <div id="playCapsule" class="mx-capsule obos-ui-chrome-only" aria-label="Replay playback and view toggle">
+          <button id="playBtn" class="mx-play-btn" type="button" aria-label="Pause replay" aria-pressed="true"></button>
+          <input id="timeSlider" class="mx-slider" type="range" min="0" max="17.99" step="0.05" value="0" aria-label="Replay timeline position">
+          <output id="timeReadout" class="mx-time obos-num">00:00.0</output>
+          <div class="mx-view-seg" role="group" aria-label="Stage view">
+            <button type="button" data-view-btn="cv" aria-pressed="true" title="Camera + CV view (1)">CV</button>
+            <button type="button" data-view-btn="3d" aria-pressed="false" title="3D Corridor view (2)">3D</button>
+          </div>
+          <button id="corridorReset" class="mx-reset-btn" type="button" hidden aria-label="Reset 3D camera" title="Reset 3D view">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Bottom Horizontal Bento Dock: Cards 05, 06, 07 -->
+      <section id="stageDock" class="mx-stage-dock" aria-label="Edge inference, helmet evidence, and queue feed">
+        <!-- Card 05: Matte Carbon Ash · Live 3D Wireframe Tunnel & Torus Bays -->
+        <article class="mx-card mx-card-carbon mx-deck-item" id="telemetryCard" data-cats="system" aria-labelledby="telemetryHeading">
+          <span class="mx-reg mx-reg-tl" aria-hidden="true">+</span>
+          <span class="mx-reg mx-reg-tr" aria-hidden="true">+</span>
+          <span class="mx-reg mx-reg-bl" aria-hidden="true">+</span>
+          <span class="mx-reg mx-reg-br" aria-hidden="true">+</span>
+          <div class="mx-card-top">
+            <div class="mx-label-row">
+              <span class="mx-idx obos-num">05</span>
+              <span class="mx-dot-sq mx-dot-volt" aria-hidden="true"></span>
+              <h2 id="telemetryHeading" class="mx-card-kicker">Edge inference</h2>
+            </div>
+            <span class="mx-chip-soft" id="backendChip">Core ML</span>
+          </div>
+          <div class="mx-wire-grid">
+            <div class="mx-wire-bay mx-bay-volt">
+              <canvas id="wireTunnelCanvas" class="mx-wire-canvas" aria-label="3D wireframe throughput tunnel"></canvas>
+              <div class="mx-wire-overlay obos-num">
+                <span class="mx-wire-kicker">RATE / TGT 5.0</span>
+                <strong id="dialRateVal">6.01</strong>
+                <span class="mx-wire-unit">s / s</span>
+              </div>
+            </div>
+            <div class="mx-wire-bay mx-bay-cobalt">
+              <canvas id="wireTorusCanvas" class="mx-wire-canvas" aria-label="3D wireframe inference torus"></canvas>
+              <div class="mx-wire-overlay obos-num">
+                <span class="mx-wire-kicker">CPU REF 302</span>
+                <strong id="dialLatencyVal">150.7</strong>
+                <span class="mx-wire-unit">ms · bdg 200</span>
+              </div>
+            </div>
+          </div>
+          <div class="mx-o3-grid obos-num">
+            <div class="mx-o3-cell">
+              <span>YOLOX / UVH</span>
+              <strong id="routeMixVal">227 / 55</strong>
+            </div>
+            <div class="mx-o3-cell">
+              <span>Switches</span>
+              <strong id="switchesVal">7</strong>
+            </div>
+            <div class="mx-o3-cell">
+              <span>Recovered</span>
+              <strong id="recoveredVal">9 tracks</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 06: Deep Oxblood Crimson · Clean Swiss Helmet Evidence -->
+        <article class="mx-card mx-card-oxblood mx-deck-item" id="helmetCard" data-cats="evidence" aria-labelledby="helmetHeading">
+          <div class="mx-card-top">
+            <h2 id="helmetHeading" class="mx-swiss-title mx-swiss-title-sm">Helmets</h2>
+            <div class="mx-swiss-meta obos-num">
+              <span>Research · 06</span>
+              <span>No enforcement</span>
+            </div>
+          </div>
+          <div class="mx-helmet-hero">
+            <div class="mx-helmet-metric">
+              <strong id="helmetVerdictVal" class="mx-helmet-val obos-num">0 / 5</strong>
+              <span class="mx-helmet-sub">resolved</span>
+            </div>
+            <img class="mx-sprite mx-sprite-helmet" src="assets/sprites/akira-helmet.png" alt="Akira pixel art motorcycle helmet">
+          </div>
+          <div class="mx-swiss-table mx-swiss-table-sm mx-swiss-table-ox obos-num" aria-label="Bike crop helmet evidence funnel">
+            <div><span>CROPS</span><strong id="cropProcessedVal">735</strong></div>
+            <div><span>HEADS</span><strong id="cropProposedVal">493</strong></div>
+            <div><span>LINKED</span><strong id="cropLinkedVal">227</strong></div>
+          </div>
+          <p class="mx-ox-foot obos-num">Crops · <b id="voteUnk">1,709</b> unk · <b id="voteHelm">51</b> helm · <b id="voteUnhelm">29</b> none</p>
+        </article>
+
+        <!-- Card 07: Archival Paper · Queue Wave, Holographic Pilot Seal & Event Log -->
+        <article class="mx-card mx-card-paper mx-deck-item" id="parityCard" data-cats="flow system" data-open="0" aria-labelledby="queueHeading">
+          <div class="mx-paper-head">
+            <div class="mx-paper-left">
+              <div class="mx-label-row">
+                <span class="mx-idx obos-num">07</span>
+                <span class="mx-dot-sq mx-dot-orange" aria-hidden="true"></span>
+                <h2 id="queueHeading" class="mx-card-kicker">Queue &amp; feed</h2>
+              </div>
+              <div class="mx-strip-val-row">
+                <span class="mx-strip-val obos-num" id="queueNow">5 veh</span>
+                <span class="mx-strip-rate mx-rate-paper obos-num" id="stripRate">6.01 / s · 0.0 s gap</span>
+              </div>
+            </div>
+
+            <div class="mx-paper-right">
+              <div class="mx-holo-seal obos-num" aria-label="OBOS Hyderabad B4 pilot replay seal">
+                <span>OBOS</span>
+                <strong>B4</strong>
+                <small>HYD</small>
+              </div>
+              <button id="parityExpandBtn" class="mx-plus-btn mx-plus-paper" type="button" aria-expanded="false" aria-controls="parityDrawer" aria-label="Toggle backend parity and privacy details">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="mx-wave-paper-wrap">
+            <div class="mx-wave mx-wave-orange" id="queueWave" aria-hidden="true"></div>
+            <span class="mx-stamp obos-num">NECKLACE RD · B4</span>
+          </div>
+
+          <div class="mx-ticker mx-ticker-paper obos-num" id="eventTicker" aria-label="Recent aggregate crossing events"></div>
+          <p class="mx-strip-note mx-note-paper" id="stripNote">Illustrative vehicles only · no speed or metres</p>
+
+          <div class="mx-drawer mx-parity-overlay" id="parityDrawer" aria-hidden="true">
+            <div class="mx-drawer-inner">
+              <div class="mx-parity-body mx-parity-paper">
+                <div class="mx-parity-row mx-row-paper obos-num">
+                  <span>MPS + Core ML</span>
+                  <strong>6.01 s/s · <em class="mx-warn-paper">15</em> neg p · 227 link</strong>
+                </div>
+                <div class="mx-parity-row mx-row-paper obos-num">
+                  <span>MPS + CPU YOLOX</span>
+                  <strong>3.13 s/s · <em class="mx-warn-paper">14</em> neg p · 228 link</strong>
+                </div>
+                <p class="mx-parity-foot mx-foot-paper">+1 person crossing diff under review. Aggregate only: no faces, plates, raw frames or IDs.</p>
+                <a class="mx-survey-link mx-survey-paper" href="survey.html">Open 3D survey ↗</a>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- Right Bento Deck: Cards 01, 02, 03, 04 + Compact Utility Strip -->
+    <aside id="bentoDeck" class="mx-deck" aria-label="Mobility summary cards">
+      <!-- Clean minimal header -->
+      <header class="mx-head">
+        <a class="mx-circle-icon obos-ui-chrome-only" href="index.html" aria-label="Back to OBOS Hyderabad overview" title="Back to OBOS Hyderabad">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+        </a>
+        <div class="mx-title-group">
+          <div class="mx-title-line">
+            <h1>Necklace Road</h1>
+          </div>
+          <p class="mx-sub">Mobility · Line X-0.50 · Hussain Sagar</p>
+        </div>
+        <div class="mx-head-actions obos-ui-chrome-only">
+          <button id="themeToggle" class="mx-circle-icon" type="button" aria-pressed="false" aria-label="Switch theme" title="Toggle Ash Swiss Black / Clay Light theme (T)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity="0.2"/>
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>
+            </svg>
+          </button>
+          <button id="outageToggle" class="mx-circle-icon" type="button" aria-pressed="false" aria-label="Simulate camera outage" title="Simulate camera outage (O)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12a10 10 0 0 1 18-6M22 12a10 10 0 0 1-18 6" opacity="0.5"/>
+              <circle cx="12" cy="12" r="3.5" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Category filter pills -->
+      <nav id="deckFilter" class="mx-cat-strip obos-ui-chrome-only" aria-label="Filter dashboard cards">
+        <button type="button" class="mx-cat-pill" data-cat-btn="all" aria-pressed="true">
+          <span class="mx-cat-count obos-num">7</span>All
+        </button>
+        <button type="button" class="mx-cat-pill" data-cat-btn="flow" aria-pressed="false">Flow</button>
+        <button type="button" class="mx-cat-pill" data-cat-btn="evidence" aria-pressed="false">Evidence</button>
+        <button type="button" class="mx-cat-pill" data-cat-btn="system" aria-pressed="false">System</button>
+      </nav>
+
+      <!-- Above-the-fold Right Stack -->
+      <div id="deckCards" class="mx-cards-stack">
+        <!-- Card 01: Grilli Type Swiss Coral-Red · Occupancy + Akira Bike -->
+        <article class="mx-card mx-card-orange mx-deck-item" id="occCard" data-cats="evidence" data-open="0" aria-labelledby="occHeading">
+          <div class="mx-card-top">
+            <h2 id="occHeading" class="mx-swiss-title">Occupancy</h2>
+            <div class="mx-card-top-right">
+              <div class="mx-swiss-meta obos-num">
+                <span>OBOS Mobility · 01</span>
+                <span>Line X-0.50 · B4</span>
+              </div>
+              <button id="occExpandBtn" class="mx-plus-btn mx-plus-ink" type="button" aria-expanded="false" aria-controls="evidenceDrawer" aria-label="Toggle motorcycle occupancy evidence drawer">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="mx-hazard-banner" aria-hidden="true"><span>NO USABLE FEED · OUTAGE</span></div>
+
+          <div class="mx-orange-stage">
+            <div class="mx-orange-metric">
+              <div class="mx-hero-num obos-num" id="occPercent">
+                <number-flow id="occPercentFlow"></number-flow>
+                <span class="mx-withheld" id="occPercentDash" hidden>—</span>
+              </div>
+              <div class="mx-orange-meta">
+                <strong class="obos-num" id="occFraction">3 of 12 estimated</strong>
+                <span class="obos-num" id="occBreakdown" hidden>1 solo · 2 dbl · 9 unknown</span>
+              </div>
+            </div>
+            <div class="mx-sprite-frame mx-frame-bike">
+              <img class="mx-sprite mx-sprite-bike" src="assets/sprites/akira-bike.png" alt="Akira pixel art motorcycle">
+            </div>
+          </div>
+
+          <div class="mx-ticks" id="crossingMatrix" role="group" aria-label="Twelve motorcycle crossings scale"></div>
+          <div class="mx-swiss-table obos-num" aria-label="Motorcycle occupancy breakdown">
+            <div><span>SOLO</span><strong id="occSoloVal">1</strong></div>
+            <div><span>DOUBLE</span><strong id="occDoubleVal">2</strong></div>
+            <div><span>UNKNOWN</span><strong id="occUnknownVal">9</strong></div>
+          </div>
+          <div class="mx-tick-legend obos-num">
+            <span id="occLegendL">Estimated (3)</span>
+            <span id="occHint">Tap any bar for evidence</span>
+            <span id="occLegendR">Unknown (9)</span>
+          </div>
+
+          <div class="mx-drawer" id="evidenceDrawer" aria-hidden="true">
+            <div class="mx-drawer-inner">
+              <div class="mx-ev-box">
+                <div class="mx-ev-head">
+                  <strong id="evTitle">Crossing 01 · Dir B (−)</strong>
+                  <span class="mx-ev-pill" id="evBadge">Unknown</span>
+                </div>
+                <p class="mx-ev-reason" id="evReason"></p>
+                <dl class="mx-ev-grid obos-num">
+                  <div><dt>7-frame vote</dt><dd id="evVote"></dd></div>
+                  <div><dt>Bike link</dt><dd id="evLink"></dd></div>
+                  <div><dt>Bridge</dt><dd id="evBridge">0 rec</dd></div>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card Pair 02 (Swiss Green) + 03 (Archival Bone Paper) -->
+        <div class="mx-pair mx-deck-item" data-cats="flow">
+          <article class="mx-card mx-card-cobalt" aria-labelledby="vehHeading">
+            <div class="mx-card-top">
+              <h2 id="vehHeading" class="mx-swiss-title mx-swiss-title-sm">Vehicles</h2>
+              <div class="mx-dir-pills" role="group" aria-label="Filter direction">
+                <button type="button" data-dir="both" aria-pressed="true">All</button>
+                <button type="button" data-dir="positive" aria-pressed="false">A+</button>
+                <button type="button" data-dir="negative" aria-pressed="false">B−</button>
+              </div>
+            </div>
+
+            <div class="mx-cobalt-hero">
+              <div class="mx-bento-val obos-num" id="vehTotal">
+                <number-flow id="vehTotalFlow"></number-flow>
+                <span class="mx-withheld" id="vehTotalDash" hidden>—</span>
+              </div>
+              <div class="mx-car-box">
+                <img class="mx-sprite mx-sprite-car" src="assets/sprites/akira-car.png" alt="Akira pixel art compact car">
+              </div>
+            </div>
+
+            <div class="mx-swiss-table mx-swiss-table-sm obos-num">
+              <div><span>BIKES</span><strong id="vehBikesVal">12</strong></div>
+              <div><span>CARS</span><strong id="vehCarsVal">5</strong></div>
+              <div><span>OTHER</span><strong id="vehOtherVal">0</strong></div>
+            </div>
+            <p class="mx-bento-foot obos-num" id="vehZero">0 bus · 0 truck · 0 cycle</p>
+          </article>
+
+          <article class="mx-card mx-card-bone" aria-labelledby="perHeading">
+            <div class="mx-card-top">
+              <span class="mx-idx obos-num">03</span>
+              <span class="mx-bone-chip">Separate</span>
+            </div>
+
+            <div class="mx-dither-head" aria-hidden="true">
+              <svg class="mx-pixel-ped" viewBox="0 0 14 18" width="22" height="28" shape-rendering="crispEdges">
+                <rect x="6" y="0" width="3" height="3" fill="currentColor"/>
+                <rect x="5" y="1" width="5" height="2" fill="currentColor"/>
+                <rect x="4" y="4" width="6" height="2" fill="currentColor"/>
+                <rect x="3" y="5" width="2" height="3" fill="currentColor"/>
+                <rect x="2" y="7" width="2" height="2" fill="currentColor"/>
+                <rect x="9" y="5" width="2" height="2" fill="currentColor"/>
+                <rect x="10" y="7" width="2" height="2" fill="currentColor"/>
+                <rect x="5" y="6" width="4" height="5" fill="currentColor"/>
+                <rect x="4" y="11" width="3" height="2" fill="currentColor"/>
+                <rect x="3" y="13" width="2" height="3" fill="currentColor"/>
+                <rect x="1" y="16" width="3" height="2" fill="currentColor"/>
+                <rect x="8" y="11" width="2" height="3" fill="currentColor"/>
+                <rect x="9" y="14" width="2" height="2" fill="currentColor"/>
+                <rect x="10" y="16" width="3" height="2" fill="currentColor"/>
+              </svg>
+              <div class="mx-bayer-grid"></div>
+            </div>
+
+            <div class="mx-bento-val obos-num" id="perTotal">
+              <number-flow id="perTotalFlow"></number-flow>
+              <span class="mx-withheld" id="perTotalDash" hidden>—</span>
+            </div>
+            <h2 id="perHeading" class="mx-bento-label">Person crossings</h2>
+            <div class="mx-per-bar" id="perDirBar" aria-hidden="true">
+              <i id="perSegA" style="width:40%"></i>
+              <i id="perSegB" style="width:60%"></i>
+            </div>
+            <p class="mx-bento-sub obos-num" id="perSplit">10 Dir A · 15 Dir B</p>
+            <p class="mx-bento-foot">Includes riders · never summed</p>
+            <div class="mx-caution-strip" aria-hidden="true"></div>
+          </article>
+        </div>
+
+        <!-- Card 04: Acid Volt Lime · SYS/MIX Pixel-Swiss Class Mix -->
+        <article class="mx-card mx-card-volt mx-deck-item" id="classCard" data-cats="flow" aria-labelledby="classHeading">
+          <div class="mx-card-top">
+            <div class="mx-label-row">
+              <span class="mx-idx obos-num">04</span>
+              <span class="mx-dot-sq" aria-hidden="true"></span>
+              <h2 id="classHeading" class="mx-card-kicker">SYS/MIX · Class A+ / B−</h2>
+            </div>
+            <span class="mx-volt-pill obos-num" id="classDirPill">All dirs</span>
+          </div>
+          <div class="mx-class-list" id="classBars"></div>
+          <div class="mx-scale-ruler mx-ruler-volt obos-num" aria-hidden="true">
+            <span>0</span><span>6</span><span>12</span>
+          </div>
+          <div class="mx-volt-footer obos-num">
+            <div class="mx-class-legend-inline">
+              <span><i class="mx-sw-v mx-sw-va"></i>Dir A (+)</span>
+              <span><i class="mx-sw-v mx-sw-vb"></i>Dir B (−)</span>
+            </div>
+            <span class="mx-barcode" aria-hidden="true"></span>
+          </div>
+        </article>
+
+        <!-- Compact Single-Row Utility Strip -->
+        <article class="mx-card mx-card-modules mx-deck-item" id="modulesCard" data-cats="system" aria-labelledby="modulesHeading">
+          <h2 id="modulesHeading" class="mx-card-kicker">Plates</h2>
+          <div class="mx-mod-pills obos-ui-chrome-only">
+            <a class="mx-mod-pill" href="survey.html">Survey ↗</a>
+            <a class="mx-mod-pill" href="index.html">Overview ↗</a>
+            <button id="alphaToggle" class="mx-mod-pill mx-mod-btn" type="button" aria-pressed="false">
+              <span class="mx-alpha-dot" aria-hidden="true"></span>Alpha
+            </button>
+          </div>
+        </article>
+      </div>
+    </aside>
+  </main>
+  <script src="assets/mobility.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "obos-teaser-companion",
+  "private": true,
+  "description": "Isolated companion UI libraries for OBOS Hyderabad pilot screens",
+  "dependencies": {
+    "d3-delaunay": "^6.0.6",
+    "motion": "^15.0.3",
+    "number-flow": "^0.6.2"
+  }
+}
