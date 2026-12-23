@@ -81,3 +81,6 @@ export const team: Member[] = [
     email: 'roshni@deltaclimate.earth',
   },
 ];
+
+/** `first-last`, lowercase: the blog's `author` value and the tail of the Person @id on /team. */
+export const memberSlug = (m: Pick<Member, 'first' | 'last'>): string => `${m.first}-${m.last}`.toLowerCase();

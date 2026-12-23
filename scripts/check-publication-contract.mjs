@@ -2,6 +2,8 @@ import { readFile, readdir, mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+// Plain erasable TypeScript, so Node runs it as-is (Node >= 22.18).
+import { publishedSlugsOnDisk } from '../src/lib/blog/published.ts';
 
 const SITE_URL = 'https://deltaclimate.earth';
 const DEFAULT_DIST = 'dist';
@@ -288,6 +290,7 @@ function routeContract(route, kind, expectedIndexable, placeholderExpected = nul
 
 const anyPaperPublished = papers.some((paper) => paper.published);
 const anyProjectPublished = projects.some((project) => project.published);
+const publishedPosts = publishedSlugsOnDisk();
 const routeContracts = [
   routeContract('/', 'core', true),
   routeContract('/team/', 'core', true),
@@ -350,6 +353,10 @@ const routeContracts = [
     !project.published,
     project.title,
   )),
+  // The blog: a coming-soon hub until the first post says `draft: false`, then the hub and each
+  // published post are indexable. Read off the disk, the same fact astro.config.mjs reads.
+  routeContract('/blog/', 'blog-hub', publishedPosts.length > 0, publishedPosts.length === 0),
+  ...publishedPosts.map((slug) => routeContract(`/blog/${slug}/`, 'blog-post', true, false)),
   routeContract('/404.html', 'error', false),
 ].sort((left, right) => compare(left.route, right.route));
 

@@ -1,0 +1,157 @@
+---
+// Field Notes: the blog index. With no published post it is exactly the night-tide coming-soon page it
+// has always been (noindex, out of the sitemap); the first post with `draft: false` turns it into the
+// list, indexable and in the sitemap. astro.config.mjs reads the same fact off the disk for the
+// sitemap, so the two flip together.
+//
+// SoonTide rather than SoonDraft because this is an Insights feed, not an instrument.
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import Nav from '../../components/layout/Nav.astro';
+import Footer from '../../components/layout/Footer.astro';
+import SoonTide from '../../components/states/SoonTide.astro';
+import ThemeSwitch from '../../components/blog/ThemeSwitch.astro';
+import { ogProps } from '../../data/og-cards.ts';
+import { getVisiblePosts, authorOf, topicLabel, formatDate, isoDate, type Post } from '../../lib/blog/posts.ts';
+import ballygunge from '../../assets/blog/twin-in-kolkata-ballygunge.jpg';
+import mgRoad from '../../assets/blog/twin-in-bengaluru-mg-road.jpg';
+import canalRing from '../../assets/blog/twin-nl-amsterdam-canal-ring.jpg';
+import '../../styles/blog.css';
+
+const posts = await getVisiblePosts();
+const [lead, ...rest] = posts;
+// Until there are four posts the page would look empty, so it ends with a way into the work itself.
+const showCities = posts.length < 4;
+const cities = [
+  { name: 'Ballygunge', place: 'Kolkata', href: '/heat-map/in/kolkata/ballygunge/', image: ballygunge },
+  { name: 'MG Road', place: 'Bengaluru', href: '/heat-map/in/bengaluru/mg-road/', image: mgRoad },
+  { name: 'Canal Ring', place: 'Amsterdam', href: '/heat-map/nl/amsterdam/canal-ring/', image: canalRing },
+];
+
+const site = Astro.site!.href.replace(/\/$/, '');
+const listJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${site}/` },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${site}/blog/` },
+      ],
+    },
+  ],
+};
+const byline = (post: Post) => {
+  const a = authorOf(post);
+  return `${a.first} ${a.last}`;
+};
+---
+
+{posts.length === 0 ? (
+  <Base
+    title="Blog — Delta Climate Research"
+    description="Field notes and working thinking from Delta Climate Research — what the data actually says about urban heat, blue carbon, and embodied carbon, including the parts that did not work. Currently in preparation."
+    noindex
+  >
+    <Nav />
+    <SoonTide
+      kicker="Blog"
+      sub="Shorter than a white paper and franker: what we are reading, what a dataset turned out not to support, and the working notes behind the published work. No date attached — it opens when there is something worth reading."
+      ghost="✎"
+      gaugeLabel="NOTES — 0.1"
+      statusRows={[
+        { k: 'Status', v: 'In preparation', live: true },
+        { k: 'Format', v: 'Field notes' },
+        { k: 'Cadence', v: 'When it earns it' },
+      ]}
+      backHref="/"
+      backLabel="Back to home"
+      nextHref="/white-papers"
+      nextLabel="White papers"
+      notifySubject="Notify me — Blog"
+    >
+      Still writing in the <em>margins.</em>
+    </SoonTide>
+    <Footer />
+  </Base>
+) : (
+  <Base
+    {...ogProps('blog.jpg')}
+    title="Field Notes: the Delta Climate Research blog"
+    description="Writing from Delta Climate Research on urban heat, blue carbon, embodied carbon and policy: what the data shows, and where it falls short."
+    structuredData={listJsonLd}
+    nativeScroll
+  >
+    <link slot="head" rel="alternate" type="application/rss+xml" title="Delta Climate Research — Field Notes" href="/rss.xml" />
+    <script is:inline data-astro-rerun>try{var r=document.documentElement;if(localStorage.getItem('blog-theme')==='dark')r.setAttribute('data-blog-theme','dark');else r.removeAttribute('data-blog-theme')}catch(e){}</script>
+    <Nav />
+    <main id="main" tabindex="-1" class="blog blog-index">
+      <header class="mast"><h1>Field Notes</h1></header>
+      <div class="strap label">
+        <span>Writing from Delta Climate Research</span>
+        <span class="strap-r">Heat · Carbon · Policy</span>
+        <ThemeSwitch />
+      </div>
+
+      {lead && (
+        <article class={`post-lead${lead.data.cover ? '' : ' no-cover'}`}>
+          {lead.data.cover && (
+            <div class="pic">
+              <div>
+                <Image src={lead.data.cover} alt="" widths={[480, 800, 1200, 1600]} sizes="(min-width: 900px) 58vw, 100vw" loading="eager" fetchpriority="high" />
+              </div>
+            </div>
+          )}
+          <div class="txt">
+            <p class="label"><b>{topicLabel(lead)}</b> <time datetime={isoDate(lead.data.pubDate)}>{formatDate(lead.data.pubDate)}</time>{lead.data.draft && ' · Draft (dev only)'}</p>
+            <div>
+              <h2><a href={`/blog/${lead.id}/`}>{lead.data.title}</a></h2>
+              <p class="post-item-desc">{lead.data.description}</p>
+              <span class="go" aria-hidden="true">Read the article</span>
+              <p class="label byline">{byline(lead)}, {authorOf(lead).tier}</p>
+            </div>
+          </div>
+        </article>
+      )}
+
+      {rest.length > 0 && (
+        <ol class="cells" role="list">
+          {rest.map((post) => (
+            <li class={`cell${post.data.cover ? '' : ' text'}`}>
+              {post.data.cover ? (
+                <>
+                  <div class="ph"><Image src={post.data.cover} alt="" widths={[480, 800, 1200]} sizes="(min-width: 900px) 33vw, 100vw" /></div>
+                  <p class="label"><b>{topicLabel(post)}</b></p>
+                  <h2><a href={`/blog/${post.id}/`}>{post.data.title}</a></h2>
+                </>
+              ) : (
+                <>
+                  <h2><a href={`/blog/${post.id}/`}>{post.data.title}</a></h2>
+                  <p class="label"><b>{topicLabel(post)}</b></p>
+                </>
+              )}
+              <p class="label">{byline(post)} <time datetime={isoDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>{post.data.draft && ' · Draft (dev only)'}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {showCities && (
+        <section class="explore" aria-labelledby="explore-h">
+          <div class="sect"><h2 id="explore-h">Explore the cities we model</h2><span class="label">OBOS digital twins</span></div>
+          <ul class="cells" role="list">
+            {cities.map((c) => (
+              <li class="cell">
+                <div class="ph"><Image src={c.image} alt="" widths={[480, 800, 1200]} sizes="(min-width: 900px) 33vw, 100vw" /></div>
+                <h3><a href={c.href}>{c.name}</a></h3>
+                <p class="label">{c.place}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p class="blog-foot label"><a href="/rss.xml">Subscribe by RSS</a></p>
+    </main>
+    <Footer />
+  </Base>
+)}

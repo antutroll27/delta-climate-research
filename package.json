@@ -37,6 +37,7 @@
     "npm": ">=9.6.5"
   },
   "dependencies": {
+    "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.3",
     "@paper-design/shaders": "0.0.76",
     "@vercel/analytics": "^2.0.1",

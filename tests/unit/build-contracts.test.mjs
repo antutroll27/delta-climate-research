@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 import { papers } from '../../src/data/papers.ts';
+import { publishedSlugsOnDisk } from '../../src/lib/blog/published.ts';
 import { projects } from '../../src/data/projects.ts';
 import { PUBLIC_AREA_KEYS } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { resolve as resolveScope } from '../../src/scripts/climate-engine/scope/resolve.ts';
@@ -115,6 +116,7 @@ test('build report accounts for executable inline JavaScript per route', async (
 function publicationContracts() {
   const anyPaperPublished = papers.some((paper) => paper.published);
   const anyProjectPublished = projects.some((project) => project.published);
+  const publishedPosts = publishedSlugsOnDisk();
   return [
     { route: '/', indexable: true, placeholder: false },
     { route: '/team/', indexable: true, placeholder: false },
@@ -158,6 +160,8 @@ function publicationContracts() {
       indexable: project.published,
       placeholder: !project.published,
     })),
+    { route: '/blog/', indexable: publishedPosts.length > 0, placeholder: publishedPosts.length === 0 },
+    ...publishedPosts.map((slug) => ({ route: `/blog/${slug}/`, indexable: true, placeholder: false })),
     { route: '/404.html', indexable: false, placeholder: false },
   ];
 }

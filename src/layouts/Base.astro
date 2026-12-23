@@ -149,6 +149,8 @@ const jsonLd = {
     {structuredData && (
       <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
     )}
+    <!-- Page-specific head tags (the blog's RSS link and article:* meta). Empty on every other page. -->
+    <slot name="head" />
 
     <!-- Mona Sans (variable woff2) — the site's display + body sans, above the fold -->
     <link
