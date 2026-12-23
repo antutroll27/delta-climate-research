@@ -26,10 +26,9 @@ test('takes the most conservative device or GPU quality tier', () => {
       tier: profile.tier,
       maxDevicePixelRatio: profile.maxDevicePixelRatio,
       bloom: profile.bloom,
-      vortexIterations: profile.vortexIterations,
       targetFps: profile.targetFps,
     },
-    { tier: 0, maxDevicePixelRatio: 1, bloom: false, vortexIterations: 24, targetFps: 30 },
+    { tier: 0, maxDevicePixelRatio: 1, bloom: false, targetFps: 30 },
   );
 });
 

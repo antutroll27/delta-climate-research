@@ -153,8 +153,9 @@ test.describe('the solar screen', () => {
     await page.waitForTimeout(3_000);
     await page.locator('#solList tr').nth(2).click();
     /* Polled, not slept: the ease is 700 ms, but on a software renderer a frame can
-       take 400 ms; the camera has arrived when the card is shown. */
-    await expect.poll(async () => page.locator('#bcard').evaluate((el) => getComputedStyle(el).opacity), { timeout: 8_000 }).toBe('1');
+       take 400 ms; the camera has arrived when the card is shown. 8 s was not enough on
+       a slow CI runner (PR #119, three attempts), so this allows 20. */
+    await expect.poll(async () => page.locator('#bcard').evaluate((el) => getComputedStyle(el).opacity), { timeout: 20_000 }).toBe('1');
     const after = (await page.locator('#bcard').boundingBox())!;
     expect(after.x).toBeGreaterThanOrEqual(canvas.x);
     expect(after.x + after.width).toBeLessThanOrEqual(canvas.x + canvas.width);

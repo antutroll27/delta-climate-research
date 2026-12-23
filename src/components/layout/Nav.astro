@@ -123,10 +123,6 @@ const socials = [
       {tailLinks.map((l) => (
         <li><a href={l.href}>{l.label}</a></li>
       ))}
-
-      <li>
-        <a href="/#medni" class="databank">Medni (Data Library) <span aria-hidden="true">↗</span></a>
-      </li>
     </ul>
 
     <button
@@ -182,7 +178,6 @@ const socials = [
       {tailLinks.map((l) => (
         <li><a href={l.href} data-mobile-link>{l.label}</a></li>
       ))}
-      <li><a href="/#medni" data-mobile-link class="databank">Medni (Data Library) <span aria-hidden="true">↗</span></a></li>
     </ul>
   </nav>
   <div class="mm-meta">
@@ -390,40 +385,6 @@ const socials = [
   .has-menu[data-open='true'] .menu-item { opacity: 1; transform: translateY(0); }
   .has-menu[data-open='true'] li:nth-child(2) .menu-item { transition-delay: 0.05s; }
   .has-menu[data-open='true'] li:nth-child(3) .menu-item { transition-delay: 0.09s; }
-  /* a touch more air before the CTA so it reads as separate from the links.
-     Anchored to the CTA element itself (not `:last-child`) so it can never
-     leak into a dropdown panel's own last <li>. */
-
-  /* solid primary button (specific selector so color/weight beat .nav-links a) */
-  .nav-links .databank {
-    /* MUST NOT BE `inline`. This carries a background, a border and a radius, and
-       an inline box that wraps renders its background as TWO offset rectangles —
-       one per line fragment — which read as a broken stepped block rather than a
-       button. It was inheriting `inline` and doing exactly that below ~1100px,
-       where "Medni (Data Library) ↗" no longer fits on one line. inline-flex keeps
-       it a single unbreakable box; nowrap stops the wrap happening at all. */
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    white-space: nowrap;
-    margin-left: clamp(0.5rem, 1.5vw, 1.5rem);
-    background-color: var(--color-cyan);
-    color: var(--color-base);
-    opacity: 1;
-    font-weight: 500;
-    border: 1px solid var(--color-cyan);
-    border-radius: 8px;
-    padding: 0.7rem 1.35rem;
-    transition: background-color 0.25s ease, border-color 0.25s ease,
-      color 0.25s ease, box-shadow 0.25s ease;
-  }
-  .nav-links .databank:hover {
-    background-color: #f4f6f8;
-    border-color: #f4f6f8;
-    color: var(--color-base); /* off-black, not pure #000 */
-    font-weight: 700;
-    box-shadow: 0 0 30px rgb(244 246 248 / 0.5);
-  }
 
   /* mobile toggle */
   .menu-toggle {
@@ -482,8 +443,6 @@ const socials = [
     transition: color 0.2s ease;
   }
   .mobile-menu a:active { color: var(--color-cyan); }
-  .mobile-menu .databank { color: var(--color-cyan); margin-top: 0.4rem; }
-  .mobile-menu .databank span { font-size: 0.62em; }
 
   /* mobile dropdown groups — the desktop menus flatten into labelled sections */
   .mm-section { margin-top: 1.75rem; }
