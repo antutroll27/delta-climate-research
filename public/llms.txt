@@ -30,7 +30,8 @@ Delta sits between raw earth-science data and the institutions that must act on 
 - [Home](https://deltaclimate.earth/): overview, service lines, live climate indicators.
 - [Team](https://deltaclimate.earth/team/): the five-person senior bench and their credentials.
 - [White Papers](https://deltaclimate.earth/white-papers/): research on blue-carbon MRV, urban-heat vulnerability, and embodied carbon (in preparation).
-- [Blog](https://deltaclimate.earth/blog/): field notes on urban heat, blue carbon, and embodied carbon (in preparation).
+- [Blog](https://deltaclimate.earth/blog/): field notes on climate policy, urban heat, blue carbon, and embodied carbon.
+- [Exploring India’s CBAM Landscape](https://deltaclimate.earth/blog/india-cbam-ccts/): how the EU’s Carbon Border Adjustment Mechanism affects Indian steel exports, and what EU recognition of India’s Carbon Credit Trading Scheme (CCTS) means. By Shirsha Sen, 23 December 2026.
 - [Ongoing Projects](https://deltaclimate.earth/projects/): case studies in urban-heat mitigation, mangrove blue carbon, and embodied-carbon trade (in preparation).
 
 ## Notes for citation
