@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -7,7 +7,7 @@ import test from 'node:test';
 import { frontmatterOf, isPublishedFrontmatter, isVisible, publishedSlugsOnDisk } from '../../src/lib/blog/published.ts';
 import { TOPICS, TOPIC_KEYS } from '../../src/lib/blog/topics.ts';
 import { team, memberSlug } from '../../src/data/team.ts';
-import { OG_CARDS, blogOgFile } from '../../src/data/og-cards.ts';
+import { OG_CARDS, blogOgFile, plainText } from '../../src/data/og-cards.ts';
 
 function withPosts(files, fn) {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'blog-test-'));
@@ -78,6 +78,16 @@ test('the topic list is the seven agreed, each with a label', () => {
 test('blog link card: blog.jpg exists, a post falls back to it unless it has its own card', () => {
   assert.ok(OG_CARDS.some((c) => c.file === 'blog.jpg'));
   assert.equal(blogOgFile('some-post'), 'blog.jpg');
+});
+
+test('a post\'s own link card belongs to a post on disk and carries its title', () => {
+  for (const card of OG_CARDS) {
+    const slug = card.file.match(/^blog-(.+)\.jpg$/)?.[1];
+    if (!slug) continue;
+    const post = new URL(`../../src/content/blog/${slug}/index.md`, import.meta.url);
+    const title = frontmatterOf(readFileSync(post, 'utf8')).match(/^title:\s*(["']?)(.*)\1\s*$/m)?.[2];
+    assert.equal(plainText(card.headline), title, `${card.file}: the headline is not the post's title`);
+  }
 });
 
 test('the three cities on the index strip are real public area pages', async () => {

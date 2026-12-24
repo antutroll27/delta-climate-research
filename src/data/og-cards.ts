@@ -19,7 +19,9 @@ export type OgBackground =
   | { readonly kind: 'stars' }
   | { readonly kind: 'ghost'; readonly html: string; readonly size: number; readonly top: number }
   | { readonly kind: 'contours'; readonly cx: number; readonly cy: number; readonly rings: number; readonly seed: number }
-  | { readonly kind: 'calc' };
+  | { readonly kind: 'calc' }
+  /** `path` is repo-relative */
+  | { readonly kind: 'photo'; readonly path: string; readonly credit: string };
 
 export interface OgCard {
   /** file name under public/og/ */
@@ -80,6 +82,7 @@ export const OG_CARDS: readonly OgCard[] = [
     bg: { kind: 'ghost', html: p.id, size: 470, top: 60 },
   })),
   { file: 'blog.jpg', tag: 'Blog', eyebrow: 'Urban heat · blue carbon · embodied carbon', headline: 'Notes from<br><em>the field</em>', size: 96, bg: { kind: 'contours', cx: 860, cy: 310, rings: 10, seed: 5.2 } },
+  { file: 'blog-india-cbam-ccts.jpg', tag: 'Blog', eyebrow: 'Climate policy · by Shirsha Sen', headline: 'Exploring India’s<br><em>CBAM Landscape</em>', size: 92, bg: { kind: 'photo', path: 'src/content/blog/india-cbam-ccts/cover.jpg', credit: 'Photo: NASA' } },
   { file: 'projects.jpg', tag: 'Case study', eyebrow: 'Case studies', headline: 'Ongoing <em>projects</em>', size: 96, bg: { kind: 'contours', cx: 840, cy: 300, rings: 10, seed: 3.0 } },
   ...projects.map((p): OgCard => {
     const c = need(PROJECT_CARD[p.slug], `project ${p.slug}`);
