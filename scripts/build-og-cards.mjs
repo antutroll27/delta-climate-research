@@ -1,10 +1,12 @@
 /**
  * Renders public/og/*.jpg from src/data/og-cards.ts.  MAC ONLY: the cards are set
  * in Helvetica Neue (a macOS system font, absent on Vercel's Linux builders) and
- * the twin backgrounds need a real WebGL render.  Run:  npm run og:cards [-- --twins]
+ * the twin backgrounds need a real WebGL render.  Run:  npm run og:cards [-- --twins | --only <file>]
  *
  *   --twins   re-capture the twin + river backgrounds (needs `npm run build` first);
  *             otherwise the cached ones in $OG_CACHE are reused.
+ *   --only <file>   render that one card (e.g. blog-<slug>.jpg) and leave the rest alone;
+ *             never captures backgrounds.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,6 +25,11 @@ const HIDE_UI = 'body *:not(:has(canvas)):not(canvas){visibility:hidden!importan
 if (!existsSync(CACHE.split('/').slice(0, 3).join('/'))) throw new Error(`${CACHE}: volume not mounted`);
 mkdirSync(CACHE, { recursive: true });
 mkdirSync(OUT, { recursive: true });
+
+const onlyAt = process.argv.indexOf('--only');
+const only = onlyAt < 0 ? null : process.argv[onlyAt + 1];
+const cards = only === null ? OG_CARDS : OG_CARDS.filter((c) => c.file === only);
+if (!cards.length) throw new Error(`og-cards: --only: no card "${only}"`);
 
 const bgFile = (name) => `${CACHE}/${name}.jpg`;
 const areaBg = (key) => bgFile(`twin-${key.replaceAll('/', '-')}`);
@@ -82,7 +89,7 @@ async function capture(browser, url, out, obos) {
 }
 
 const missing = twinKeys.filter((k) => !existsSync(areaBg(k)));
-if (process.argv.includes('--twins') || missing.length || !existsSync(bgFile('river'))) {
+if (only === null && (process.argv.includes('--twins') || missing.length || !existsSync(bgFile('river')))) {
   if (!existsSync('dist/index.html')) throw new Error('run `npm run build` before capturing backgrounds');
   const preview = spawn('node_modules/.bin/astro', ['preview', '--port', String(PORT)], { stdio: 'ignore' });
   let browser;
@@ -131,6 +138,7 @@ function background(bg) {
     case 'ghost': return STARS + `<div class="ghost" style="top:${bg.top}px;font-size:${bg.size}px">${bg.html}</div>`;
     case 'contours': return contours(bg);
     case 'calc': return '';
+    case 'photo': return img(bg.path) + scrim(.82, 30, 30, .95) + `<div class="credit">${bg.credit}</div>`;
   }
 }
 
@@ -172,6 +180,7 @@ html,body{margin:0}
 .tag,.eyebrow,.lb,.lab{font:600 22px ${H};letter-spacing:.06em;text-transform:uppercase}
 .tag{position:absolute;top:54px;right:56px;z-index:2}
 .eyebrow{margin-bottom:16px}
+.credit{position:absolute;right:56px;bottom:66px;font-size:18px;z-index:2}
 .foot{position:absolute;left:56px;right:56px;bottom:52px;z-index:2}
 .head-top{position:absolute;left:56px;right:56px;top:170px}
 h1{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.02}
@@ -193,7 +202,7 @@ h1 em{font-style:normal;font-weight:200;display:inline-block}
 const browser = await chromium.launch({ headless: true });
 try {
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
-for (const card of OG_CARDS) {
+for (const card of cards) {
   await page.setContent(cardHtml(card), { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   // Long names (Financial District–Nanakramguda) step down until two lines fit in 1088 px.

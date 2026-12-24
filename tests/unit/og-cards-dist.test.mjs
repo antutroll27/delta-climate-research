@@ -5,9 +5,10 @@ import test from 'node:test';
 
 import { PUBLIC_AREA_KEYS } from '../../src/scripts/climate-engine/scope/registry.ts';
 import { areaPath } from '../../src/scripts/climate-engine/scope/paths.ts';
-import { areaOgFile, paperOgFile, projectOgFile } from '../../src/data/og-cards.ts';
+import { areaOgFile, blogOgFile, paperOgFile, projectOgFile } from '../../src/data/og-cards.ts';
 import { papers } from '../../src/data/papers.ts';
 import { projects } from '../../src/data/projects.ts';
+import { publishedSlugsOnDisk } from '../../src/lib/blog/published.ts';
 
 /* What the BUILD emits, so it needs dist/ (npm run verify builds first). */
 const MAX_BYTES = 300 * 1024;
@@ -76,5 +77,12 @@ test('every page with its own card, and /team on the default, shows the card pin
   for (const [page, file] of pinned) {
     const html = readFileSync(join('dist', page, 'index.html'), 'utf8');
     assert.equal(meta(html, 'property', 'og:image'), `https://deltaclimate.earth/og/${file}`, `/${page} shows the wrong card`);
+  }
+});
+
+test('every published post shows its own card, or blog.jpg when it has none', () => {
+  for (const slug of publishedSlugsOnDisk()) {
+    const html = readFileSync(join('dist', 'blog', slug, 'index.html'), 'utf8');
+    assert.equal(meta(html, 'property', 'og:image'), `https://deltaclimate.earth/og/${blogOgFile(slug)}`, `/blog/${slug} shows the wrong card`);
   }
 });

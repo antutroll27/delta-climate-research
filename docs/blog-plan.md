@@ -16,7 +16,8 @@ mechanism that keeps adding indexable pages and gives people something to link t
   `scripts/check-publication-contract.mjs` both read `draft: false` off the disk through
   `src/lib/blog/published.ts`, which fails closed (no explicit `false`, not published).
 - `/rss.xml` lists published posts. All blog styling is in `src/styles/blog.css`.
-- Out of scope on purpose: topic pages, table of contents, reading-progress bar, MDX, generated cards.
+- Out of scope on purpose: topic pages, table of contents, reading-progress bar, MDX, automatic per-post cards
+  (a post gets its own card only by hand, step 4).
 
 ## How to publish a post
 
@@ -66,7 +67,8 @@ the repo and copy them in only when the post is approved.
 
 4. Link card (optional): without one the post uses the shared `public/og/blog.jpg`. For its own, add a
    `blog-<slug>.jpg` entry to `OG_CARDS` in `src/data/og-cards.ts` (headline = the title) and run
-   `npm run og:cards` on the Mac, then commit only the new `public/og/blog-<slug>.jpg`.
+   `npm run og:cards -- --only blog-<slug>.jpg` on the Mac, then commit only that new `public/og/` file.
+   For the cover photo as background use `bg: { kind: 'photo', path, credit }`.
 5. `npm run build`, open `/blog/<slug>/`, then `npm run check:publication`.
 6. **At the first publish only:** the Blog line in `public/llms.txt` currently says "(in preparation)";
    change it to describe the live blog.
